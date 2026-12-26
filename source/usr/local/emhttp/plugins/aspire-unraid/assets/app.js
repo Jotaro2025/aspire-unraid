@@ -685,13 +685,15 @@
 
           bind('.btn-build', async () => {
             try {
-              showAlert(`正在构建 ${proj.name}...`, 'info');
+              showAlert(`正在停止并重新构建 ${proj.name}...`, 'info');
               const res = await apiCall('build_project', { id });
-              showAlert(`${proj.name} 构建成功`, 'success');
-              openLogModal(proj.name + ' 构建输出', res.log);
+              showAlert(`${proj.name} 构建成功${res.restarted ? '，并已通过 Aspire 重新启动！' : ''}`, 'success');
+              openLogModal(proj.name + ' 构建与重启输出', res.log);
+              loadProjects();
             } catch (e) {
-              showAlert('构建失败: ' + e.message, 'error');
+              showAlert('构建失败（已保持停止状态）: ' + e.message, 'error');
               openLogModal(proj.name + ' 构建错误日志', e.log || e.message);
+              loadProjects();
             }
           });
 

@@ -722,8 +722,48 @@ switch ($action) {
             json_response($res);
         } elseif ($action === 'build_project') {
             $buildTarget = !empty($target['apphost']) ? $target['apphost'] : ($target['csproj'] ?? '');
-            $res = aspire_run_script('project.sh', ['build', $target['id'], $target['path'], $buildTarget]);
-            json_response($res);
+            $isHub = (($target['mode'] ?? 'standalone') === 'hub');
+            if ($isHub) {
+                // Compute deterministic Hub resource name matching aspire_sync_hub
+                $usedNames = [];
+                $hubResource = '';
+                foreach ($projects as $item) {
+                    if (($item['mode'] ?? 'standalone') !== 'hub') continue;
+                    $rn = aspire_sanitize_resource_name($item['name'] ?? 'project', $usedNames);
+                    if ($item['id'] === $target['id']) {
+                        $hubResource = $rn;
+                        break;
+                    }
+                }
+                $res = aspire_run_script('project.sh', ['build', $target['id'], $target['path'], $buildTarget, $hubResource]);
+                json_response($res, !empty($res['ok']) ? 200 : 500);
+            } else {
+                // Standalone project: stop if running -> build -> restart if it was running
+                $st = aspire_run_script('project.sh', ['status', $target['id'], $target['path']]);
+                $wasRunning = !empty($st['running']);
+                if ($wasRunning) {
+                    aspire_run_script('project.sh', ['stop', $target['id']]);
+                }
+                $res = aspire_run_script('project.sh', ['build', $target['id'], $target['path'], $buildTarget, '']);
+                if (!empty($res['ok']) && $wasRunning) {
+                    $token = !empty($target['fixed_token']) ? $target['fixed_token'] : $cfg['DEFAULT_DASHBOARD_TOKEN'];
+                    $port = (string)($target['dashboard_port'] ?? $cfg['DEFAULT_DASHBOARD_PORT_BASE']);
+                    $dataDir = aspire_project_data_dir($target, $cfg);
+                    $startRes = aspire_run_script('project.sh', [
+                        'start',
+                        $target['id'],
+                        $target['path'],
+                        $target['apphost'] ?? '',
+                        $port,
+                        $token,
+                        $cfg['DASHBOARD_BIND_HOST'],
+                        $cfg['ALLOW_UNSECURED_TRANSPORT'],
+                        $dataDir,
+                    ]);
+                    $res['restarted'] = !empty($startRes['ok']);
+                }
+                json_response($res, !empty($res['ok']) ? 200 : 500);
+            }
         } elseif ($action === 'start_project') {
             $token = !empty($target['fixed_token']) ? $target['fixed_token'] : $cfg['DEFAULT_DASHBOARD_TOKEN'];
             $port = (string)($target['dashboard_port'] ?? $cfg['DEFAULT_DASHBOARD_PORT_BASE']);

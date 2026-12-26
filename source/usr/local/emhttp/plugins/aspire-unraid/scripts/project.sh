@@ -357,7 +357,8 @@ cmd_pull() {
 cmd_build() {
     local project_id="${1:-}"
     local target_dir="${2:-}"
-    local apphost="${3:-}"
+    local build_entry="${3:-}"
+    local hub_resource="${4:-}"
 
     ensure_directories
     if ! command -v dotnet >/dev/null 2>&1; then
@@ -366,16 +367,46 @@ cmd_build() {
     fi
 
     local log_file="${LOGS_DIR}/build-${project_id}.log"
-    local build_target="${apphost:-${target_dir}}"
+    local build_target="${build_entry:-${target_dir}}"
 
     if [ ! -e "${build_target}" ]; then
         echo '{"ok":false,"error":"Project or AppHost path does not exist."}'
         exit 1
     fi
 
-    if (cd "${target_dir}" && dotnet build "${build_target}") > "${log_file}" 2>&1; then
-        echo "{\"ok\":true,\"log\":\"$(json_escape "$(tail -n 50 "${log_file}")")\"}"
+    local hub_pid_file="${RUN_DIR}/hub.pid"
+    local hub_apphost="${HUB_DIR}/apphost.cs"
+    local was_hub_running="false"
+    if [ -n "${hub_resource}" ] && [ -f "${hub_pid_file}" ] && [ -f "${hub_apphost}" ] && command -v aspire >/dev/null 2>&1; then
+        local hpid
+        hpid="$(cat "${hub_pid_file}" 2>/dev/null || true)"
+        if [ -n "${hpid}" ] && kill -0 "${hpid}" 2>/dev/null; then
+            was_hub_running="true"
+        fi
+    fi
+
+    {
+        echo "[$(date -Iseconds)] Starting rebuild for ${project_id}..."
+        if [ "${was_hub_running}" = "true" ]; then
+            echo "[$(date -Iseconds)] Step 1/3: Stopping Aspire resource '${hub_resource}' (other Hub projects unaffected)..."
+            aspire resource "${hub_resource}" stop --apphost "${hub_apphost}" --non-interactive --nologo || true
+            sleep 1
+        fi
+
+        echo "[$(date -Iseconds)] Step 2/3: Running dotnet build ${build_target}..."
+    } > "${log_file}"
+
+    if (cd "${target_dir}" && dotnet build "${build_target}") >> "${log_file}" 2>&1; then
+        local restarted="false"
+        if [ "${was_hub_running}" = "true" ]; then
+            echo "[$(date -Iseconds)] Step 3/3: Build succeeded! Starting Aspire resource '${hub_resource}'..." >> "${log_file}"
+            if aspire resource "${hub_resource}" start --apphost "${hub_apphost}" --non-interactive --nologo >> "${log_file}" 2>&1; then
+                restarted="true"
+            fi
+        fi
+        echo "{\"ok\":true,\"restarted\":${restarted},\"log\":\"$(json_escape "$(tail -n 60 "${log_file}")")\"}"
     else
+        echo "[$(date -Iseconds)] Build failed. Resource left stopped." >> "${log_file}"
         echo "{\"ok\":false,\"error\":\"dotnet build failed\",\"log\":\"$(json_escape "$(tail -n 80 "${log_file}")")\"}"
         exit 1
     fi
