@@ -812,6 +812,7 @@
   });
 
   // Toggle Advanced Options fields based on selected template's category (hub / docker-image / docker-compose / standalone)
+  let localImagesLoaded = false;
   const newTemplateSelect = document.getElementById('new-template');
   function syncNewTemplateMode() {
     const opt = newTemplateSelect.options[newTemplateSelect.selectedIndex];
@@ -834,7 +835,57 @@
     compInput.required = isCompose;
     nameLabel.textContent = isDockerImg ? '显示名称 (可选，留空自动取镜像名)' : '项目名称 *';
     nameInput.placeholder = isDockerImg ? '留空自动从镜像名推导，如 redis' : (isCompose ? '例如 my-compose-stack' : 'MyResearchApi');
+    if (isDockerImg && !localImagesLoaded) {
+      loadLocalDockerImages();
+    }
   }
+  async function loadLocalDockerImages() {
+    try {
+      const res = await apiCall('list_local_images');
+      const imgs = res.images || [];
+      localImagesLoaded = true;
+      const sel = document.getElementById('local-docker-image-select');
+      if (!sel) return;
+      sel.innerHTML =
+        '<option value="">-- 选择 Unraid 本地镜像自动填入 (' + imgs.length + ' 个可用) --</option>' +
+        imgs.map((x) => `<option value="${escapeHtml(x.ref)}">${escapeHtml(x.ref)} (${escapeHtml(x.size)})</option>`).join('');
+    } catch {
+      // ignore
+    }
+  }
+  document.getElementById('btn-refresh-local-images').addEventListener('click', loadLocalDockerImages);
+  document.getElementById('local-docker-image-select').addEventListener('change', (e) => {
+    const ref = e.target.value;
+    if (!ref) return;
+    document.getElementById('new-docker-image').value = ref;
+    document.getElementById('new-docker-preset-env').value = '';
+  });
+
+  // One-click Docker Compose YAML starter presets
+  const COMPOSE_PRESETS = {
+    'web-redis': {
+      name: 'web-redis-stack',
+      yaml: `services:\n  web:\n    image: nginx:alpine\n    ports:\n      - "8080:80"\n    volumes:\n      - \${APP_DATA_DIR}/html:/usr/share/nginx/html\n    depends_on:\n      - redis\n    restart: unless-stopped\n\n  redis:\n    image: redis:7-alpine\n    volumes:\n      - \${APP_DATA_DIR}/redis:/data\n    restart: unless-stopped`,
+    },
+    'web-pg': {
+      name: 'pg-adminer-stack',
+      yaml: `services:\n  postgres:\n    image: postgres:17-alpine\n    environment:\n      POSTGRES_USER: postgres\n      POSTGRES_PASSWORD: aspire-unraid\n    ports:\n      - "5432:5432"\n    volumes:\n      - \${APP_DATA_DIR}/pgdata:/var/lib/postgresql/data\n    restart: unless-stopped\n\n  adminer:\n    image: adminer:latest\n    ports:\n      - "8088:8080"\n    depends_on:\n      - postgres\n    restart: unless-stopped`,
+    },
+    'nginx-static': {
+      name: 'nginx-site',
+      yaml: `services:\n  nginx:\n    image: nginx:alpine\n    ports:\n      - "8085:80"\n    volumes:\n      - \${APP_DATA_DIR}/html:/usr/share/nginx/html:ro\n    restart: unless-stopped`,
+    },
+  };
+  document.querySelectorAll('.btn-compose-preset').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const p = COMPOSE_PRESETS[btn.dataset.preset];
+      if (!p) return;
+      document.getElementById('new-compose-yaml').value = p.yaml;
+      const nameEl = document.getElementById('new-name');
+      if (!nameEl.value.trim()) nameEl.value = p.name;
+      showAlert(`已填入「${btn.textContent}」Compose 模板，可按需修改端口后直接创建。`, 'info');
+    });
+  });
   newTemplateSelect.addEventListener('change', syncNewTemplateMode);
   syncNewTemplateMode();
 

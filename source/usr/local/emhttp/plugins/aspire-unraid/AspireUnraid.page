@@ -208,6 +208,13 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
             <small class="aspire-hint">仅填核心项即可创建；其余路径、端口映射、数据卷挂载等均已自动探测或使用全局默认值。</small>
           </div>
           <div class="aspire-field" id="new-docker-image-wrap" style="display:none;">
+            <label>从 Unraid 本地已有镜像选择（可选，免拉取）</label>
+            <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;">
+              <select id="local-docker-image-select" style="flex:1;">
+                <option value="">-- 选择 Unraid 本地镜像自动填入 --</option>
+              </select>
+              <button type="button" class="aspire-btn aspire-btn-secondary aspire-btn-sm" id="btn-refresh-local-images">刷新</button>
+            </div>
             <label>Docker 镜像名称 (<code>image:tag</code>) *</label>
             <input type="text" id="new-docker-image" name="image" placeholder="例如 redis:7-alpine / nginx:alpine / ghcr.io/org/app:latest">
             <input type="hidden" id="new-docker-preset-env" name="preset_env_json" value="">
@@ -223,6 +230,12 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
           </div>
           <div class="aspire-field" id="new-compose-yaml-wrap" style="display:none;">
             <label><code>docker-compose.yml</code> 内容 *</label>
+            <div class="aspire-preset-row" style="margin-top:2px;margin-bottom:6px;">
+              <span class="aspire-muted">模板预设：</span>
+              <button type="button" class="aspire-btn aspire-btn-sm btn-compose-preset" data-preset="web-redis">Web + Redis</button>
+              <button type="button" class="aspire-btn aspire-btn-sm btn-compose-preset" data-preset="web-pg">Web + PostgreSQL</button>
+              <button type="button" class="aspire-btn aspire-btn-sm btn-compose-preset" data-preset="nginx-static">Nginx 静态站</button>
+            </div>
             <textarea id="new-compose-yaml" name="compose_yaml" class="aspire-textarea" rows="8" placeholder="services:&#10;  app:&#10;    image: nginx:alpine&#10;    ports:&#10;      - &quot;8080:80&quot;&#10;    volumes:&#10;      - ${APP_DATA_DIR}/html:/usr/share/nginx/html"></textarea>
             <small class="aspire-hint">支持直接使用 <code>${APP_DATA_DIR}</code> 变量，创建后可在卡片中随时在线编辑或配置环境变量。</small>
           </div>

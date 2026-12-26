@@ -70,6 +70,19 @@ switch ($action) {
         json_response($res, !empty($res['ok']) ? 200 : 500);
     }
 
+    case 'list_local_images': {
+        $res = aspire_run_script('project.sh', ['list-images']);
+        $images = [];
+        foreach (explode("\n", trim((string)($res['images'] ?? ''))) as $line) {
+            if ($line === '' || strpos($line, '|') === false) continue;
+            [$ref, $size] = explode('|', $line, 2);
+            if ($ref !== '') {
+                $images[] = ['ref' => $ref, 'size' => $size];
+            }
+        }
+        json_response(['ok' => true, 'images' => $images]);
+    }
+
     // -------------------------------------------------------------------------
     // Isolated Git Configuration & SSH Key Management
     // -------------------------------------------------------------------------

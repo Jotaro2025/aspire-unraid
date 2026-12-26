@@ -1032,6 +1032,16 @@ cmd_docker_stats() {
     echo "{\"ok\":true,\"stats\":\"$(json_escape "${raw}")\"}"
 }
 
+cmd_list_local_images() {
+    if ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then
+        echo '{"ok":true,"images":""}'
+        exit 0
+    fi
+    local raw
+    raw="$(docker images --format '{{.Repository}}:{{.Tag}}|{{.Size}}' 2>/dev/null | grep -v '<none>' | awk '!seen[$0]++' | head -n 60 || true)"
+    echo "{\"ok\":true,\"images\":\"$(json_escape "${raw}")\"}"
+}
+
 cmd_compose_logs() {
     local project_id="${1:-}"
     local target_dir="${2:-}"
@@ -1102,6 +1112,7 @@ case "${ACTION}" in
     inspect-image)  cmd_inspect_image "$@" ;;
     docker-rm)      cmd_docker_rm "$@" ;;
     docker-stats)   cmd_docker_stats ;;
+    list-images)    cmd_list_local_images ;;
     compose-start)  cmd_compose_start "$@" ;;
     compose-stop)   cmd_compose_stop "$@" ;;
     compose-status) cmd_compose_status "$@" ;;
