@@ -255,13 +255,22 @@ function aspire_sync_hub(array $projects, array $cfg): array {
         $escapedDir = str_replace(['\\', '"'], ['\\\\', '\\"'], $projDir);
         $explicit = !empty($p['explicit_start']);
 
-        // Auto-detect hardcoded "Urls" in appsettings.json unless user explicitly set disable_proxy=false
+        // Auto-detect hardcoded "Urls" in appsettings.json (and its scheme/port)
         $disableProxy = !empty($p['disable_proxy']);
-        if (!array_key_exists('disable_proxy', $p)) {
-            $csprojDir = is_file($targetPath) ? dirname($targetPath) : $projDir;
-            $appSettings = rtrim($csprojDir, '/') . '/appsettings.json';
-            if (is_file($appSettings) && preg_match('/"Urls"\s*:/i', (string)@file_get_contents($appSettings))) {
-                $disableProxy = true;
+        $detectedPort = 0;
+        $detectedScheme = 'http';
+        $csprojDir = is_file($targetPath) ? dirname($targetPath) : $projDir;
+        $appSettings = rtrim($csprojDir, '/') . '/appsettings.json';
+        if (is_file($appSettings)) {
+            $rawSettings = (string)@file_get_contents($appSettings);
+            if (preg_match('/"Urls"\s*:\s*"([^"]+)"/i', $rawSettings, $um)) {
+                if (!array_key_exists('disable_proxy', $p)) {
+                    $disableProxy = true;
+                }
+                if (preg_match('/(https?):\/\/[^:;\/\s]+:(\d+)/i', $um[1], $pm)) {
+                    $detectedScheme = strtolower($pm[1]);
+                    $detectedPort = (int)$pm[2];
+                }
             }
         }
 
@@ -302,7 +311,14 @@ function aspire_sync_hub(array $projects, array $cfg): array {
         }
         $stmt .= ";";
         if ($disableProxy) {
-            $stmt .= "\nforeach (var ep in {$varName}.Resource.Annotations.OfType<EndpointAnnotation>()) { ep.IsProxied = false; }";
+            $stmt .= "\nvar {$varName}_eps = {$varName}.Resource.Annotations.OfType<EndpointAnnotation>().ToList();";
+            if ($detectedPort > 0) {
+                $epMethod = ($detectedScheme === 'https') ? 'WithHttpsEndpoint' : 'WithHttpEndpoint';
+                $stmt .= "\nif ({$varName}_eps.Count == 0) { {$varName}.{$epMethod}(port: {$detectedPort}, targetPort: {$detectedPort}, isProxied: false); }";
+                $stmt .= "\nelse { foreach (var ep in {$varName}_eps) { ep.IsProxied = false; if (ep.UriScheme == \"{$detectedScheme}\") { ep.Port = {$detectedPort}; ep.TargetPort = {$detectedPort}; } } }";
+            } else {
+                $stmt .= "\nforeach (var ep in {$varName}_eps) { ep.IsProxied = false; }";
+            }
         }
         $lines[] = $stmt;
         $lines[] = "";
