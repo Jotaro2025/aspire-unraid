@@ -39,7 +39,10 @@ cmd_status() {
     local git_installed="false"
     local git_version=""
     local docker_installed="false"
+    local docker_running="false"
     local docker_version=""
+    local compose_installed="false"
+    local compose_version=""
 
     if command -v dotnetup >/dev/null 2>&1; then
         dotnetup_installed="true"
@@ -64,6 +67,16 @@ cmd_status() {
     if command -v docker >/dev/null 2>&1; then
         docker_installed="true"
         docker_version="$(docker --version 2>/dev/null | head -n 1 || true)"
+        if docker info >/dev/null 2>&1; then
+            docker_running="true"
+        fi
+        if docker compose version >/dev/null 2>&1; then
+            compose_installed="true"
+            compose_version="$(docker compose version --short 2>/dev/null || docker compose version 2>/dev/null | head -n 1 || true)"
+        elif command -v docker-compose >/dev/null 2>&1; then
+            compose_installed="true"
+            compose_version="$(docker-compose --version 2>/dev/null | head -n 1 || true)"
+        fi
     fi
 
     local array_ready="false"
@@ -127,7 +140,10 @@ cmd_status() {
   },
   "docker": {
     "installed": ${docker_installed},
-    "version": "$(json_escape "${docker_version}")"
+    "running": ${docker_running},
+    "version": "$(json_escape "${docker_version}")",
+    "compose_installed": ${compose_installed},
+    "compose_version": "$(json_escape "${compose_version}")"
   }
 }
 EOF

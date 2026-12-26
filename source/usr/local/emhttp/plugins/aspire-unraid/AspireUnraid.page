@@ -97,12 +97,12 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
       </div>
     </div>
 
-    <!-- Category 2: Standalone Aspire Solutions (Self-contained AppHost projects) -->
+    <!-- Category 2: Standalone Aspire Solutions & Docker Compose Stacks -->
     <div class="aspire-card">
       <div class="aspire-card-header">
         <div>
-          <h3>二类 · 独立聚合项目（自带 AppHost，由项目内部编排）</h3>
-          <span class="aspire-muted">本身已包含 <code>*AppHost*.csproj</code> 或 <code>apphost.cs</code> 的完整 Aspire 解决方案，各自独立运行管理。</span>
+          <h3>二类 · 独立聚合项目（自带 AppHost / Docker Compose）</h3>
+          <span class="aspire-muted">包含 <code>*AppHost*.csproj</code> / <code>apphost.cs</code> 的完整 Aspire 解决方案，或 <code>docker-compose.yml</code> 多容器项目，各自独立启停管理。</span>
         </div>
         <span id="standalone-projects-summary" class="aspire-muted">加载中...</span>
       </div>
@@ -137,7 +137,7 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
           <div class="aspire-field">
             <label>本地路径 (自动按仓库名拼接)</label>
             <input type="text" id="clone-path" name="local_path" placeholder="<?= htmlspecialchars($cfg['PROJECTS_DIR'], ENT_QUOTES) ?>/my-project">
-            <small class="aspire-hint">克隆完成后自动检测项目类型并归入「一类 · 统一 Hub」或「二类 · 独立聚合项目」。</small>
+            <small class="aspire-hint">克隆后自动探测项目类型（.NET / Node / Python / Go / <code>Dockerfile</code> / <code>docker-compose.yml</code>）并自动解析端口、数据卷与 <code>.env.example</code>。</small>
           </div>
           <details class="aspire-details">
             <summary>高级选项（分支 / 私有仓库认证 / 独立密钥）</summary>
@@ -176,10 +176,6 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
         </div>
         <form id="form-new" class="aspire-form">
           <div class="aspire-field">
-            <label>项目名称 *</label>
-            <input type="text" id="new-name" name="name" placeholder="MyResearchApi" required>
-          </div>
-          <div class="aspire-field">
             <label>项目模板 *</label>
             <select id="new-template" name="template">
               <optgroup label="一类 · 独立小项目（自动接入统一 Aspire Hub）">
@@ -189,6 +185,9 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
                 <option value="worker" data-mode="hub">worker — 后台 Worker Service</option>
                 <option value="console" data-mode="hub">console — 控制台应用</option>
               </optgroup>
+              <optgroup label="一类 · Docker 容器（免 Unraid 模板，接入统一 Hub）">
+                <option value="docker-image" data-mode="docker-image">docker-image — 现成 Docker 镜像（自动探测端口与数据卷）</option>
+              </optgroup>
               <optgroup label="二类 · 独立聚合项目（自带 AppHost，通过 aspire new 创建）">
                 <option value="aspire-starter" data-mode="standalone">aspire-starter — C# 完整 Aspire 解决方案</option>
                 <option value="aspire-empty" data-mode="standalone">aspire-empty — C# 空 Aspire AppHost</option>
@@ -197,35 +196,62 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
                 <option value="aspire-go-starter" data-mode="standalone">aspire-go-starter — Go + React</option>
               </optgroup>
             </select>
-            <small class="aspire-hint">仅填名称并选模板即可创建；其余路径、SDK 版本、启动策略等均已使用全局默认值。</small>
+            <small class="aspire-hint">仅填核心项即可创建；其余路径、端口映射、数据卷挂载等均已自动探测或使用全局默认值。</small>
+          </div>
+          <div class="aspire-field" id="new-docker-image-wrap" style="display:none;">
+            <label>Docker 镜像名称 (<code>image:tag</code>) *</label>
+            <input type="text" id="new-docker-image" name="image" placeholder="例如 redis:7-alpine / nginx:alpine / ghcr.io/org/app:latest">
+            <small class="aspire-hint">自动拉取并检查镜像 <code>EXPOSE</code> 端口与 <code>VOLUME</code> 卷，自动避开 Unraid 80/443 并挂载到 <code>APP_DATA_DIR</code>。</small>
+          </div>
+          <div class="aspire-field">
+            <label id="new-name-label">项目名称 *</label>
+            <input type="text" id="new-name" name="name" placeholder="MyResearchApi" required>
           </div>
           <details class="aspire-details">
-            <summary>高级选项（存放目录 / 固定 SDK / 启动策略 / Git 初始化）</summary>
+            <summary>高级选项（目录 / 端口与数据卷 / 启动策略 / Git 初始化）</summary>
             <div style="margin-top:10px;">
-              <div class="aspire-field">
-                <label>父目录 (默认继承全局 PROJECTS_DIR)</label>
-                <input type="text" id="new-parent-dir" name="parent_dir" value="<?= htmlspecialchars($cfg['PROJECTS_DIR'], ENT_QUOTES) ?>">
-              </div>
-              <div class="aspire-field-row">
+              <div id="new-code-advanced-wrap">
                 <div class="aspire-field">
-                  <label>固定 .NET SDK 版本 (写 global.json)</label>
-                  <input type="text" name="sdk_version" placeholder="留空使用默认 SDK">
+                  <label>父目录 (默认继承全局 PROJECTS_DIR)</label>
+                  <input type="text" id="new-parent-dir" name="parent_dir" value="<?= htmlspecialchars($cfg['PROJECTS_DIR'], ENT_QUOTES) ?>">
                 </div>
-                <div class="aspire-field" id="new-fixed-token-wrap" style="display:none;">
-                  <label>独立固定密钥 (仅二类独立项目)</label>
-                  <input type="text" name="fixed_token" placeholder="留空继承全局固定密钥">
+                <div class="aspire-field-row">
+                  <div class="aspire-field">
+                    <label>固定 .NET SDK 版本 (写 global.json)</label>
+                    <input type="text" name="sdk_version" placeholder="留空使用默认 SDK">
+                  </div>
+                  <div class="aspire-field" id="new-fixed-token-wrap" style="display:none;">
+                    <label>独立固定密钥 (仅二类独立项目)</label>
+                    <input type="text" name="fixed_token" placeholder="留空继承全局固定密钥">
+                  </div>
+                </div>
+                <div class="aspire-field aspire-checkbox">
+                  <label><input type="checkbox" name="init_git" checked> 自动执行 <code>git init -b main</code></label>
+                </div>
+              </div>
+              <div id="new-docker-advanced-wrap" style="display:none;">
+                <div class="aspire-field">
+                  <label>自定义端口映射 (可选，留空自动探测)</label>
+                  <input type="text" name="ports" placeholder="如 8080:80, 6379:6379/tcp（支持 http/https/tcp）">
+                </div>
+                <div class="aspire-field">
+                  <label>自定义容器数据卷 (可选，留空自动探测)</label>
+                  <input type="text" name="volumes" placeholder="如 /data, /config 或 /mnt/user/custom:/data">
+                </div>
+                <div class="aspire-field aspire-checkbox">
+                  <label><input type="checkbox" name="auto_inspect" checked> 自动拉取并探测镜像的 <code>EXPOSE</code> 端口与 <code>VOLUME</code> 卷</label>
+                </div>
+                <div class="aspire-field aspire-checkbox">
+                  <label><input type="checkbox" name="docker_persistent"> 设为常驻容器（<code>ContainerLifetime.Persistent</code>，Hub 重载时不销毁容器）</label>
                 </div>
               </div>
               <div class="aspire-field aspire-checkbox" id="new-explicit-start-wrap">
                 <label><input type="checkbox" name="explicit_start"> 在统一 Hub 仪表盘中设为「按需手动启动」（<code>WithExplicitStart</code>）</label>
               </div>
-              <div class="aspire-field aspire-checkbox">
-                <label><input type="checkbox" name="init_git" checked> 自动执行 <code>git init -b main</code></label>
-              </div>
             </div>
           </details>
           <div class="aspire-actions">
-            <button type="submit" class="aspire-btn aspire-btn-primary">创建项目</button>
+            <button type="submit" class="aspire-btn aspire-btn-primary" id="btn-new-submit">创建项目</button>
           </div>
         </form>
       </div>
@@ -717,6 +743,51 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
         <div style="display:flex;justify-content:flex-end;gap:8px;">
           <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-cancel-confirm">取消</button>
           <button type="button" class="aspire-btn aspire-btn-danger" id="btn-ok-confirm">确认</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DOCKER CONTAINER CONFIG MODAL -->
+  <div id="aspire-docker-modal" class="aspire-modal" style="display:none;">
+    <div class="aspire-modal-content" style="width:min(760px,95vw);">
+      <div class="aspire-modal-header">
+        <h4 id="docker-modal-title">Docker 容器配置</h4>
+        <button type="button" class="aspire-btn aspire-btn-sm" id="btn-close-docker-modal">关闭</button>
+      </div>
+      <div style="padding:14px 16px;overflow:auto;">
+        <p class="aspire-muted" style="margin-top:0;">
+          修改后自动同步到统一 Hub <code>apphost.cs</code>（端口直绑 Unraid 局域网，数据卷默认归档在 <code>APP_DATA_DIR</code> 下）。
+        </p>
+        <div id="docker-modal-image-row" class="aspire-field-row" style="display:none;margin-bottom:12px;">
+          <div class="aspire-field">
+            <label>镜像名称 (Repository)</label>
+            <input type="text" id="docker-modal-image" placeholder="redis 或 ghcr.io/org/app">
+          </div>
+          <div class="aspire-field">
+            <label>标签 (Tag)</label>
+            <input type="text" id="docker-modal-tag" placeholder="latest">
+          </div>
+        </div>
+        <div class="aspire-field" style="margin-bottom:12px;">
+          <label>端口映射（宿主机端口 → 容器端口 / 协议）</label>
+          <div id="docker-ports-rows" style="display:flex;flex-direction:column;gap:8px;margin-top:6px;"></div>
+          <button type="button" class="aspire-btn aspire-btn-secondary aspire-btn-sm" id="btn-add-docker-port" style="margin-top:8px;">+ 添加端口映射</button>
+        </div>
+        <div class="aspire-field" style="margin-bottom:12px;">
+          <label>持久化数据卷（宿主机 <code>/mnt/...</code> → 容器目录，宿主机留空则自动归入 <code>APP_DATA_DIR</code>）</label>
+          <div id="docker-vols-rows" style="display:flex;flex-direction:column;gap:8px;margin-top:6px;"></div>
+          <button type="button" class="aspire-btn aspire-btn-secondary aspire-btn-sm" id="btn-add-docker-vol" style="margin-top:8px;">+ 添加数据卷挂载</button>
+        </div>
+        <div class="aspire-field aspire-checkbox" style="margin-bottom:14px;">
+          <label>
+            <input type="checkbox" id="docker-modal-persistent">
+            设为常驻容器（<code>ContainerLifetime.Persistent</code>）
+          </label>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-cancel-docker-modal">取消</button>
+          <button type="button" class="aspire-btn aspire-btn-primary" id="btn-save-docker-config">保存容器配置</button>
         </div>
       </div>
     </div>

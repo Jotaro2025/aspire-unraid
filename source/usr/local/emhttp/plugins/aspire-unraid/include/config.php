@@ -225,6 +225,153 @@ function aspire_sanitize_resource_name(string $name, array &$used): string {
     return $candidate;
 }
 
+function aspire_parse_docker_image_ref(string $imageRef): array {
+    $ref = trim($imageRef);
+    $lastSlash = strrpos($ref, '/');
+    $lastColon = strrpos($ref, ':');
+    if ($lastColon !== false && ($lastSlash === false || $lastColon > $lastSlash)) {
+        $image = substr($ref, 0, $lastColon);
+        $tag = substr($ref, $lastColon + 1) ?: 'latest';
+    } else {
+        $image = $ref;
+        $tag = 'latest';
+    }
+    return ['image' => $image, 'tag' => $tag];
+}
+
+function aspire_parse_env_file(string $filePath): array {
+    if ($filePath === '' || !is_file($filePath)) {
+        return [];
+    }
+    $lines = @file($filePath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+    if (!is_array($lines)) {
+        return [];
+    }
+    $result = [];
+    foreach ($lines as $line) {
+        $trimmed = trim($line);
+        if ($trimmed === '' || $trimmed[0] === '#') {
+            continue;
+        }
+        if (strpos($trimmed, 'export ') === 0) {
+            $trimmed = trim(substr($trimmed, 7));
+        }
+        $eqPos = strpos($trimmed, '=');
+        if ($eqPos === false) {
+            continue;
+        }
+        $key = trim(substr($trimmed, 0, $eqPos));
+        if (!preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/', $key)) {
+            continue;
+        }
+        $val = trim(substr($trimmed, $eqPos + 1));
+        if ((strlen($val) >= 2) && (($val[0] === '"' && substr($val, -1) === '"') || ($val[0] === "'" && substr($val, -1) === "'"))) {
+            $val = substr($val, 1, -1);
+        }
+        $result[$key] = $val;
+        if (count($result) >= 60) {
+            break;
+        }
+    }
+    return $result;
+}
+
+function aspire_allocate_container_port(array $projects, int $preferredPort, array $cfg = [], array &$extraUsed = []): int {
+    $used = $extraUsed;
+    $hubPort = (int)($cfg['DEFAULT_DASHBOARD_PORT_BASE'] ?? 18888);
+    if ($hubPort > 0) {
+        $used[$hubPort] = true;
+    }
+    foreach ($projects as $p) {
+        if (!empty($p['dashboard_port'])) {
+            $used[(int)$p['dashboard_port']] = true;
+        }
+        if (!empty($p['docker_ports']) && is_array($p['docker_ports'])) {
+            foreach ($p['docker_ports'] as $dp) {
+                if (!empty($dp['host'])) {
+                    $used[(int)$dp['host']] = true;
+                }
+            }
+        }
+    }
+    // Avoid privileged ports (<1024) on Unraid host (e.g. Unraid WebGUI uses 80/443)
+    $port = $preferredPort;
+    if ($port === 80) {
+        $port = 8080;
+    } elseif ($port === 443) {
+        $port = 8443;
+    } elseif ($port < 1024) {
+        $port = 10000 + $port;
+    }
+    while (isset($used[$port]) || aspire_probe_port($port, 0.08)) {
+        $port++;
+        if ($port > 65000) {
+            $port = 20000;
+            break;
+        }
+    }
+    $extraUsed[$port] = true;
+    return $port;
+}
+
+function aspire_infer_port_scheme(int $containerPort): string {
+    if ($containerPort === 443 || $containerPort === 8443) {
+        return 'https';
+    }
+    $tcpPorts = [21, 22, 25, 53, 1433, 3306, 5432, 5672, 6379, 9092, 11211, 27017];
+    if (in_array($containerPort, $tcpPorts, true)) {
+        return 'tcp';
+    }
+    return 'http';
+}
+
+function aspire_build_default_docker_ports(array $containerPorts, array $projects, array $cfg): array {
+    $result = [];
+    $extraUsed = [];
+    foreach ($containerPorts as $raw) {
+        $cPort = (int)trim((string)$raw);
+        if ($cPort < 1 || $cPort > 65535) {
+            continue;
+        }
+        $hPort = aspire_allocate_container_port($projects, $cPort, $cfg, $extraUsed);
+        $result[] = [
+            'host' => $hPort,
+            'container' => $cPort,
+            'scheme' => aspire_infer_port_scheme($cPort),
+        ];
+    }
+    return $result;
+}
+
+function aspire_build_default_docker_volumes(array $containerPaths, string $dataDir): array {
+    $result = [];
+    $seen = [];
+    foreach ($containerPaths as $raw) {
+        $cPath = trim((string)$raw);
+        if ($cPath === '' || $cPath[0] !== '/') {
+            continue;
+        }
+        $cPath = rtrim($cPath, '/') ?: '/';
+        if ($cPath === '/' || isset($seen[$cPath])) {
+            continue;
+        }
+        $seen[$cPath] = true;
+        $sub = trim(preg_replace('/[^a-zA-Z0-9._-]+/', '_', trim($cPath, '/')), '_');
+        if ($sub === '') {
+            $sub = 'vol_' . count($result);
+        }
+        $hostPath = rtrim($dataDir, '/') . '/' . $sub;
+        if (!is_dir($hostPath)) {
+            @mkdir($hostPath, 0755, true);
+        }
+        $result[] = [
+            'host' => $hostPath,
+            'container' => $cPath,
+        ];
+    }
+    return $result;
+}
+
 function aspire_sync_hub(array $projects, array $cfg): array {
     $hubDir = rtrim($cfg['APPDATA_DIR'], '/') . '/hub';
     if (!is_dir($hubDir) && !@mkdir($hubDir, 0755, true)) {
@@ -259,17 +406,147 @@ function aspire_sync_hub(array $projects, array $cfg): array {
         if (($p['mode'] ?? 'standalone') !== 'hub') {
             continue;
         }
+        $projType = $p['project_type'] ?? '';
+        $isDockerHub = ($projType === 'docker-dockerfile' || $projType === 'docker-image');
         $targetPath = !empty($p['csproj']) ? $p['csproj'] : ($p['path'] ?? '');
-        if ($targetPath === '') {
+        if (!$isDockerHub && $targetPath === '') {
             continue;
         }
         $resName = aspire_sanitize_resource_name($p['name'] ?? 'project', $usedNames);
         $varName = 'res_' . preg_replace('/[^a-zA-Z0-9_]/', '_', $resName);
-        $projType = $p['project_type'] ?? '';
         $projDir = $p['path'] ?? '';
         $escapedTarget = str_replace(['\\', '"'], ['\\\\', '\\"'], $targetPath);
         $escapedDir = str_replace(['\\', '"'], ['\\\\', '\\"'], $projDir);
         $explicit = !empty($p['explicit_start']);
+        $lanBindHost = trim((string)($cfg['DASHBOARD_BIND_HOST'] ?? '0.0.0.0')) ?: '0.0.0.0';
+        $dataDir = aspire_project_data_dir($p, $cfg);
+        $escapedDataDir = str_replace(['\\', '"'], ['\\\\', '\\"'], $dataDir);
+
+        if ($isDockerHub) {
+            if ($projType === 'docker-image') {
+                $img = trim((string)($p['docker_image'] ?? ''));
+                $tag = trim((string)($p['docker_tag'] ?? 'latest')) ?: 'latest';
+                if ($img === '') {
+                    continue;
+                }
+                $escapedImg = str_replace(['\\', '"'], ['\\\\', '\\"'], $img);
+                $escapedTag = str_replace(['\\', '"'], ['\\\\', '\\"'], $tag);
+                $stmt = "var {$varName} = builder.AddContainer(\"{$resName}\", \"{$escapedImg}\", \"{$escapedTag}\")";
+            } else {
+                $dfFull = trim((string)($p['dockerfile'] ?? ''));
+                $contextDir = $projDir !== '' ? $projDir : ($dfFull !== '' ? dirname($dfFull) : '');
+                if ($contextDir === '') {
+                    continue;
+                }
+                $escapedCtx = str_replace(['\\', '"'], ['\\\\', '\\"'], $contextDir);
+                $relDf = '';
+                if ($dfFull !== '' && strpos($dfFull, rtrim($contextDir, '/') . '/') === 0) {
+                    $relDf = substr($dfFull, strlen(rtrim($contextDir, '/') . '/'));
+                } elseif ($dfFull !== '' && basename($dfFull) !== 'Dockerfile') {
+                    $relDf = $dfFull;
+                }
+                if ($relDf !== '' && $relDf !== 'Dockerfile') {
+                    $escapedDf = str_replace(['\\', '"'], ['\\\\', '\\"'], $relDf);
+                    $stmt = "var {$varName} = builder.AddDockerfile(\"{$resName}\", \"{$escapedCtx}\", \"{$escapedDf}\")";
+                } else {
+                    $stmt = "var {$varName} = builder.AddDockerfile(\"{$resName}\", \"{$escapedCtx}\")";
+                }
+            }
+
+            $containerName = 'aspire-hub-' . $resName;
+            $stmt .= "\n    .WithContainerName(\"{$containerName}\")";
+
+            // Unraid Docker Tab metadata labels (managed flag + WebUI quick link)
+            $firstWebUi = '';
+            $dockerPorts = is_array($p['docker_ports'] ?? null) ? $p['docker_ports'] : [];
+            foreach ($dockerPorts as $dp) {
+                $hPort = (int)($dp['host'] ?? 0);
+                $sch = strtolower(trim((string)($dp['scheme'] ?? 'http')));
+                if ($hPort > 0 && ($sch === 'http' || $sch === 'https')) {
+                    $firstWebUi = "{$sch}://{$escapedLanIp}:{$hPort}";
+                    break;
+                }
+            }
+            $labelArgs = ["\"--label\"", "\"net.unraid.docker.managed=aspire-unraid\""];
+            if ($firstWebUi !== '') {
+                $labelArgs[] = "\"--label\"";
+                $labelArgs[] = "\"net.unraid.docker.webui={$firstWebUi}\"";
+            }
+            $stmt .= "\n    .WithContainerRuntimeArgs(" . implode(', ', $labelArgs) . ")";
+
+            // Port mappings (direct host bind when on Unraid LAN)
+            $useDirectBind = ($lanBindHost === '0.0.0.0' || !empty($p['disable_proxy']));
+            $isProxiedStr = $useDirectBind ? 'false' : 'true';
+            $usedEpNames = [];
+            foreach ($dockerPorts as $idx => $dp) {
+                $hPort = (int)($dp['host'] ?? 0);
+                $cPort = (int)($dp['container'] ?? 0);
+                $sch = strtolower(trim((string)($dp['scheme'] ?? 'http')));
+                if ($cPort < 1 || $cPort > 65535) {
+                    continue;
+                }
+                $epBase = ($sch === 'https' ? 'https' : ($sch === 'tcp' ? 'tcp' : 'http'));
+                $epName = isset($usedEpNames[$epBase]) ? "{$epBase}-{$cPort}" : $epBase;
+                if (isset($usedEpNames[$epName])) {
+                    $epName = "{$epBase}-{$cPort}-{$idx}";
+                }
+                $usedEpNames[$epName] = true;
+                $portArg = $hPort > 0 ? "port: {$hPort}, " : "";
+                if ($sch === 'https') {
+                    $stmt .= "\n    .WithHttpsEndpoint({$portArg}targetPort: {$cPort}, name: \"{$epName}\", isProxied: {$isProxiedStr})";
+                } elseif ($sch === 'tcp') {
+                    $stmt .= "\n    .WithEndpoint({$portArg}targetPort: {$cPort}, scheme: \"tcp\", name: \"{$epName}\", isProxied: {$isProxiedStr})";
+                } else {
+                    $stmt .= "\n    .WithHttpEndpoint({$portArg}targetPort: {$cPort}, name: \"{$epName}\", isProxied: {$isProxiedStr})";
+                }
+            }
+
+            // Persistent volume bind mounts under Unraid /mnt/...
+            $dockerVolumes = is_array($p['docker_volumes'] ?? null) ? $p['docker_volumes'] : [];
+            foreach ($dockerVolumes as $dv) {
+                $hVol = trim((string)($dv['host'] ?? ''));
+                $cVol = trim((string)($dv['container'] ?? ''));
+                if ($cVol === '' || $cVol[0] !== '/') {
+                    continue;
+                }
+                if ($hVol === '' || strpos($hVol, '/mnt/') !== 0) {
+                    $sub = trim(preg_replace('/[^a-zA-Z0-9._-]+/', '_', trim($cVol, '/')), '_') ?: 'data';
+                    $hVol = rtrim($dataDir, '/') . '/' . $sub;
+                }
+                if (!is_dir($hVol)) {
+                    @mkdir($hVol, 0755, true);
+                }
+                $eh = str_replace(['\\', '"'], ['\\\\', '\\"'], $hVol);
+                $ec = str_replace(['\\', '"'], ['\\\\', '\\"'], $cVol);
+                $stmt .= "\n    .WithBindMount(\"{$eh}\", \"{$ec}\")";
+            }
+
+            if (!empty($p['docker_persistent'])) {
+                $stmt .= "\n    .WithLifetime(ContainerLifetime.Persistent)";
+            }
+            if ($explicit) {
+                $stmt .= "\n    .WithExplicitStart()";
+            }
+            $stmt .= "\n    .WithEnvironment(\"APP_DATA_DIR\", \"{$escapedDataDir}\")";
+            $stmt .= "\n    .WithEnvironment(\"ASPIRE_UNRAID_DATA_DIR\", \"{$escapedDataDir}\")";
+            if (!empty($p['env_vars']) && is_array($p['env_vars'])) {
+                foreach ($p['env_vars'] as $ek => $ev) {
+                    $k = str_replace(['\\', '"', "\r", "\n"], ['\\\\', '\\"', '', ''], (string)$ek);
+                    $v = str_replace(['\\', '"', "\r", "\n"], ['\\\\', '\\"', '', ''], (string)$ev);
+                    if ($k !== '') {
+                        $stmt .= "\n    .WithEnvironment(\"{$k}\", \"{$v}\")";
+                    }
+                }
+            }
+            $stmt .= ";";
+            if ($lanBindHost === '0.0.0.0' && $lanIp !== '127.0.0.1' && $lanIp !== 'localhost') {
+                $stmt .= "\n{$varName}.WithUrls(ctx => { foreach (var u in ctx.Urls) { if (!string.IsNullOrEmpty(u.Url)) { u.Url = u.Url.Replace(\"://localhost:\", \"://{$escapedLanIp}:\").Replace(\"://127.0.0.1:\", \"://{$escapedLanIp}:\").Replace(\"://0.0.0.0:\", \"://{$escapedLanIp}:\"); } } });";
+            }
+            $lines[] = $stmt;
+            $lines[] = "";
+            $hubProjects[] = ['id' => $p['id'], 'resource' => $resName, 'path' => $targetPath, 'type' => $projType];
+            continue;
+        }
 
         // Auto-detect port/scheme from appsettings.json "Urls" or Properties/launchSettings.json
         $disableProxy = !empty($p['disable_proxy']);
@@ -306,7 +583,6 @@ function aspire_sync_hub(array $projects, array $cfg): array {
         }
 
         // On Unraid NAS, default to LAN-accessible binding (0.0.0.0) when a port is known
-        $lanBindHost = trim((string)($cfg['DASHBOARD_BIND_HOST'] ?? '0.0.0.0')) ?: '0.0.0.0';
         if ($detectedPort > 0 && $lanBindHost === '0.0.0.0' && !array_key_exists('disable_proxy', $p)) {
             $disableProxy = true;
         }
@@ -333,8 +609,6 @@ function aspire_sync_hub(array $projects, array $cfg): array {
         if ($explicit) {
             $stmt .= "\n    .WithExplicitStart()";
         }
-        $dataDir = aspire_project_data_dir($p, $cfg);
-        $escapedDataDir = str_replace(['\\', '"'], ['\\\\', '\\"'], $dataDir);
         $stmt .= "\n    .WithEnvironment(\"APP_DATA_DIR\", \"{$escapedDataDir}\")";
         $stmt .= "\n    .WithEnvironment(\"ASPIRE_UNRAID_DATA_DIR\", \"{$escapedDataDir}\")";
         // Bind project to LAN (0.0.0.0:<port>) by default so Unraid NAS services are reachable on LAN

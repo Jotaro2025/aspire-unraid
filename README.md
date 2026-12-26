@@ -4,12 +4,12 @@
 
 ## 核心能力
 
-1. **两类清晰分区的 Aspire 项目托管**
-   - **一类 · 统一 Hub 聚合托管（独立小项目集合）**：自动维护单一常驻 Aspire 17 `apphost.cs` + `apphost.run.json`，通过 `AddDotnetProject` / `AddExecutable` 将多个 `.NET`（WebAPI / Blazor / MVC / Worker / Console）及 Node / Python / Go 小项目聚合在**同一个固定端口 + 同一个固定密钥**的 Aspire 仪表盘中；支持自由增删、一键切换 `WithExplicitStart()`（按需启动）、在线预览 `apphost.cs`。
-   - **二类 · 独立聚合项目（自带 AppHost）**：针对本身包含 `*AppHost*.csproj` 或 `apphost.cs` 的完整 Aspire 解决方案，各自独立启停、独立端口与固定密钥、独立仪表盘入口与阵列自启开关。
+1. **两类清晰分区的 Aspire 与 Docker 项目托管**
+   - **一类 · 统一 Hub 聚合托管（独立小项目与 Docker 容器集合）**：自动维护单一常驻 Aspire 17 `apphost.cs` + `apphost.run.json`，通过 `AddDotnetProject` / `AddExecutable` / `AddDockerfile` / `AddContainer` 将多个 `.NET`（WebAPI / Blazor / MVC / Worker / Console）、Node / Python / Go、`Dockerfile` 源码仓库以及现成 Docker 镜像聚合在**同一个固定端口 + 同一个固定密钥**的 Aspire 仪表盘中；支持自由增删、自动解析 `EXPOSE` / `VOLUME` / `.env.example`（自动避开 Unraid 80/443 并挂载到 `APP_DATA_DIR`）、注入 Unraid Docker 标签、一键切换原生/Dockerfile 运行模式与 `WithExplicitStart()`（按需启动）、在线预览 `apphost.cs`。
+   - **二类 · 独立聚合项目（自带 AppHost / Docker Compose）**：针对本身包含 `*AppHost*.csproj` / `apphost.cs` 的完整 Aspire 解决方案，以及 `docker-compose.yml` / `compose.yaml` 多容器项目，各自独立启停、查看日志、拉取重建、局域网端口直达与阵列自启开关。
 2. **极简新建 + Visual Studio 风格 Git 克隆 + 项目类型自检测**
-   - 新建/克隆默认仅展示核心必填项，其余选项收纳在折叠的「高级选项」中。
-   - Git 克隆自动按仓库名拼接路径，克隆后自动探测项目类型（C# Aspire / 多语言 Aspire / .NET Web / .NET Worker / .NET Console / Node / Python / Go）并自动归入一类或二类，且支持一键重新检测。
+   - 新建/克隆默认仅展示核心必填项，其余选项收纳在折叠的「高级选项」中；支持免 Unraid XML 模板快捷托管现成 Docker 镜像（自动 `docker image inspect` 探测端口与数据卷）。
+   - Git 克隆自动按仓库名拼接路径，克隆后自动探测项目类型（C# Aspire / 多语言 Aspire / .NET Web / .NET Worker / .NET Console / Node / Python / Go / `Dockerfile` / `docker-compose.yml`）并自动归入一类或二类，且支持一键重新检测与运行方式切换。
 3. **`.NET` 多版本管理（`dotnetup`）+ `Aspire CLI` + `Git` 图形化管理**
    - WebGUI 一键安装 `dotnetup`、按通道或版本安装/卸载 `.NET SDK`（含 `.NET 10+` 前置检查）、安装 `Aspire CLI`、检测宿主机 `libicu` 与存储空间健康状态。
    - 独立 **「Git 设置与 SSH 密钥」** 标签页：图形化配置 `user.name`、`user.email`、`pull.rebase`、`http/https proxy`、`http.sslVerify`、`safe.directory=*`、隔离 HTTPS 凭据以及插件专用 `ed25519` SSH 密钥（不污染宿主机 `/root/.gitconfig` 与 `/root/.ssh`）。

@@ -19,6 +19,18 @@ foreach ($projects as $p) {
     if (empty($p['auto_start'])) {
         continue;
     }
+    $dataDir = aspire_project_data_dir($p, $cfg);
+    if (($p['project_type'] ?? '') === 'docker-compose') {
+        aspire_run_script('project.sh', [
+            'compose-start',
+            $p['id'],
+            $p['path'] ?? '',
+            $p['compose_file'] ?? '',
+            $dataDir,
+            'false',
+        ]);
+        continue;
+    }
     $token = !empty($p['fixed_token']) ? $p['fixed_token'] : $cfg['DEFAULT_DASHBOARD_TOKEN'];
     $port = (string)($p['dashboard_port'] ?? ((int)$cfg['DEFAULT_DASHBOARD_PORT_BASE'] + 1));
     aspire_run_script('project.sh', [
@@ -30,6 +42,7 @@ foreach ($projects as $p) {
         $token,
         $cfg['DASHBOARD_BIND_HOST'],
         $cfg['ALLOW_UNSECURED_TRANSPORT'],
+        $dataDir,
     ]);
 }
 

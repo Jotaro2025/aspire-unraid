@@ -364,18 +364,53 @@ switch ($action) {
         $usedHubNames = [];
         $enriched = [];
         foreach ($projects as $p) {
-            $status = aspire_run_script('project.sh', ['status', $p['id'], $p['path'] ?? '']);
-            $running = !empty($status['running']);
+            $pType = $p['project_type'] ?? '';
+            $isCompose = ($pType === 'docker-compose');
+            $isDockerImage = ($pType === 'docker-image');
             $port = (int)($p['dashboard_port'] ?? 18888);
             $token = !empty($p['fixed_token']) ? $p['fixed_token'] : $cfg['DEFAULT_DASHBOARD_TOKEN'];
-            $dashboardReady = $running ? aspire_probe_port($port) : false;
 
-            $p['running'] = $running;
-            $p['pid'] = $status['pid'] ?? 0;
+            if ($isCompose) {
+                $status = aspire_run_script('project.sh', ['compose-status', $p['id'], $p['path'] ?? '', $p['compose_file'] ?? '']);
+                $running = !empty($status['running']);
+                $p['running'] = $running;
+                $p['pid'] = 0;
+                $p['compose_running_count'] = (int)($status['running_count'] ?? 0);
+                $p['compose_total_count'] = (int)($status['total_count'] ?? 0);
+                $composeUrls = [];
+                $rawPorts = trim((string)($status['ports'] ?? ''));
+                if ($rawPorts !== '') {
+                    foreach (explode(',', $rawPorts) as $cp) {
+                        $cpInt = (int)trim($cp);
+                        if ($cpInt > 0) {
+                            $sch = ($cpInt === 443 || $cpInt === 8443) ? 'https' : 'http';
+                            $composeUrls[] = "{$sch}://{$host}:{$cpInt}";
+                        }
+                    }
+                }
+                $p['compose_urls'] = $composeUrls;
+                $dashboardReady = $running;
+            } elseif ($isDockerImage) {
+                $status = [];
+                $running = false;
+                $p['running'] = false;
+                $p['pid'] = 0;
+                $dashboardReady = false;
+            } else {
+                $status = aspire_run_script('project.sh', ['status', $p['id'], $p['path'] ?? '']);
+                $running = !empty($status['running']);
+                $dashboardReady = $running ? aspire_probe_port($port) : false;
+                $p['running'] = $running;
+                $p['pid'] = $status['pid'] ?? 0;
+            }
+
             $p['git_branch'] = $status['branch'] ?? ($p['git_branch'] ?? '');
             $p['git_commit'] = $status['commit'] ?? '';
             $p['git_dirty'] = (int)($status['dirty'] ?? 0);
             $p['env_vars'] = isset($p['env_vars']) && is_array($p['env_vars']) ? $p['env_vars'] : [];
+            $p['docker_ports'] = isset($p['docker_ports']) && is_array($p['docker_ports']) ? $p['docker_ports'] : [];
+            $p['docker_volumes'] = isset($p['docker_volumes']) && is_array($p['docker_volumes']) ? $p['docker_volumes'] : [];
+            $p['docker_persistent'] = !empty($p['docker_persistent']);
             $p['data_dir'] = aspire_project_data_dir($p, $cfg);
             $p['hub_running'] = $hubRunning;
             $p['hub_dashboard_login_url'] = $hubLoginUrl;
@@ -516,6 +551,156 @@ switch ($action) {
         json_response(['ok' => true, 'project' => $project, 'reload_pending' => aspire_is_hub_reload_pending($cfg), 'log' => $res['log'] ?? '']);
     }
 
+    case 'new_docker_image': {
+        $imageRef = trim((string)($input['image'] ?? ''));
+        if ($imageRef === '' || !preg_match('/^[a-zA-Z0-9._\/:@-]+$/', $imageRef)) {
+            json_response(['ok' => false, 'error' => '请输入合法的 Docker 镜像名称（如 redis:7-alpine 或 ghcr.io/org/app:latest）。'], 400);
+        }
+        $parsed = aspire_parse_docker_image_ref($imageRef);
+        $imgName = $parsed['image'];
+        $imgTag = $parsed['tag'];
+        $fullRef = "{$imgName}:{$imgTag}";
+
+        $name = trim((string)($input['name'] ?? ''));
+        if ($name === '') {
+            $base = basename($imgName);
+            $name = preg_replace('/[^a-zA-Z0-9._-]+/', '-', $base) ?: 'docker-app';
+        } elseif (!preg_match('/^[a-zA-Z0-9._-]+$/', $name)) {
+            json_response(['ok' => false, 'error' => 'Invalid project name (use letters, numbers, ., _, -).'], 400);
+        }
+
+        $explicitStart = (!empty($input['explicit_start']) && $input['explicit_start'] !== 'false');
+        $dockerPersistent = (!empty($input['docker_persistent']) && $input['docker_persistent'] !== 'false');
+        $autoInspect = (!isset($input['auto_inspect']) || ($input['auto_inspect'] !== 'false' && $input['auto_inspect'] !== false));
+        $portsStr = trim((string)($input['ports'] ?? ''));
+        $volumesStr = trim((string)($input['volumes'] ?? ''));
+
+        $projects = aspire_load_projects();
+        $tempProj = ['id' => uniqid('proj_', true), 'name' => $name];
+        $dataDir = aspire_project_data_dir($tempProj, $cfg);
+
+        // Parse user-specified ports (e.g. "8080:80, 6379:6379/tcp" or "8080")
+        $dockerPorts = [];
+        $extraUsed = [];
+        if ($portsStr !== '') {
+            foreach (preg_split('/[\s,;]+/', $portsStr) as $tok) {
+                $tok = trim($tok);
+                if ($tok === '') continue;
+                $scheme = '';
+                if (preg_match('/^(.+)\/(http|https|tcp)$/i', $tok, $sm)) {
+                    $tok = $sm[1];
+                    $scheme = strtolower($sm[2]);
+                }
+                if (strpos($tok, ':') !== false) {
+                    [$hp, $cp] = explode(':', $tok, 2);
+                    $hPort = (int)$hp;
+                    $cPort = (int)$cp;
+                } else {
+                    $cPort = (int)$tok;
+                    $hPort = aspire_allocate_container_port($projects, $cPort, $cfg, $extraUsed);
+                }
+                if ($cPort >= 1 && $cPort <= 65535) {
+                    if ($hPort < 1 || $hPort > 65535) {
+                        $hPort = aspire_allocate_container_port($projects, $cPort, $cfg, $extraUsed);
+                    } else {
+                        $extraUsed[$hPort] = true;
+                    }
+                    $dockerPorts[] = [
+                        'host' => $hPort,
+                        'container' => $cPort,
+                        'scheme' => $scheme ?: aspire_infer_port_scheme($cPort),
+                    ];
+                }
+            }
+        }
+
+        // Parse user-specified volumes (e.g. "/data, /mnt/user/custom:/config")
+        $dockerVolumes = [];
+        if ($volumesStr !== '') {
+            foreach (preg_split('/[\r\n,;]+/', $volumesStr) as $tok) {
+                $tok = trim($tok);
+                if ($tok === '') continue;
+                if (strpos($tok, ':') !== false) {
+                    [$hv, $cv] = explode(':', $tok, 2);
+                    $hv = trim($hv);
+                    $cv = trim($cv);
+                    if ($cv !== '' && $cv[0] === '/' && strpos($hv, '/mnt/') === 0) {
+                        if (!is_dir($hv)) @mkdir($hv, 0755, true);
+                        $dockerVolumes[] = ['host' => $hv, 'container' => $cv];
+                    }
+                } elseif ($tok[0] === '/') {
+                    $built = aspire_build_default_docker_volumes([$tok], $dataDir);
+                    if (!empty($built)) {
+                        $dockerVolumes[] = $built[0];
+                    }
+                }
+            }
+        }
+
+        // Auto-inspect image when ports or volumes were not manually supplied
+        $inspected = false;
+        $inspectWarning = '';
+        if ($autoInspect && (empty($dockerPorts) || empty($dockerVolumes))) {
+            $ins = aspire_run_script('project.sh', ['inspect-image', $fullRef, 'true']);
+            if (!empty($ins['ok']) && !empty($ins['config']) && is_array($ins['config'])) {
+                $inspected = true;
+                $ic = $ins['config'];
+                if (empty($dockerPorts) && !empty($ic['ExposedPorts']) && is_array($ic['ExposedPorts'])) {
+                    $detectedCPorts = [];
+                    foreach (array_keys($ic['ExposedPorts']) as $epKey) {
+                        if (preg_match('/^(\d+)/', (string)$epKey, $pm)) {
+                            $detectedCPorts[] = (int)$pm[1];
+                        }
+                    }
+                    $dockerPorts = aspire_build_default_docker_ports($detectedCPorts, $projects, $cfg);
+                }
+                if (empty($dockerVolumes) && !empty($ic['Volumes']) && is_array($ic['Volumes'])) {
+                    $dockerVolumes = aspire_build_default_docker_volumes(array_keys($ic['Volumes']), $dataDir);
+                }
+            } elseif (!empty($ins['error'])) {
+                $inspectWarning = $ins['error'];
+            }
+        }
+
+        $port = aspire_allocate_port($projects, (int)$cfg['DEFAULT_DASHBOARD_PORT_BASE'] + 1);
+        $project = [
+            'id' => $tempProj['id'],
+            'name' => $name,
+            'path' => '',
+            'mode' => 'hub',
+            'project_type' => 'docker-image',
+            'project_type_label' => 'Docker 镜像',
+            'apphost' => '',
+            'csproj' => '',
+            'dockerfile' => '',
+            'compose_file' => '',
+            'docker_image' => $imgName,
+            'docker_tag' => $imgTag,
+            'docker_ports' => $dockerPorts,
+            'docker_volumes' => $dockerVolumes,
+            'docker_persistent' => $dockerPersistent,
+            'explicit_start' => $explicitStart,
+            'repo_url' => '',
+            'git_branch' => '',
+            'sdk_version' => '',
+            'dashboard_port' => $port,
+            'fixed_token' => '',
+            'auto_start' => false,
+            'created_at' => date('c'),
+        ];
+        $projects[] = $project;
+        aspire_save_projects($projects);
+        aspire_sync_hub($projects, $cfg);
+
+        json_response([
+            'ok' => true,
+            'project' => $project,
+            'inspected' => $inspected,
+            'inspect_warning' => $inspectWarning,
+            'reload_pending' => aspire_is_hub_reload_pending($cfg),
+        ]);
+    }
+
     case 'clone_project': {
         // Visual Studio-style Git Clone: repo URL + local path + optional branch & PAT
         $repoUrl = trim((string)($input['repo_url'] ?? ''));
@@ -547,15 +732,35 @@ switch ($action) {
         $projects = aspire_load_projects();
         $port = aspire_allocate_port($projects, (int)$cfg['DEFAULT_DASHBOARD_PORT_BASE'] + 1);
         $mode = $res['mode'] ?? (!empty($res['apphost']) ? 'standalone' : 'hub');
+        $pType = $res['project_type'] ?? 'unknown';
+        $pLabel = $res['project_type_label'] ?? '通用项目';
+        $projId = uniqid('proj_', true);
+        $projName = $res['name'] ?? basename($localPath);
+        $dataDir = aspire_project_data_dir(['id' => $projId, 'name' => $projName], $cfg);
+
+        $rawDockerPorts = array_filter(array_map('trim', explode(',', (string)($res['docker_ports'] ?? ''))));
+        $rawDockerVols = array_filter(array_map('trim', explode(',', (string)($res['docker_volumes'] ?? ''))));
+        $dockerPorts = !empty($rawDockerPorts) ? aspire_build_default_docker_ports($rawDockerPorts, $projects, $cfg) : [];
+        $dockerVolumes = !empty($rawDockerVols) ? aspire_build_default_docker_volumes($rawDockerVols, $dataDir) : [];
+        $seedEnv = !empty($res['env_example']) ? aspire_parse_env_file((string)$res['env_example']) : [];
+
         $project = [
-            'id' => uniqid('proj_', true),
-            'name' => $res['name'] ?? basename($localPath),
+            'id' => $projId,
+            'name' => $projName,
             'path' => $localPath,
             'mode' => $mode,
-            'project_type' => $res['project_type'] ?? 'unknown',
-            'project_type_label' => $res['project_type_label'] ?? '通用项目',
+            'project_type' => $pType,
+            'project_type_label' => $pLabel,
+            'native_project_type' => in_array($pType, ['docker-dockerfile', 'docker-compose', 'docker-image'], true) ? '' : $pType,
+            'native_project_type_label' => in_array($pType, ['docker-dockerfile', 'docker-compose', 'docker-image'], true) ? '' : $pLabel,
             'apphost' => $res['apphost'] ?? '',
             'csproj' => $res['csproj'] ?? '',
+            'dockerfile' => $res['dockerfile'] ?? '',
+            'compose_file' => $res['compose_file'] ?? '',
+            'docker_ports' => $dockerPorts,
+            'docker_volumes' => $dockerVolumes,
+            'docker_persistent' => false,
+            'env_vars' => $seedEnv,
             'explicit_start' => false,
             'repo_url' => $repoUrl,
             'git_branch' => $res['branch'] ?? $branch,
@@ -567,6 +772,9 @@ switch ($action) {
         ];
         $projects[] = $project;
         aspire_save_projects($projects);
+        if (!empty($seedEnv)) {
+            aspire_write_project_env_file($projId, $seedEnv);
+        }
         if ($mode === 'hub') {
             aspire_sync_hub($projects, $cfg);
         }
@@ -591,15 +799,35 @@ switch ($action) {
         $projects = aspire_load_projects();
         $port = aspire_allocate_port($projects, (int)$cfg['DEFAULT_DASHBOARD_PORT_BASE'] + 1);
         $mode = $res['mode'] ?? (!empty($res['apphost']) ? 'standalone' : 'hub');
+        $pType = $res['project_type'] ?? 'unknown';
+        $pLabel = $res['project_type_label'] ?? '通用项目';
+        $projId = uniqid('proj_', true);
+        $projName = $name ?: basename($localPath);
+        $dataDir = aspire_project_data_dir(['id' => $projId, 'name' => $projName], $cfg);
+
+        $rawDockerPorts = array_filter(array_map('trim', explode(',', (string)($res['docker_ports'] ?? ''))));
+        $rawDockerVols = array_filter(array_map('trim', explode(',', (string)($res['docker_volumes'] ?? ''))));
+        $dockerPorts = !empty($rawDockerPorts) ? aspire_build_default_docker_ports($rawDockerPorts, $projects, $cfg) : [];
+        $dockerVolumes = !empty($rawDockerVols) ? aspire_build_default_docker_volumes($rawDockerVols, $dataDir) : [];
+        $seedEnv = !empty($res['env_example']) ? aspire_parse_env_file((string)$res['env_example']) : [];
+
         $project = [
-            'id' => uniqid('proj_', true),
-            'name' => $name ?: basename($localPath),
+            'id' => $projId,
+            'name' => $projName,
             'path' => $localPath,
             'mode' => $mode,
-            'project_type' => $res['project_type'] ?? 'unknown',
-            'project_type_label' => $res['project_type_label'] ?? '通用项目',
+            'project_type' => $pType,
+            'project_type_label' => $pLabel,
+            'native_project_type' => in_array($pType, ['docker-dockerfile', 'docker-compose', 'docker-image'], true) ? '' : $pType,
+            'native_project_type_label' => in_array($pType, ['docker-dockerfile', 'docker-compose', 'docker-image'], true) ? '' : $pLabel,
             'apphost' => $res['apphost'] ?? '',
             'csproj' => $res['csproj'] ?? '',
+            'dockerfile' => $res['dockerfile'] ?? '',
+            'compose_file' => $res['compose_file'] ?? '',
+            'docker_ports' => $dockerPorts,
+            'docker_volumes' => $dockerVolumes,
+            'docker_persistent' => false,
+            'env_vars' => $seedEnv,
             'explicit_start' => false,
             'repo_url' => '',
             'git_branch' => $res['branch'] ?? '',
@@ -611,6 +839,9 @@ switch ($action) {
         ];
         $projects[] = $project;
         aspire_save_projects($projects);
+        if (!empty($seedEnv)) {
+            aspire_write_project_env_file($projId, $seedEnv);
+        }
         if ($mode === 'hub') {
             aspire_sync_hub($projects, $cfg);
         }
@@ -645,6 +876,108 @@ switch ($action) {
                 if (isset($input['auto_start'])) {
                     $p['auto_start'] = ($input['auto_start'] === true || $input['auto_start'] === 'true' || $input['auto_start'] === '1');
                 }
+                if (isset($input['docker_persistent'])) {
+                    $p['docker_persistent'] = ($input['docker_persistent'] === true || $input['docker_persistent'] === 'true' || $input['docker_persistent'] === '1');
+                }
+                if (isset($input['docker_image'])) {
+                    $imgVal = trim((string)$input['docker_image']);
+                    if ($imgVal !== '') {
+                        $parsed = aspire_parse_docker_image_ref($imgVal);
+                        $p['docker_image'] = $parsed['image'];
+                        if (!isset($input['docker_tag']) || trim((string)$input['docker_tag']) === '') {
+                            $p['docker_tag'] = $parsed['tag'];
+                        }
+                    }
+                }
+                if (isset($input['docker_tag'])) {
+                    $tagVal = trim((string)$input['docker_tag']);
+                    if ($tagVal !== '') {
+                        $p['docker_tag'] = $tagVal;
+                    }
+                }
+                if (isset($input['docker_ports_json'])) {
+                    $dpList = json_decode((string)$input['docker_ports_json'], true);
+                    if (is_array($dpList)) {
+                        $cleanPorts = [];
+                        foreach ($dpList as $dp) {
+                            $cPort = (int)($dp['container'] ?? 0);
+                            $hPort = (int)($dp['host'] ?? 0);
+                            $sch = strtolower(trim((string)($dp['scheme'] ?? 'http')));
+                            if (!in_array($sch, ['http', 'https', 'tcp'], true)) {
+                                $sch = 'http';
+                            }
+                            if ($cPort >= 1 && $cPort <= 65535) {
+                                $cleanPorts[] = ['host' => max(0, $hPort), 'container' => $cPort, 'scheme' => $sch];
+                            }
+                        }
+                        $p['docker_ports'] = $cleanPorts;
+                    }
+                }
+                if (isset($input['docker_volumes_json'])) {
+                    $dvList = json_decode((string)$input['docker_volumes_json'], true);
+                    if (is_array($dvList)) {
+                        $dataDir = aspire_project_data_dir($p, $cfg);
+                        $cleanVols = [];
+                        foreach ($dvList as $dv) {
+                            $hVol = trim((string)($dv['host'] ?? ''));
+                            $cVol = trim((string)($dv['container'] ?? ''));
+                            if ($cVol === '' || $cVol[0] !== '/') continue;
+                            if ($hVol === '' || strpos($hVol, '/mnt/') !== 0) {
+                                $sub = trim(preg_replace('/[^a-zA-Z0-9._-]+/', '_', trim($cVol, '/')), '_') ?: 'data';
+                                $hVol = rtrim($dataDir, '/') . '/' . $sub;
+                            }
+                            if (!is_dir($hVol)) @mkdir($hVol, 0755, true);
+                            $cleanVols[] = ['host' => $hVol, 'container' => $cVol];
+                        }
+                        $p['docker_volumes'] = $cleanVols;
+                    }
+                }
+                if (!empty($input['switch_runtime'])) {
+                    $targetRt = trim((string)$input['switch_runtime']);
+                    if ($targetRt === 'docker' && !empty($p['dockerfile'])) {
+                        if (!in_array($p['project_type'] ?? '', ['docker-dockerfile', 'docker-compose', 'docker-image'], true)) {
+                            $p['native_project_type'] = $p['project_type'] ?? '';
+                            $p['native_project_type_label'] = $p['project_type_label'] ?? '';
+                        }
+                        $p['mode'] = 'hub';
+                        $p['project_type'] = 'docker-dockerfile';
+                        $p['project_type_label'] = 'Docker (Dockerfile)';
+                        // Auto-populate ports/volumes from Dockerfile if currently empty
+                        if (empty($p['docker_ports']) || empty($p['docker_volumes'])) {
+                            $det = aspire_run_script('project.sh', ['detect', $p['path'] ?? '']);
+                            $dataDir = aspire_project_data_dir($p, $cfg);
+                            if (empty($p['docker_ports']) && !empty($det['docker_ports'])) {
+                                $rawP = array_filter(array_map('trim', explode(',', (string)$det['docker_ports'])));
+                                $p['docker_ports'] = aspire_build_default_docker_ports($rawP, $projects, $cfg);
+                            }
+                            if (empty($p['docker_volumes']) && !empty($det['docker_volumes'])) {
+                                $rawV = array_filter(array_map('trim', explode(',', (string)$det['docker_volumes'])));
+                                $p['docker_volumes'] = aspire_build_default_docker_volumes($rawV, $dataDir);
+                            }
+                        }
+                    } elseif ($targetRt === 'compose' && !empty($p['compose_file'])) {
+                        if (!in_array($p['project_type'] ?? '', ['docker-dockerfile', 'docker-compose', 'docker-image'], true)) {
+                            $p['native_project_type'] = $p['project_type'] ?? '';
+                            $p['native_project_type_label'] = $p['project_type_label'] ?? '';
+                        }
+                        $p['mode'] = 'standalone';
+                        $p['project_type'] = 'docker-compose';
+                        $p['project_type_label'] = 'Docker Compose 多容器项目';
+                    } elseif ($targetRt === 'native') {
+                        if (!empty($p['native_project_type'])) {
+                            $p['mode'] = 'hub';
+                            $p['project_type'] = $p['native_project_type'];
+                            $p['project_type_label'] = $p['native_project_type_label'] ?: $p['native_project_type'];
+                        } elseif (!empty($p['path'])) {
+                            $det = aspire_run_script('project.sh', ['detect', $p['path']]);
+                            if (!empty($det['ok'])) {
+                                $p['mode'] = $det['mode'] ?? 'hub';
+                                $p['project_type'] = $det['project_type'] ?? 'unknown';
+                                $p['project_type_label'] = $det['project_type_label'] ?? '通用项目';
+                            }
+                        }
+                    }
+                }
                 $found = true;
                 break;
             }
@@ -664,6 +997,9 @@ switch ($action) {
         $updated = null;
         foreach ($projects as &$p) {
             if ($p['id'] === $id) {
+                if (($p['project_type'] ?? '') === 'docker-image') {
+                    json_response(['ok' => true, 'project' => $p, 'reload_pending' => false]);
+                }
                 $res = aspire_run_script('project.sh', ['detect', $p['path'] ?? '']);
                 if (empty($res['ok'])) {
                     json_response($res, 400);
@@ -673,6 +1009,8 @@ switch ($action) {
                 $p['project_type_label'] = $res['project_type_label'] ?? '通用项目';
                 $p['apphost'] = $res['apphost'] ?? '';
                 $p['csproj'] = $res['csproj'] ?? '';
+                $p['dockerfile'] = $res['dockerfile'] ?? '';
+                $p['compose_file'] = $res['compose_file'] ?? '';
                 if (!empty($res['sdk'])) {
                     $p['sdk_version'] = $res['sdk'];
                 }
@@ -777,28 +1115,48 @@ switch ($action) {
             if (empty($pullRes['ok'])) {
                 json_response($pullRes, 500);
             }
-            $buildTarget = !empty($target['apphost']) ? $target['apphost'] : ($target['csproj'] ?? '');
-            $isHub = (($target['mode'] ?? 'standalone') === 'hub');
-            $hubResource = '';
-            if ($isHub) {
-                $usedNames = [];
-                foreach ($projects as $item) {
-                    if (($item['mode'] ?? 'standalone') !== 'hub') continue;
-                    $rn = aspire_sanitize_resource_name($item['name'] ?? 'project', $usedNames);
-                    if ($item['id'] === $target['id']) {
-                        $hubResource = $rn;
-                        break;
+            $tType = $target['project_type'] ?? '';
+            if ($tType === 'docker-compose') {
+                $dataDir = aspire_project_data_dir($target, $cfg);
+                $buildRes = aspire_run_script('project.sh', ['compose-start', $target['id'], $target['path'], $target['compose_file'] ?? '', $dataDir, 'true']);
+                $buildRes['restarted'] = !empty($buildRes['ok']);
+            } else {
+                $buildTarget = ($tType === 'docker-dockerfile')
+                    ? ($target['dockerfile'] ?? '')
+                    : (!empty($target['apphost']) ? $target['apphost'] : ($target['csproj'] ?? ''));
+                $isHub = (($target['mode'] ?? 'standalone') === 'hub');
+                $hubResource = '';
+                if ($isHub) {
+                    $usedNames = [];
+                    foreach ($projects as $item) {
+                        if (($item['mode'] ?? 'standalone') !== 'hub') continue;
+                        $rn = aspire_sanitize_resource_name($item['name'] ?? 'project', $usedNames);
+                        if ($item['id'] === $target['id']) {
+                            $hubResource = $rn;
+                            break;
+                        }
                     }
                 }
+                $buildRes = aspire_run_script('project.sh', ['build', $target['id'], $target['path'] ?? '', $buildTarget, $hubResource, $tType]);
             }
-            $buildRes = aspire_run_script('project.sh', ['build', $target['id'], $target['path'], $buildTarget, $hubResource]);
             $combinedLog = "=== Git Pull ===\n" . ($pullRes['log'] ?? '') . "\n\n=== Build & Restart ===\n" . ($buildRes['log'] ?? '');
             $buildRes['log'] = $combinedLog;
             $buildRes['branch'] = $pullRes['branch'] ?? '';
             $buildRes['commit'] = $pullRes['commit'] ?? '';
             json_response($buildRes, !empty($buildRes['ok']) ? 200 : 500);
         } elseif ($action === 'build_project') {
-            $buildTarget = !empty($target['apphost']) ? $target['apphost'] : ($target['csproj'] ?? '');
+            $tType = $target['project_type'] ?? '';
+            if ($tType === 'docker-compose') {
+                $dataDir = aspire_project_data_dir($target, $cfg);
+                $res = aspire_run_script('project.sh', ['compose-start', $target['id'], $target['path'], $target['compose_file'] ?? '', $dataDir, 'true']);
+                $res['restarted'] = !empty($res['ok']);
+                json_response($res, !empty($res['ok']) ? 200 : 500);
+            }
+            $buildTarget = ($tType === 'docker-image')
+                ? (($target['docker_image'] ?? '') . ':' . ($target['docker_tag'] ?? 'latest'))
+                : (($tType === 'docker-dockerfile')
+                    ? ($target['dockerfile'] ?? '')
+                    : (!empty($target['apphost']) ? $target['apphost'] : ($target['csproj'] ?? '')));
             $isHub = (($target['mode'] ?? 'standalone') === 'hub');
             if ($isHub) {
                 // Compute deterministic Hub resource name matching aspire_sync_hub
@@ -812,7 +1170,7 @@ switch ($action) {
                         break;
                     }
                 }
-                $res = aspire_run_script('project.sh', ['build', $target['id'], $target['path'], $buildTarget, $hubResource]);
+                $res = aspire_run_script('project.sh', ['build', $target['id'], $target['path'] ?? '', $buildTarget, $hubResource, $tType]);
                 json_response($res, !empty($res['ok']) ? 200 : 500);
             } else {
                 // Standalone project: stop if running -> build -> restart if it was running
@@ -821,7 +1179,7 @@ switch ($action) {
                 if ($wasRunning) {
                     aspire_run_script('project.sh', ['stop', $target['id']]);
                 }
-                $res = aspire_run_script('project.sh', ['build', $target['id'], $target['path'], $buildTarget, '']);
+                $res = aspire_run_script('project.sh', ['build', $target['id'], $target['path'], $buildTarget, '', $tType]);
                 if (!empty($res['ok']) && $wasRunning) {
                     $token = !empty($target['fixed_token']) ? $target['fixed_token'] : $cfg['DEFAULT_DASHBOARD_TOKEN'];
                     $port = (string)($target['dashboard_port'] ?? $cfg['DEFAULT_DASHBOARD_PORT_BASE']);
@@ -842,9 +1200,20 @@ switch ($action) {
                 json_response($res, !empty($res['ok']) ? 200 : 500);
             }
         } elseif ($action === 'start_project') {
+            $dataDir = aspire_project_data_dir($target, $cfg);
+            if (($target['project_type'] ?? '') === 'docker-compose') {
+                $res = aspire_run_script('project.sh', [
+                    'compose-start',
+                    $target['id'],
+                    $target['path'],
+                    $target['compose_file'] ?? '',
+                    $dataDir,
+                    'false',
+                ]);
+                json_response($res, !empty($res['ok']) ? 200 : 500);
+            }
             $token = !empty($target['fixed_token']) ? $target['fixed_token'] : $cfg['DEFAULT_DASHBOARD_TOKEN'];
             $port = (string)($target['dashboard_port'] ?? $cfg['DEFAULT_DASHBOARD_PORT_BASE']);
-            $dataDir = aspire_project_data_dir($target, $cfg);
             $res = aspire_run_script('project.sh', [
                 'start',
                 $target['id'],
@@ -858,10 +1227,18 @@ switch ($action) {
             ]);
             json_response($res);
         } elseif ($action === 'stop_project') {
+            if (($target['project_type'] ?? '') === 'docker-compose') {
+                $res = aspire_run_script('project.sh', ['compose-stop', $target['id'], $target['path'], $target['compose_file'] ?? '']);
+                json_response($res, !empty($res['ok']) ? 200 : 500);
+            }
             $res = aspire_run_script('project.sh', ['stop', $target['id']]);
             json_response($res);
         } elseif ($action === 'project_logs') {
             $lines = (string)min(500, max(20, (int)($input['lines'] ?? $_GET['lines'] ?? 150)));
+            if (($target['project_type'] ?? '') === 'docker-compose') {
+                $res = aspire_run_script('project.sh', ['compose-logs', $target['id'], $target['path'], $target['compose_file'] ?? '', $lines]);
+                json_response($res);
+            }
             $res = aspire_run_script('project.sh', ['logs', $target['id'], $lines]);
             json_response($res);
         } elseif ($action === 'delete_project') {
@@ -878,7 +1255,11 @@ switch ($action) {
             }
 
             if (!$wasHub) {
-                aspire_run_script('project.sh', ['stop', $target['id']]);
+                if (($target['project_type'] ?? '') === 'docker-compose') {
+                    aspire_run_script('project.sh', ['compose-stop', $target['id'], $target['path'] ?? '', $target['compose_file'] ?? '']);
+                } else {
+                    aspire_run_script('project.sh', ['stop', $target['id']]);
+                }
             } elseif ($remainingHub === 0 || $reloadHub) {
                 // Stop Hub first when removing last Hub project or when user explicitly requested immediate reload
                 aspire_run_script('hub.sh', ['stop']);

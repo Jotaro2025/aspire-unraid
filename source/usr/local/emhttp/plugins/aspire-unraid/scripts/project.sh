@@ -59,11 +59,97 @@ detect_dotnet_project() {
     printf '%s' "${found}"
 }
 
-# Sets global vars: DETECTED_MODE, DETECTED_TYPE, DETECTED_TYPE_LABEL, DETECTED_APPHOST, DETECTED_CSPROJ
+detect_dockerfile() {
+    local dir="$1"
+    local candidate
+    for candidate in "Dockerfile" "dockerfile" "Containerfile"; do
+        if [ -f "${dir}/${candidate}" ]; then
+            printf '%s' "${dir}/${candidate}"
+            return
+        fi
+    done
+    find "${dir}" -maxdepth 2 -type f \( -name 'Dockerfile' -o -name 'dockerfile' \) 2>/dev/null | head -n 1 || true
+}
+
+detect_compose_file() {
+    local dir="$1"
+    local candidate
+    for candidate in "compose.yaml" "compose.yml" "docker-compose.yaml" "docker-compose.yml"; do
+        if [ -f "${dir}/${candidate}" ]; then
+            printf '%s' "${dir}/${candidate}"
+            return
+        fi
+    done
+    find "${dir}" -maxdepth 2 -type f \( -name 'compose.yaml' -o -name 'compose.yml' -o -name 'docker-compose.yaml' -o -name 'docker-compose.yml' \) 2>/dev/null | head -n 1 || true
+}
+
+# Extracts comma-separated EXPOSE ports from a Dockerfile (e.g. "8080,443")
+parse_dockerfile_ports() {
+    local df="$1"
+    [ -f "${df}" ] || return 0
+    grep -iE '^[[:space:]]*EXPOSE[[:space:]]+' "${df}" 2>/dev/null \
+        | sed -E 's/^[[:space:]]*[Ee][Xx][Pp][Oo][Ss][Ee][[:space:]]+//; s/#.*$//' \
+        | tr ' \t' '\n' \
+        | grep -E '^[0-9]+(/(tcp|udp))?$' \
+        | sed -E 's#/(tcp|udp)$##' \
+        | awk '!seen[$0]++' \
+        | paste -sd ',' - || true
+}
+
+# Extracts comma-separated VOLUME paths from a Dockerfile (e.g. "/data,/config")
+parse_dockerfile_volumes() {
+    local df="$1"
+    [ -f "${df}" ] || return 0
+    grep -iE '^[[:space:]]*VOLUME[[:space:]]+' "${df}" 2>/dev/null \
+        | sed -E 's/^[[:space:]]*[Vv][Oo][Ll][Uu][Mm][Ee][[:space:]]+//; s/#.*$//' \
+        | tr -d '[]"' \
+        | tr ', \t' '\n' \
+        | grep -E '^/' \
+        | awk '!seen[$0]++' \
+        | paste -sd ',' - || true
+}
+
+# Finds first .env.example / .env.sample / .env.template in repo root
+detect_env_example() {
+    local dir="$1"
+    local f
+    for f in ".env.example" ".env.sample" ".env.template" "env.example"; do
+        if [ -f "${dir}/${f}" ]; then
+            printf '%s' "${dir}/${f}"
+            return
+        fi
+    done
+}
+
+# Counts approximate number of services in a compose file (top-level keys under services:)
+count_compose_services() {
+    local cf="$1"
+    [ -f "${cf}" ] || { echo 0; return; }
+    awk '
+        /^services:[[:space:]]*$/ { in_svc=1; next }
+        in_svc && /^[^[:space:]#]/ { in_svc=0 }
+        in_svc && /^[[:space:]]{2}[a-zA-Z0-9._-]+:[[:space:]]*(#.*)?$/ { count++ }
+        END { print count+0 }
+    ' "${cf}" 2>/dev/null || echo 0
+}
+
+# Sets global vars: DETECTED_MODE, DETECTED_TYPE, DETECTED_TYPE_LABEL,
+# DETECTED_APPHOST, DETECTED_CSPROJ, DETECTED_DOCKERFILE, DETECTED_COMPOSE,
+# DETECTED_DOCKER_PORTS, DETECTED_DOCKER_VOLUMES, DETECTED_ENV_EXAMPLE
 detect_project_profile() {
     local dir="$1"
     DETECTED_APPHOST="$(detect_apphost "${dir}")"
     DETECTED_CSPROJ="$(detect_dotnet_project "${dir}")"
+    DETECTED_DOCKERFILE="$(detect_dockerfile "${dir}")"
+    DETECTED_COMPOSE="$(detect_compose_file "${dir}")"
+    DETECTED_DOCKER_PORTS=""
+    DETECTED_DOCKER_VOLUMES=""
+    DETECTED_ENV_EXAMPLE="$(detect_env_example "${dir}")"
+    if [ -n "${DETECTED_DOCKERFILE}" ]; then
+        DETECTED_DOCKER_PORTS="$(parse_dockerfile_ports "${DETECTED_DOCKERFILE}")"
+        DETECTED_DOCKER_VOLUMES="$(parse_dockerfile_volumes "${DETECTED_DOCKERFILE}")"
+    fi
+
     DETECTED_MODE="hub"
     DETECTED_TYPE="unknown"
     DETECTED_TYPE_LABEL="通用项目"
@@ -103,12 +189,34 @@ detect_project_profile() {
     if [ -f "${dir}/package.json" ]; then
         DETECTED_TYPE="node"
         DETECTED_TYPE_LABEL="Node.js / TypeScript"
+        return
     elif [ -f "${dir}/pyproject.toml" ] || [ -f "${dir}/requirements.txt" ] || [ -f "${dir}/main.py" ]; then
         DETECTED_TYPE="python"
         DETECTED_TYPE_LABEL="Python 应用"
+        return
     elif [ -f "${dir}/go.mod" ]; then
         DETECTED_TYPE="go"
         DETECTED_TYPE_LABEL="Go 应用"
+        return
+    fi
+
+    # Docker-first repositories (Rust, Java, C++, AI tools, self-hosted stacks, etc.)
+    if [ -n "${DETECTED_COMPOSE}" ]; then
+        local svc_count
+        svc_count="$(count_compose_services "${DETECTED_COMPOSE}")"
+        if [ -z "${DETECTED_DOCKERFILE}" ] || [ "${svc_count}" -gt 1 ]; then
+            DETECTED_MODE="standalone"
+            DETECTED_TYPE="docker-compose"
+            DETECTED_TYPE_LABEL="Docker Compose 多容器项目"
+            return
+        fi
+    fi
+
+    if [ -n "${DETECTED_DOCKERFILE}" ]; then
+        DETECTED_MODE="hub"
+        DETECTED_TYPE="docker-dockerfile"
+        DETECTED_TYPE_LABEL="Docker (Dockerfile)"
+        return
     fi
 }
 
@@ -323,7 +431,7 @@ cmd_clone() {
         local detected_sdk current_branch
         detected_sdk="$(detect_sdk_version "${target_dir}")"
         current_branch="$(git -C "${target_dir}" rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
-        echo "{\"ok\":true,\"name\":\"$(json_escape "${repo_name}")\",\"path\":\"$(json_escape "${target_dir}")\",\"mode\":\"$(json_escape "${DETECTED_MODE}")\",\"project_type\":\"$(json_escape "${DETECTED_TYPE}")\",\"project_type_label\":\"$(json_escape "${DETECTED_TYPE_LABEL}")\",\"apphost\":\"$(json_escape "${DETECTED_APPHOST}")\",\"csproj\":\"$(json_escape "${DETECTED_CSPROJ}")\",\"sdk\":\"$(json_escape "${detected_sdk}")\",\"branch\":\"$(json_escape "${current_branch}")\",\"log\":\"$(json_escape "$(tail -n 40 "${log_file}")")\"}"
+        echo "{\"ok\":true,\"name\":\"$(json_escape "${repo_name}")\",\"path\":\"$(json_escape "${target_dir}")\",\"mode\":\"$(json_escape "${DETECTED_MODE}")\",\"project_type\":\"$(json_escape "${DETECTED_TYPE}")\",\"project_type_label\":\"$(json_escape "${DETECTED_TYPE_LABEL}")\",\"apphost\":\"$(json_escape "${DETECTED_APPHOST}")\",\"csproj\":\"$(json_escape "${DETECTED_CSPROJ}")\",\"dockerfile\":\"$(json_escape "${DETECTED_DOCKERFILE}")\",\"compose_file\":\"$(json_escape "${DETECTED_COMPOSE}")\",\"docker_ports\":\"$(json_escape "${DETECTED_DOCKER_PORTS}")\",\"docker_volumes\":\"$(json_escape "${DETECTED_DOCKER_VOLUMES}")\",\"env_example\":\"$(json_escape "${DETECTED_ENV_EXAMPLE}")\",\"sdk\":\"$(json_escape "${detected_sdk}")\",\"branch\":\"$(json_escape "${current_branch}")\",\"log\":\"$(json_escape "$(tail -n 40 "${log_file}")")\"}"
     else
         # Sanitize potential token from error log
         local safe_log
@@ -359,21 +467,11 @@ cmd_build() {
     local target_dir="${2:-}"
     local build_entry="${3:-}"
     local hub_resource="${4:-}"
+    local project_type="${5:-}"
 
     ensure_directories
-    if ! command -v dotnet >/dev/null 2>&1; then
-        echo '{"ok":false,"error":"未检测到 .NET SDK，无法执行构建。请先通过 dotnetup 安装 .NET SDK。"}'
-        exit 1
-    fi
 
     local log_file="${LOGS_DIR}/build-${project_id}.log"
-    local build_target="${build_entry:-${target_dir}}"
-
-    if [ ! -e "${build_target}" ]; then
-        echo '{"ok":false,"error":"Project or AppHost path does not exist."}'
-        exit 1
-    fi
-
     local hub_pid_file="${RUN_DIR}/hub.pid"
     local hub_apphost="${HUB_DIR}/apphost.cs"
     local was_hub_running="false"
@@ -383,6 +481,91 @@ cmd_build() {
         if [ -n "${hpid}" ] && kill -0 "${hpid}" 2>/dev/null; then
             was_hub_running="true"
         fi
+    fi
+
+    # Docker Image pull & restart
+    if [ "${project_type}" = "docker-image" ]; then
+        if ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then
+            echo '{"ok":false,"error":"Unraid Docker 服务未运行或不可用。"}'
+            exit 1
+        fi
+        local image_ref="${build_entry}"
+        if [ -z "${image_ref}" ]; then
+            echo '{"ok":false,"error":"Docker 镜像名称为空。"}'
+            exit 1
+        fi
+        {
+            echo "[$(date -Iseconds)] Pulling Docker image ${image_ref}..."
+            if [ "${was_hub_running}" = "true" ]; then
+                echo "[$(date -Iseconds)] Step 1/3: Stopping Aspire resource '${hub_resource}'..."
+                aspire resource "${hub_resource}" stop --apphost "${hub_apphost}" --non-interactive --nologo || true
+                sleep 1
+            fi
+            echo "[$(date -Iseconds)] Step 2/3: Running docker pull ${image_ref}..."
+        } > "${log_file}"
+        if docker pull "${image_ref}" >> "${log_file}" 2>&1; then
+            local restarted="false"
+            if [ "${was_hub_running}" = "true" ]; then
+                echo "[$(date -Iseconds)] Step 3/3: Pull succeeded! Starting Aspire resource '${hub_resource}'..." >> "${log_file}"
+                if aspire resource "${hub_resource}" start --apphost "${hub_apphost}" --non-interactive --nologo >> "${log_file}" 2>&1; then
+                    restarted="true"
+                fi
+            fi
+            echo "{\"ok\":true,\"restarted\":${restarted},\"log\":\"$(json_escape "$(tail -n 60 "${log_file}")")\"}"
+            return
+        else
+            echo "{\"ok\":false,\"error\":\"docker pull failed\",\"log\":\"$(json_escape "$(tail -n 80 "${log_file}")")\"}"
+            exit 1
+        fi
+    fi
+
+    # Dockerfile build & restart
+    if [ "${project_type}" = "docker-dockerfile" ]; then
+        if ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then
+            echo '{"ok":false,"error":"Unraid Docker 服务未运行或不可用。"}'
+            exit 1
+        fi
+        local df_path="${build_entry:-${target_dir}/Dockerfile}"
+        if [ ! -f "${df_path}" ]; then
+            echo "{\"ok\":false,\"error\":\"Dockerfile 不存在: $(json_escape "${df_path}")\"}"
+            exit 1
+        fi
+        {
+            echo "[$(date -Iseconds)] Starting Docker build for ${project_id}..."
+            if [ "${was_hub_running}" = "true" ]; then
+                echo "[$(date -Iseconds)] Step 1/3: Stopping Aspire resource '${hub_resource}'..."
+                aspire resource "${hub_resource}" stop --apphost "${hub_apphost}" --non-interactive --nologo || true
+                sleep 1
+            fi
+            echo "[$(date -Iseconds)] Step 2/3: Running docker build -f ${df_path} ${target_dir}..."
+        } > "${log_file}"
+        if (cd "${target_dir}" && docker build -f "${df_path}" "${target_dir}") >> "${log_file}" 2>&1; then
+            local restarted="false"
+            if [ "${was_hub_running}" = "true" ]; then
+                echo "[$(date -Iseconds)] Step 3/3: Docker build succeeded! Starting Aspire resource '${hub_resource}'..." >> "${log_file}"
+                if aspire resource "${hub_resource}" start --apphost "${hub_apphost}" --non-interactive --nologo >> "${log_file}" 2>&1; then
+                    restarted="true"
+                fi
+            fi
+            echo "{\"ok\":true,\"restarted\":${restarted},\"log\":\"$(json_escape "$(tail -n 60 "${log_file}")")\"}"
+            return
+        else
+            echo "[$(date -Iseconds)] Docker build failed." >> "${log_file}"
+            echo "{\"ok\":false,\"error\":\"docker build failed\",\"log\":\"$(json_escape "$(tail -n 80 "${log_file}")")\"}"
+            exit 1
+        fi
+    fi
+
+    if ! command -v dotnet >/dev/null 2>&1; then
+        echo '{"ok":false,"error":"未检测到 .NET SDK，无法执行构建。请先通过 dotnetup 安装 .NET SDK。"}'
+        exit 1
+    fi
+
+    local build_target="${build_entry:-${target_dir}}"
+
+    if [ ! -e "${build_target}" ]; then
+        echo '{"ok":false,"error":"Project or AppHost path does not exist."}'
+        exit 1
     fi
 
     {
@@ -553,6 +736,17 @@ cmd_stop_all() {
             proj_id="$(basename "${pid_file}" .pid)"
             cmd_stop "${proj_id}" >/dev/null 2>&1 || true
         done
+        for comp_file in "${RUN_DIR}"/*.compose; do
+            [ -e "${comp_file}" ] || continue
+            local proj_id cdir cfile
+            proj_id="$(basename "${comp_file}" .compose)"
+            cdir="$(sed -n '1p' "${comp_file}" 2>/dev/null || true)"
+            cfile="$(sed -n '2p' "${comp_file}" 2>/dev/null || true)"
+            if [ -n "${cdir}" ] && [ -n "${cfile}" ]; then
+                cmd_compose_stop "${proj_id}" "${cdir}" "${cfile}" >/dev/null 2>&1 || true
+            fi
+            rm -f "${comp_file}"
+        done
     fi
     echo '{"ok":true,"message":"All projects stopped"}'
 }
@@ -618,7 +812,200 @@ cmd_detect() {
     if [ -d "${target_dir}/.git" ] && command -v git >/dev/null 2>&1; then
         branch="$(git -C "${target_dir}" rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
     fi
-    echo "{\"ok\":true,\"mode\":\"$(json_escape "${DETECTED_MODE}")\",\"project_type\":\"$(json_escape "${DETECTED_TYPE}")\",\"project_type_label\":\"$(json_escape "${DETECTED_TYPE_LABEL}")\",\"apphost\":\"$(json_escape "${DETECTED_APPHOST}")\",\"csproj\":\"$(json_escape "${DETECTED_CSPROJ}")\",\"sdk\":\"$(json_escape "${detected_sdk}")\",\"branch\":\"$(json_escape "${branch}")\"}"
+    echo "{\"ok\":true,\"mode\":\"$(json_escape "${DETECTED_MODE}")\",\"project_type\":\"$(json_escape "${DETECTED_TYPE}")\",\"project_type_label\":\"$(json_escape "${DETECTED_TYPE_LABEL}")\",\"apphost\":\"$(json_escape "${DETECTED_APPHOST}")\",\"csproj\":\"$(json_escape "${DETECTED_CSPROJ}")\",\"dockerfile\":\"$(json_escape "${DETECTED_DOCKERFILE}")\",\"compose_file\":\"$(json_escape "${DETECTED_COMPOSE}")\",\"docker_ports\":\"$(json_escape "${DETECTED_DOCKER_PORTS}")\",\"docker_volumes\":\"$(json_escape "${DETECTED_DOCKER_VOLUMES}")\",\"env_example\":\"$(json_escape "${DETECTED_ENV_EXAMPLE}")\",\"sdk\":\"$(json_escape "${detected_sdk}")\",\"branch\":\"$(json_escape "${branch}")\"}"
+}
+
+# ==============================================================================
+# Docker Image Inspection & Docker Compose Lifecycle
+# ==============================================================================
+cmd_inspect_image() {
+    local image_ref="${1:-}"
+    local auto_pull="${2:-true}"
+    if [ -z "${image_ref}" ]; then
+        echo '{"ok":false,"error":"Docker 镜像名称不能为空。"}'
+        exit 1
+    fi
+    if ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then
+        echo '{"ok":false,"error":"Unraid Docker 服务未运行或不可用。"}'
+        exit 1
+    fi
+
+    if ! docker image inspect "${image_ref}" >/dev/null 2>&1; then
+        if [ "${auto_pull}" = "true" ]; then
+            local pull_out
+            if ! pull_out="$(docker pull "${image_ref}" 2>&1)"; then
+                echo "{\"ok\":false,\"error\":\"拉取镜像失败: $(json_escape "${image_ref}")\",\"log\":\"$(json_escape "${pull_out}")\"}"
+                exit 1
+            fi
+        else
+            echo '{"ok":false,"error":"本地未找到该镜像"}'
+            exit 1
+        fi
+    fi
+
+    local cfg_json
+    cfg_json="$(docker image inspect --format '{{json .Config}}' "${image_ref}" 2>/dev/null || echo '{}')"
+    if [ -z "${cfg_json}" ] || [ "${cfg_json}" = "null" ]; then
+        cfg_json='{}'
+    fi
+    printf '{"ok":true,"image":"%s","config":%s}\n' "$(json_escape "${image_ref}")" "${cfg_json}"
+}
+
+run_compose() {
+    if docker compose version >/dev/null 2>&1; then
+        docker compose "$@"
+    elif command -v docker-compose >/dev/null 2>&1; then
+        docker-compose "$@"
+    else
+        echo "Docker Compose 未安装（需要 docker compose 插件或 docker-compose 命令）" >&2
+        return 127
+    fi
+}
+
+compose_project_name() {
+    local project_id="${1:-}"
+    local safe
+    safe="$(printf '%s' "${project_id}" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9_-]+/_/g')"
+    printf 'aspire_%s' "${safe}"
+}
+
+load_compose_env() {
+    local project_id="${1:-}"
+    local proj_data_dir="${2:-${DATA_DIR}/${project_id}}"
+    mkdir -p "${proj_data_dir}" 2>/dev/null || true
+    export APP_DATA_DIR="${proj_data_dir}"
+    export ASPIRE_UNRAID_DATA_DIR="${proj_data_dir}"
+    local proj_env_file="${BOOT_CFG_DIR}/env_${project_id}.env"
+    if [ -f "${proj_env_file}" ]; then
+        set -a
+        # shellcheck disable=SC1090
+        source "${proj_env_file}"
+        set +a
+    fi
+}
+
+cmd_compose_start() {
+    local project_id="${1:-}"
+    local target_dir="${2:-}"
+    local compose_file="${3:-}"
+    local proj_data_dir="${4:-${DATA_DIR}/${project_id}}"
+    local rebuild="${5:-false}"
+
+    ensure_directories
+    if ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then
+        echo '{"ok":false,"error":"Unraid Docker 服务未运行或不可用。"}'
+        exit 1
+    fi
+    if [ -z "${compose_file}" ] || [ ! -f "${compose_file}" ]; then
+        echo '{"ok":false,"error":"Compose 配置文件不存在。"}'
+        exit 1
+    fi
+
+    load_compose_env "${project_id}" "${proj_data_dir}"
+    local comp_proj
+    comp_proj="$(compose_project_name "${project_id}")"
+    local log_file="${LOGS_DIR}/run-${project_id}.log"
+    local track_file="${RUN_DIR}/${project_id}.compose"
+
+    local args=(-p "${comp_proj}" -f "${compose_file}" up -d)
+    if [ "${rebuild}" = "true" ]; then
+        args+=(--build --force-recreate)
+    fi
+
+    {
+        echo "============================================================"
+        echo "[$(date -Iseconds)] Starting Docker Compose stack ${comp_proj}"
+        echo "File: ${compose_file}"
+        echo "Data: ${proj_data_dir}"
+        echo "============================================================"
+    } > "${log_file}"
+
+    if (cd "${target_dir}" && run_compose "${args[@]}") >> "${log_file}" 2>&1; then
+        printf '%s\n%s\n' "${target_dir}" "${compose_file}" > "${track_file}"
+        echo "{\"ok\":true,\"project\":\"$(json_escape "${comp_proj}")\",\"log\":\"$(json_escape "$(tail -n 60 "${log_file}")")\"}"
+    else
+        echo "{\"ok\":false,\"error\":\"docker compose up 失败\",\"log\":\"$(json_escape "$(tail -n 80 "${log_file}")")\"}"
+        exit 1
+    fi
+}
+
+cmd_compose_stop() {
+    local project_id="${1:-}"
+    local target_dir="${2:-}"
+    local compose_file="${3:-}"
+    local track_file="${RUN_DIR}/${project_id}.compose"
+    local comp_proj
+    comp_proj="$(compose_project_name "${project_id}")"
+    local log_file="${LOGS_DIR}/run-${project_id}.log"
+
+    if [ ! -f "${compose_file}" ]; then
+        rm -f "${track_file}"
+        echo '{"ok":true,"stopped":true,"message":"Compose file missing"}'
+        exit 0
+    fi
+
+    if (cd "${target_dir}" && run_compose -p "${comp_proj}" -f "${compose_file}" down) >> "${log_file}" 2>&1; then
+        rm -f "${track_file}"
+        echo '{"ok":true,"stopped":true}'
+    else
+        echo "{\"ok\":false,\"error\":\"docker compose down 失败\",\"log\":\"$(json_escape "$(tail -n 60 "${log_file}")")\"}"
+        exit 1
+    fi
+}
+
+cmd_compose_status() {
+    local project_id="${1:-}"
+    local target_dir="${2:-}"
+    local compose_file="${3:-}"
+    local running="false"
+    local running_count=0
+    local total_count=0
+    local ports_raw=""
+    local git_branch=""
+    local git_commit=""
+    local git_dirty=0
+
+    if [ -n "${target_dir}" ] && [ -d "${target_dir}/.git" ] && command -v git >/dev/null 2>&1; then
+        git_branch="$(git -C "${target_dir}" rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
+        git_commit="$(git -C "${target_dir}" rev-parse --short HEAD 2>/dev/null || true)"
+        git_dirty="$(git -C "${target_dir}" status --porcelain 2>/dev/null | wc -l | tr -d ' ' || echo 0)"
+    fi
+
+    if [ -n "${compose_file}" ] && [ -f "${compose_file}" ] && command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
+        local comp_proj
+        comp_proj="$(compose_project_name "${project_id}")"
+        local ids
+        ids="$(docker ps -a --filter "label=com.docker.compose.project=${comp_proj}" --format '{{.ID}}|{{.State}}|{{.Ports}}' 2>/dev/null || true)"
+        if [ -n "${ids}" ]; then
+            total_count="$(printf '%s\n' "${ids}" | wc -l | tr -d ' ')"
+            running_count="$(printf '%s\n' "${ids}" | grep -c '|running|' || true)"
+            if [ "${running_count}" -gt 0 ]; then
+                running="true"
+            fi
+            ports_raw="$(printf '%s\n' "${ids}" | awk -F'|' '$2=="running"{print $3}' | grep -oE '(0\.0\.0\.0|\[::\]|127\.0\.0\.1):[0-9]+->' | sed -E 's/.*:([0-9]+)->/\1/' | awk '!seen[$0]++' | paste -sd ',' - || true)"
+        fi
+    fi
+
+    echo "{\"ok\":true,\"running\":${running},\"running_count\":${running_count:-0},\"total_count\":${total_count:-0},\"ports\":\"$(json_escape "${ports_raw}")\",\"branch\":\"$(json_escape "${git_branch}")\",\"commit\":\"$(json_escape "${git_commit}")\",\"dirty\":${git_dirty:-0}}"
+}
+
+cmd_compose_logs() {
+    local project_id="${1:-}"
+    local target_dir="${2:-}"
+    local compose_file="${3:-}"
+    local lines="${4:-150}"
+    local comp_proj
+    comp_proj="$(compose_project_name "${project_id}")"
+
+    if [ -f "${compose_file}" ] && command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
+        local out
+        out="$(cd "${target_dir}" && run_compose -p "${comp_proj}" -f "${compose_file}" logs --tail "${lines}" --no-color 2>&1 || true)"
+        if [ -n "${out}" ]; then
+            echo "{\"ok\":true,\"log\":\"$(json_escape "${out}")\"}"
+            return
+        fi
+    fi
+    cmd_logs "${project_id}" "${lines}"
 }
 
 cmd_branches() {
@@ -656,19 +1043,24 @@ cmd_checkout() {
 }
 
 case "${ACTION}" in
-    new)        cmd_new "$@" ;;
-    new-dotnet) cmd_new_dotnet "$@" ;;
-    clone)      cmd_clone "$@" ;;
-    pull)       cmd_pull "$@" ;;
-    branches)   cmd_branches "$@" ;;
-    checkout)   cmd_checkout "$@" ;;
-    build)    cmd_build "$@" ;;
-    start)    cmd_start "$@" ;;
-    stop)     cmd_stop "$@" ;;
-    stop-all) cmd_stop_all ;;
-    status)   cmd_status "$@" ;;
-    logs)     cmd_logs "$@" ;;
-    detect)   cmd_detect "$@" ;;
+    new)            cmd_new "$@" ;;
+    new-dotnet)     cmd_new_dotnet "$@" ;;
+    clone)          cmd_clone "$@" ;;
+    pull)           cmd_pull "$@" ;;
+    branches)       cmd_branches "$@" ;;
+    checkout)       cmd_checkout "$@" ;;
+    build)          cmd_build "$@" ;;
+    start)          cmd_start "$@" ;;
+    stop)           cmd_stop "$@" ;;
+    stop-all)       cmd_stop_all ;;
+    status)         cmd_status "$@" ;;
+    logs)           cmd_logs "$@" ;;
+    detect)         cmd_detect "$@" ;;
+    inspect-image)  cmd_inspect_image "$@" ;;
+    compose-start)  cmd_compose_start "$@" ;;
+    compose-stop)   cmd_compose_stop "$@" ;;
+    compose-status) cmd_compose_status "$@" ;;
+    compose-logs)   cmd_compose_logs "$@" ;;
     *)
         echo "{\"ok\":false,\"error\":\"Unknown project action: $(json_escape "${ACTION}")\"}"
         exit 1
