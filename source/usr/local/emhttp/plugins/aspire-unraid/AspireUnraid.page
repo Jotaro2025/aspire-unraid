@@ -8,8 +8,10 @@ require_once '/usr/local/emhttp/plugins/aspire-unraid/include/config.php';
 $cfg = aspire_load_config();
 $host = aspire_get_unraid_host();
 $csrf = isset($var['csrf_token']) ? $var['csrf_token'] : '';
+$cssVer = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/style.css') ?: time();
+$jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?: time();
 ?>
-<link rel="stylesheet" href="/plugins/aspire-unraid/assets/style.css?v=2026.12.26">
+<link rel="stylesheet" href="/plugins/aspire-unraid/assets/style.css?v=<?= $cssVer ?>">
 
 <div id="aspire-app" data-csrf="<?= htmlspecialchars($csrf, ENT_QUOTES) ?>" data-host="<?= htmlspecialchars($host, ENT_QUOTES) ?>">
   <!-- Header Banner -->
@@ -481,4 +483,4 @@ $csrf = isset($var['csrf_token']) ? $var['csrf_token'] : '';
   </div>
 </div>
 
-<script src="/plugins/aspire-unraid/assets/app.js?v=2026.12.26"></script>
+<script src="/plugins/aspire-unraid/assets/app.js?v=<?= $jsVer ?>"></script>
