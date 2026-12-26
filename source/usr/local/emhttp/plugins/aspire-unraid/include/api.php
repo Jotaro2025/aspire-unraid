@@ -602,6 +602,9 @@ switch ($action) {
                 if (isset($input['explicit_start'])) {
                     $p['explicit_start'] = ($input['explicit_start'] === true || $input['explicit_start'] === 'true' || $input['explicit_start'] === '1');
                 }
+                if (isset($input['disable_proxy'])) {
+                    $p['disable_proxy'] = ($input['disable_proxy'] === true || $input['disable_proxy'] === 'true' || $input['disable_proxy'] === '1');
+                }
                 if (isset($input['auto_start'])) {
                     $p['auto_start'] = ($input['auto_start'] === true || $input['auto_start'] === 'true' || $input['auto_start'] === '1');
                 }

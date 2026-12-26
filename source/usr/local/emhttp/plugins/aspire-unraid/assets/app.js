@@ -534,6 +534,7 @@
                 <div class="aspire-project-actions">
                   ${p.hub_running ? `<a href="${escapeHtml(p.hub_dashboard_login_url)}" target="_blank" rel="noopener" class="aspire-btn aspire-btn-success">仪表盘 ↗</a>` : ''}
                   <button type="button" class="aspire-btn btn-toggle-explicit">${p.explicit_start ? '改为随 Hub 自启' : '改为按需启动'}</button>
+                  <button type="button" class="aspire-btn btn-toggle-proxy">${p.disable_proxy ? '端口: 直绑' : '端口: 代理'}</button>
                   <button type="button" class="aspire-btn btn-env">环境变量${envCount > 0 ? ` (${envCount})` : ''}</button>
                   <button type="button" class="aspire-btn btn-redetect">重新检测类型</button>
                   <button type="button" class="aspire-btn btn-build">构建</button>
@@ -631,6 +632,18 @@
               loadProjects();
             } catch (e) {
               showAlert('更新自启状态失败: ' + e.message, 'error');
+            }
+          });
+
+          bind('.btn-toggle-proxy', async () => {
+            const nextDisable = !proj.disable_proxy;
+            try {
+              await apiCall('update_project', { id, disable_proxy: nextDisable });
+              showAlert(`已将「${proj.name}」设为${nextDisable ? '直绑端口（禁用 DCP 代理，避免 appsettings.json Urls 冲突）' : 'Aspire 代理端口'}，点击「同步编排并重载」生效`, 'success');
+              loadProjects();
+              loadHubStatus();
+            } catch (e) {
+              showAlert('更新失败: ' + e.message, 'error');
             }
           });
 
