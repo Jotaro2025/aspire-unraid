@@ -2029,6 +2029,33 @@
     });
   }
 
+  const checkUpdateBtn = document.getElementById('btn-check-update');
+  if (checkUpdateBtn) {
+    checkUpdateBtn.addEventListener('click', (e) => {
+      withBusy(e.currentTarget, '检查中...', async () => {
+        const statusEl = document.getElementById('about-update-status');
+        try {
+          const res = await apiCall('check_plugin_update');
+          statusEl.style.display = 'block';
+          if (res.has_update) {
+            statusEl.innerHTML = `<span style="color:#22c55e;font-weight:600;">发现新版本 v${escapeHtml(res.latest_version)}</span>（当前 v${escapeHtml(res.current_version)}），可前往 Unraid <strong>Plugins → Check for Updates</strong> 更新。`;
+            showAlert(`发现新版本 v${res.latest_version}！`, 'success');
+          } else {
+            statusEl.textContent = `当前已是最新版本 (v${res.current_version} / 远端 v${res.latest_version})。`;
+            showAlert(`当前已是最新版本 (v${res.current_version})`, 'success');
+          }
+          if (res.changes) {
+            openLogModal(`aspire-unraid 更新日志 (最新 v${res.latest_version})`, res.changes);
+          }
+        } catch (err) {
+          statusEl.style.display = 'block';
+          statusEl.textContent = '检查更新失败: ' + err.message;
+          showAlert('检查更新失败: ' + err.message, 'error');
+        }
+      });
+    });
+  }
+
   document.getElementById('btn-refresh-all').addEventListener('click', () => {
     loadConfig();
     loadToolchain();

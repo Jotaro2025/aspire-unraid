@@ -672,8 +672,12 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
       <div class="aspire-card">
         <div class="aspire-card-header">
           <h3>关于插件 (<code>aspire-unraid</code>)</h3>
-          <span class="aspire-badge hub">v<?= htmlspecialchars($pluginVer, ENT_QUOTES) ?></span>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span class="aspire-badge hub">v<?= htmlspecialchars($pluginVer, ENT_QUOTES) ?></span>
+            <button type="button" class="aspire-btn aspire-btn-secondary aspire-btn-sm" id="btn-check-update">检查更新</button>
+          </div>
         </div>
+        <div id="about-update-status" class="aspire-muted" style="margin-bottom:8px;display:none;"></div>
         <div class="aspire-project-details" style="font-size:13px;line-height:2;">
           <div><strong>插件名称：</strong>Aspire &amp; .NET Toolchain Manager for Unraid</div>
           <div><strong>当前版本：</strong><code><?= htmlspecialchars($pluginVer, ENT_QUOTES) ?></code></div>

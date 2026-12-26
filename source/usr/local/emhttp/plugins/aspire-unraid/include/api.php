@@ -188,6 +188,41 @@ switch ($action) {
         ]);
     }
 
+    case 'check_plugin_update': {
+        $currentVer = aspire_get_plugin_version();
+        $proxyArg = '';
+        if (($cfg['PROXY_ENABLED'] ?? 'false') === 'true') {
+            $pUrl = trim((string)($cfg['HTTPS_PROXY_URL'] ?? '')) ?: trim((string)($cfg['HTTP_PROXY_URL'] ?? ''));
+            if ($pUrl !== '') {
+                $proxyArg = ' -x ' . escapeshellarg($pUrl);
+            }
+        }
+        $cmd = 'curl -fsSL --max-time 10' . $proxyArg . ' ' . escapeshellarg(ASPIRE_PLUGIN_PLG_URL) . ' 2>&1';
+        $out = [];
+        $code = 0;
+        exec($cmd, $out, $code);
+        $raw = implode("\n", $out);
+        if ($code !== 0 || $raw === '') {
+            json_response(['ok' => false, 'error' => '无法连接 GitHub 获取最新 .plg 清单：' . substr($raw, 0, 200)], 502);
+        }
+        $latestVer = $currentVer;
+        if (preg_match('/<!ENTITY\s+version\s+"([^"]+)"/', $raw, $vm)) {
+            $latestVer = $vm[1];
+        }
+        $changes = '';
+        if (preg_match('/<CHANGES>(.*?)<\/CHANGES>/s', $raw, $cm)) {
+            $changes = trim(html_entity_decode($cm[1], ENT_QUOTES | ENT_XML1, 'UTF-8'));
+        }
+        $hasUpdate = version_compare($latestVer, $currentVer, '>');
+        json_response([
+            'ok' => true,
+            'current_version' => $currentVer,
+            'latest_version' => $latestVer,
+            'has_update' => $hasUpdate,
+            'changes' => $changes,
+        ]);
+    }
+
     case 'save_config': {
         $newCfg = $cfg;
         $appdataDir = rtrim(trim((string)($input['APPDATA_DIR'] ?? $cfg['APPDATA_DIR'])), '/');
