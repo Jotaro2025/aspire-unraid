@@ -530,6 +530,12 @@ cmd_build() {
             echo "{\"ok\":false,\"error\":\"Dockerfile 不存在: $(json_escape "${df_path}")\"}"
             exit 1
         fi
+        local build_args=(-f "${df_path}")
+        if [ "${PROXY_ENABLED:-false}" = "true" ]; then
+            [ -n "${HTTP_PROXY:-}" ] && build_args+=(--build-arg "HTTP_PROXY=${HTTP_PROXY}" --build-arg "http_proxy=${HTTP_PROXY}")
+            [ -n "${HTTPS_PROXY:-}" ] && build_args+=(--build-arg "HTTPS_PROXY=${HTTPS_PROXY}" --build-arg "https_proxy=${HTTPS_PROXY}")
+            [ -n "${NO_PROXY:-}" ] && build_args+=(--build-arg "NO_PROXY=${NO_PROXY}" --build-arg "no_proxy=${NO_PROXY}")
+        fi
         {
             echo "[$(date -Iseconds)] Starting Docker build for ${project_id}..."
             if [ "${was_hub_running}" = "true" ]; then
@@ -537,9 +543,9 @@ cmd_build() {
                 aspire resource "${hub_resource}" stop --apphost "${hub_apphost}" --non-interactive --nologo || true
                 sleep 1
             fi
-            echo "[$(date -Iseconds)] Step 2/3: Running docker build -f ${df_path} ${target_dir}..."
+            echo "[$(date -Iseconds)] Step 2/3: Running docker build ${build_args[*]} ${target_dir}..."
         } > "${log_file}"
-        if (cd "${target_dir}" && docker build -f "${df_path}" "${target_dir}") >> "${log_file}" 2>&1; then
+        if (cd "${target_dir}" && docker build "${build_args[@]}" "${target_dir}") >> "${log_file}" 2>&1; then
             local restarted="false"
             if [ "${was_hub_running}" = "true" ]; then
                 echo "[$(date -Iseconds)] Step 3/3: Docker build succeeded! Starting Aspire resource '${hub_resource}'..." >> "${log_file}"
@@ -902,6 +908,14 @@ cmd_compose_start() {
     fi
 
     load_compose_env "${project_id}" "${proj_data_dir}"
+    # Auto-bootstrap .env from .env.example/.env.sample if missing so `env_file: .env` does not fail
+    if [ ! -f "${target_dir}/.env" ]; then
+        local env_tpl
+        env_tpl="$(detect_env_example "${target_dir}")"
+        if [ -n "${env_tpl}" ] && [ -f "${env_tpl}" ]; then
+            cp "${env_tpl}" "${target_dir}/.env" 2>/dev/null || true
+        fi
+    fi
     local comp_proj
     comp_proj="$(compose_project_name "${project_id}")"
     local log_file="${LOGS_DIR}/run-${project_id}.log"
@@ -961,6 +975,7 @@ cmd_compose_status() {
     local running_count=0
     local total_count=0
     local ports_raw=""
+    local services_raw=""
     local git_branch=""
     local git_commit=""
     local git_dirty=0
@@ -975,18 +990,31 @@ cmd_compose_status() {
         local comp_proj
         comp_proj="$(compose_project_name "${project_id}")"
         local ids
-        ids="$(docker ps -a --filter "label=com.docker.compose.project=${comp_proj}" --format '{{.ID}}|{{.State}}|{{.Ports}}' 2>/dev/null || true)"
+        ids="$(docker ps -a --filter "label=com.docker.compose.project=${comp_proj}" --format '{{.Label "com.docker.compose.service"}}|{{.State}}|{{.Ports}}' 2>/dev/null || true)"
         if [ -n "${ids}" ]; then
             total_count="$(printf '%s\n' "${ids}" | wc -l | tr -d ' ')"
             running_count="$(printf '%s\n' "${ids}" | grep -c '|running|' || true)"
             if [ "${running_count}" -gt 0 ]; then
                 running="true"
             fi
-            ports_raw="$(printf '%s\n' "${ids}" | awk -F'|' '$2=="running"{print $3}' | grep -oE '(0\.0\.0\.0|\[::\]|127\.0\.0\.1):[0-9]+->' | sed -E 's/.*:([0-9]+)->/\1/' | awk '!seen[$0]++' | paste -sd ',' - || true)"
+            ports_raw="$(printf '%s\n' "${ids}" | awk -F'|' '$2=="running"{print $3}' | grep -oE '(0\.0\.0\.0|\[::\]|::|127\.0\.0\.1):[0-9]+->' | sed -E 's/.*:([0-9]+)->/\1/' | awk '!seen[$0]++' | paste -sd ',' - || true)"
+            services_raw="$(printf '%s\n' "${ids}" | awk -F'|' '{if($1!="") print $1":"$2}' | paste -sd ',' - || true)"
         fi
     fi
 
-    echo "{\"ok\":true,\"running\":${running},\"running_count\":${running_count:-0},\"total_count\":${total_count:-0},\"ports\":\"$(json_escape "${ports_raw}")\",\"branch\":\"$(json_escape "${git_branch}")\",\"commit\":\"$(json_escape "${git_commit}")\",\"dirty\":${git_dirty:-0}}"
+    echo "{\"ok\":true,\"running\":${running},\"running_count\":${running_count:-0},\"total_count\":${total_count:-0},\"ports\":\"$(json_escape "${ports_raw}")\",\"services\":\"$(json_escape "${services_raw}")\",\"branch\":\"$(json_escape "${git_branch}")\",\"commit\":\"$(json_escape "${git_commit}")\",\"dirty\":${git_dirty:-0}}"
+}
+
+cmd_docker_rm() {
+    local container_name="${1:-}"
+    if [ -z "${container_name}" ] || [[ ! "${container_name}" =~ ^[a-zA-Z0-9._-]+$ ]]; then
+        echo '{"ok":false,"error":"Invalid container name."}'
+        exit 1
+    fi
+    if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
+        docker rm -f "${container_name}" >/dev/null 2>&1 || true
+    fi
+    echo "{\"ok\":true,\"removed\":\"$(json_escape "${container_name}")\"}"
 }
 
 cmd_compose_logs() {
@@ -1057,6 +1085,7 @@ case "${ACTION}" in
     logs)           cmd_logs "$@" ;;
     detect)         cmd_detect "$@" ;;
     inspect-image)  cmd_inspect_image "$@" ;;
+    docker-rm)      cmd_docker_rm "$@" ;;
     compose-start)  cmd_compose_start "$@" ;;
     compose-stop)   cmd_compose_stop "$@" ;;
     compose-status) cmd_compose_status "$@" ;;

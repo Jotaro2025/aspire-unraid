@@ -201,6 +201,15 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
           <div class="aspire-field" id="new-docker-image-wrap" style="display:none;">
             <label>Docker 镜像名称 (<code>image:tag</code>) *</label>
             <input type="text" id="new-docker-image" name="image" placeholder="例如 redis:7-alpine / nginx:alpine / ghcr.io/org/app:latest">
+            <input type="hidden" id="new-docker-preset-env" name="preset_env_json" value="">
+            <div class="aspire-preset-row">
+              <span class="aspire-muted">快捷预设：</span>
+              <button type="button" class="aspire-btn aspire-btn-sm btn-docker-preset" data-preset="redis">Redis 7</button>
+              <button type="button" class="aspire-btn aspire-btn-sm btn-docker-preset" data-preset="postgres">PostgreSQL 17</button>
+              <button type="button" class="aspire-btn aspire-btn-sm btn-docker-preset" data-preset="nginx">Nginx</button>
+              <button type="button" class="aspire-btn aspire-btn-sm btn-docker-preset" data-preset="adminer">Adminer</button>
+              <button type="button" class="aspire-btn aspire-btn-sm btn-docker-preset" data-preset="openwebui">OpenWebUI</button>
+            </div>
             <small class="aspire-hint">自动拉取并检查镜像 <code>EXPOSE</code> 端口与 <code>VOLUME</code> 卷，自动避开 Unraid 80/443 并挂载到 <code>APP_DATA_DIR</code>。</small>
           </div>
           <div class="aspire-field">

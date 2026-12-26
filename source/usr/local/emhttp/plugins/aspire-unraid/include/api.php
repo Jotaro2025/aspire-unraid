@@ -389,6 +389,19 @@ switch ($action) {
                     }
                 }
                 $p['compose_urls'] = $composeUrls;
+                $composeServices = [];
+                $rawSvcs = trim((string)($status['services'] ?? ''));
+                if ($rawSvcs !== '') {
+                    foreach (explode(',', $rawSvcs) as $sv) {
+                        if (strpos($sv, ':') !== false) {
+                            [$sn, $ss] = explode(':', $sv, 2);
+                            if ($sn !== '') {
+                                $composeServices[] = ['name' => $sn, 'state' => $ss];
+                            }
+                        }
+                    }
+                }
+                $p['compose_services'] = $composeServices;
                 $dashboardReady = $running;
             } elseif ($isDockerImage) {
                 $status = [];
@@ -663,6 +676,18 @@ switch ($action) {
         }
 
         $port = aspire_allocate_port($projects, (int)$cfg['DEFAULT_DASHBOARD_PORT_BASE'] + 1);
+        $presetEnv = [];
+        if (!empty($input['preset_env_json'])) {
+            $decodedEnv = json_decode((string)$input['preset_env_json'], true);
+            if (is_array($decodedEnv)) {
+                foreach ($decodedEnv as $ek => $ev) {
+                    $k = trim((string)$ek);
+                    if (preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/', $k)) {
+                        $presetEnv[$k] = (string)$ev;
+                    }
+                }
+            }
+        }
         $project = [
             'id' => $tempProj['id'],
             'name' => $name,
@@ -679,6 +704,7 @@ switch ($action) {
             'docker_ports' => $dockerPorts,
             'docker_volumes' => $dockerVolumes,
             'docker_persistent' => $dockerPersistent,
+            'env_vars' => $presetEnv,
             'explicit_start' => $explicitStart,
             'repo_url' => '',
             'git_branch' => '',
@@ -1062,6 +1088,28 @@ switch ($action) {
         json_response(['ok' => true, 'count' => count($cleanEnv), 'reload_pending' => aspire_is_hub_reload_pending($cfg)]);
     }
 
+    case 'inspect_project_file': {
+        $id = (string)($input['id'] ?? '');
+        $kind = trim((string)($input['kind'] ?? 'dockerfile'));
+        $projects = aspire_load_projects();
+        $target = null;
+        foreach ($projects as $p) {
+            if ($p['id'] === $id) {
+                $target = $p;
+                break;
+            }
+        }
+        if ($target === null) {
+            json_response(['ok' => false, 'error' => 'Project not found.'], 404);
+        }
+        $filePath = ($kind === 'compose') ? (string)($target['compose_file'] ?? '') : (string)($target['dockerfile'] ?? '');
+        if ($filePath === '' || strpos($filePath, '/mnt/') !== 0 || !is_file($filePath)) {
+            json_response(['ok' => false, 'error' => '未找到对应的配置文件。'], 404);
+        }
+        $content = (string)@file_get_contents($filePath, false, null, 0, 131072);
+        json_response(['ok' => true, 'path' => $filePath, 'content' => $content]);
+    }
+
     case 'hub_resource_action': {
         $resource = trim((string)($input['resource'] ?? ''));
         $cmd = trim((string)($input['command'] ?? ''));
@@ -1260,9 +1308,24 @@ switch ($action) {
                 } else {
                     aspire_run_script('project.sh', ['stop', $target['id']]);
                 }
-            } elseif ($remainingHub === 0 || $reloadHub) {
-                // Stop Hub first when removing last Hub project or when user explicitly requested immediate reload
-                aspire_run_script('hub.sh', ['stop']);
+            } else {
+                // Clean up persistent/named Docker container if this was a Docker Hub resource
+                $tType = $target['project_type'] ?? '';
+                if ($tType === 'docker-dockerfile' || $tType === 'docker-image') {
+                    $usedNames = [];
+                    foreach ($projects as $item) {
+                        if (($item['mode'] ?? 'standalone') !== 'hub') continue;
+                        $rn = aspire_sanitize_resource_name($item['name'] ?? 'project', $usedNames);
+                        if ($item['id'] === $target['id']) {
+                            aspire_run_script('project.sh', ['docker-rm', 'aspire-hub-' . $rn]);
+                            break;
+                        }
+                    }
+                }
+                if ($remainingHub === 0 || $reloadHub) {
+                    // Stop Hub first when removing last Hub project or when user explicitly requested immediate reload
+                    aspire_run_script('hub.sh', ['stop']);
+                }
             }
 
             if ($deleteFiles && !empty($target['path']) && strpos($target['path'], '/mnt/') === 0 && is_dir($target['path'])) {

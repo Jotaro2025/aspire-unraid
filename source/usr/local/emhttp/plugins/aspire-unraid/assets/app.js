@@ -713,6 +713,32 @@
   newTemplateSelect.addEventListener('change', syncNewTemplateMode);
   syncNewTemplateMode();
 
+  // One-click popular Docker image presets
+  const DOCKER_PRESETS = {
+    redis: { name: 'redis', image: 'redis:7-alpine', ports: '6379:6379/tcp', volumes: '/data', persistent: true, env: {} },
+    postgres: { name: 'postgres', image: 'postgres:17-alpine', ports: '5432:5432/tcp', volumes: '/var/lib/postgresql/data', persistent: true, env: { POSTGRES_PASSWORD: 'aspire-unraid', POSTGRES_USER: 'postgres' } },
+    nginx: { name: 'nginx', image: 'nginx:alpine', ports: '8080:80/http', volumes: '/usr/share/nginx/html', persistent: false, env: {} },
+    adminer: { name: 'adminer', image: 'adminer:latest', ports: '8088:8080/http', volumes: '', persistent: false, env: {} },
+    openwebui: { name: 'open-webui', image: 'ghcr.io/open-webui/open-webui:main', ports: '3000:8080/http', volumes: '/app/backend/data', persistent: true, env: {} },
+  };
+  document.querySelectorAll('.btn-docker-preset').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const p = DOCKER_PRESETS[btn.dataset.preset];
+      if (!p) return;
+      const form = document.getElementById('form-new');
+      document.getElementById('new-docker-image').value = p.image;
+      document.getElementById('new-name').value = p.name;
+      form.querySelector('input[name="ports"]').value = p.ports;
+      form.querySelector('input[name="volumes"]').value = p.volumes;
+      form.querySelector('input[name="docker_persistent"]').checked = !!p.persistent;
+      document.getElementById('new-docker-preset-env').value = Object.keys(p.env).length ? JSON.stringify(p.env) : '';
+      showAlert(`已填入「${btn.textContent}」预设配置${Object.keys(p.env).length ? '（含默认环境变量）' : ''}，直接点击「创建项目」即可。`, 'info');
+    });
+  });
+  document.getElementById('new-docker-image').addEventListener('input', () => {
+    document.getElementById('new-docker-preset-env').value = '';
+  });
+
   // Live search filter for projects
   const searchInput = document.getElementById('projects-search');
   if (searchInput) {
@@ -734,7 +760,9 @@
     const q = (document.getElementById('projects-search')?.value || '').trim().toLowerCase();
     const list = q
       ? allList.filter((p) =>
-          [p.name, p.project_type_label, p.git_branch, p.path].some((v) => String(v || '').toLowerCase().includes(q))
+          [p.name, p.project_type, p.project_type_label, p.git_branch, p.path, p.docker_image, p.docker_tag].some((v) =>
+            String(v || '').toLowerCase().includes(q)
+          )
         )
       : allList;
 
@@ -790,7 +818,7 @@
               <div class="aspire-project-meta">
                 <div class="aspire-project-title">
                   <strong>${escapeHtml(p.name)}</strong>
-                  ${p.project_type_label ? `<span class="aspire-badge stopped">${escapeHtml(p.project_type_label)}</span>` : ''}
+                  ${p.project_type_label ? `<span class="aspire-badge ${isDockerHub ? 'docker' : 'stopped'}">${escapeHtml(p.project_type_label)}</span>` : ''}
                   <span class="aspire-badge ${stateBadgeClass}">${escapeHtml(stateLabel)}</span>
                   <span class="aspire-badge hub">${p.explicit_start ? '按需启动' : '随 Hub 自启'}</span>
                   ${isDockerHub && p.docker_persistent ? `<span class="aspire-badge running">常驻容器</span>` : ''}
@@ -820,6 +848,7 @@
                 </div>
                 <div class="aspire-project-actions">
                   ${isDockerHub ? `<button type="button" class="aspire-btn aspire-btn-sm btn-docker-cfg">容器配置</button>` : ''}
+                  ${isDockerfile && p.dockerfile ? `<button type="button" class="aspire-btn aspire-btn-sm btn-inspect-file" data-kind="dockerfile">Dockerfile</button>` : ''}
                   ${canSwitchToDocker ? `<button type="button" class="aspire-btn aspire-btn-sm btn-switch-rt" data-rt="docker">改用 Dockerfile</button>` : ''}
                   ${canSwitchToNative ? `<button type="button" class="aspire-btn aspire-btn-sm btn-switch-rt" data-rt="native">改用原生</button>` : ''}
                   ${canSwitchToCompose ? `<button type="button" class="aspire-btn aspire-btn-sm btn-switch-rt" data-rt="compose">改用 Compose</button>` : ''}
@@ -858,12 +887,17 @@
                 .map((u) => `<a href="${escapeHtml(u)}" target="_blank" rel="noopener" class="aspire-btn aspire-btn-success aspire-btn-sm">${escapeHtml(u.replace(/^https?:\/\//, ''))} ↗</a>`)
                 .join(' ')
             : '';
+          const composeSvcBadges = isCompose && Array.isArray(p.compose_services) && p.compose_services.length
+            ? p.compose_services
+                .map((sv) => `<span class="aspire-badge ${sv.state === 'running' ? 'running' : 'stopped'}">${escapeHtml(sv.name)}: ${escapeHtml(sv.state)}</span>`)
+                .join(' ')
+            : '';
           return `
             <div class="aspire-project-item" data-id="${escapeHtml(p.id)}">
               <div class="aspire-project-meta">
                 <div class="aspire-project-title">
                   <strong>${escapeHtml(p.name)}</strong>
-                  ${p.project_type_label ? `<span class="aspire-badge stopped">${escapeHtml(p.project_type_label)}</span>` : ''}
+                  ${p.project_type_label ? `<span class="aspire-badge ${isCompose ? 'docker' : 'stopped'}">${escapeHtml(p.project_type_label)}</span>` : ''}
                   <span class="aspire-badge ${badgeClass}">${badgeText}</span>
                   ${!isCompose && p.running ? `<span class="aspire-muted">PID: ${p.pid}</span>` : ''}
                 </div>
@@ -876,6 +910,7 @@
                       : `<div>AppHost: <code>${escapeHtml(p.apphost || '(自动探测)')}</code> · 端口: <code>${p.dashboard_port}</code> · 密钥: <code>${tokenBadge}</code></div>`
                   }
                   <div>${gitInfo} ${p.sdk_version ? '· SDK: ' + escapeHtml(p.sdk_version) : ''} ${envCount > 0 ? `· 环境变量: <b>${envCount}</b>` : ''}</div>
+                  ${composeSvcBadges ? `<div style="margin-top:5px;display:flex;gap:5px;flex-wrap:wrap;align-items:center;"><span>容器服务:</span> ${composeSvcBadges}</div>` : ''}
                   ${composeUrls ? `<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;"><span>局域网访问:</span> ${composeUrls}</div>` : ''}
                 </div>
               </div>
@@ -892,6 +927,7 @@
                   <button type="button" class="aspire-btn btn-logs">日志</button>
                 </div>
                 <div class="aspire-project-actions">
+                  ${isCompose && p.compose_file ? `<button type="button" class="aspire-btn aspire-btn-sm btn-inspect-file" data-kind="compose">查看 Compose</button>` : ''}
                   ${isCompose && p.dockerfile ? `<button type="button" class="aspire-btn aspire-btn-sm btn-switch-rt" data-rt="docker">改用 Dockerfile</button>` : ''}
                   ${p.git_branch ? `<button type="button" class="aspire-btn aspire-btn-sm btn-branch">分支</button>` : ''}
                   <button type="button" class="aspire-btn aspire-btn-sm btn-env">环境变量${envCount > 0 ? ` (${envCount})` : ''}</button>
@@ -966,6 +1002,17 @@
         bind('.btn-env', () => openEnvModal(proj));
         bind('.btn-branch', () => openBranchModal(proj));
         bind('.btn-docker-cfg', () => openDockerModal(proj));
+        item.querySelectorAll('.btn-inspect-file').forEach((inspBtn) => {
+          inspBtn.addEventListener('click', async () => {
+            const kind = inspBtn.dataset.kind || 'dockerfile';
+            try {
+              const res = await apiCall('inspect_project_file', { id, kind });
+              openLogModal(`${proj.name} — ${res.path}`, res.content || '(文件为空)');
+            } catch (e) {
+              showAlert('读取配置文件失败: ' + e.message, 'error');
+            }
+          });
+        });
         item.querySelectorAll('.btn-switch-rt').forEach((rtBtn) => {
           rtBtn.addEventListener('click', async () => {
             const targetRt = rtBtn.dataset.rt;

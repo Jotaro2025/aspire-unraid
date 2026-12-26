@@ -451,6 +451,24 @@ function aspire_sync_hub(array $projects, array $cfg): array {
                 } else {
                     $stmt = "var {$varName} = builder.AddDockerfile(\"{$resName}\", \"{$escapedCtx}\")";
                 }
+                // Forward global proxy settings as Docker build-args when proxy is enabled
+                if (($cfg['PROXY_ENABLED'] ?? 'false') === 'true') {
+                    $pHttp = trim((string)($cfg['HTTP_PROXY_URL'] ?? ''));
+                    $pHttps = trim((string)($cfg['HTTPS_PROXY_URL'] ?? '')) ?: $pHttp;
+                    $pNo = trim((string)($cfg['NO_PROXY_LIST'] ?? ''));
+                    if ($pHttp !== '') {
+                        $eHttp = str_replace(['\\', '"'], ['\\\\', '\\"'], $pHttp);
+                        $stmt .= "\n    .WithBuildArg(\"HTTP_PROXY\", \"{$eHttp}\")\n    .WithBuildArg(\"http_proxy\", \"{$eHttp}\")";
+                    }
+                    if ($pHttps !== '') {
+                        $eHttps = str_replace(['\\', '"'], ['\\\\', '\\"'], $pHttps);
+                        $stmt .= "\n    .WithBuildArg(\"HTTPS_PROXY\", \"{$eHttps}\")\n    .WithBuildArg(\"https_proxy\", \"{$eHttps}\")";
+                    }
+                    if ($pNo !== '') {
+                        $eNo = str_replace(['\\', '"'], ['\\\\', '\\"'], $pNo);
+                        $stmt .= "\n    .WithBuildArg(\"NO_PROXY\", \"{$eNo}\")\n    .WithBuildArg(\"no_proxy\", \"{$eNo}\")";
+                    }
+                }
             }
 
             $containerName = 'aspire-hub-' . $resName;

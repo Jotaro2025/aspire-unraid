@@ -307,6 +307,15 @@
 .aspire-badge.starting { background: rgba(234, 179, 8, 0.2); color: #eab308; }
 .aspire-badge.stopped { background: rgba(128, 128, 128, 0.22); color: inherit; opacity: 0.8; }
 .aspire-badge.hub { background: rgba(59, 130, 246, 0.2); color: #60a5fa; }
+.aspire-badge.docker { background: rgba(14, 165, 233, 0.2); color: #38bdf8; }
+
+.aspire-preset-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 8px 0 4px 0;
+}
 
 .aspire-hub-card {
   border-color: rgba(255, 140, 47, 0.45);
