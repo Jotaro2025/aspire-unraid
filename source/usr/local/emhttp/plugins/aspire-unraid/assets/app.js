@@ -22,11 +22,20 @@
   }
 
   async function apiCall(action, payload = {}) {
-    const body = Object.assign({ action, csrf_token: csrfToken }, payload);
+    const params = new URLSearchParams();
+    params.set('action', action);
+    if (csrfToken) {
+      params.set('csrf_token', csrfToken);
+    }
+    for (const [k, v] of Object.entries(payload)) {
+      if (v !== undefined && v !== null) {
+        params.set(k, typeof v === 'boolean' ? (v ? 'true' : 'false') : String(v));
+      }
+    }
     const resp = await fetch(API_URL, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+      body: params.toString(),
     });
     const data = await resp.json();
     if (!resp.ok || data.ok === false) {
@@ -98,15 +107,17 @@
       document.getElementById('tc-dotnetup-status').textContent = res.dotnetup.installed
         ? '已安装: ' + (res.dotnetup.version || 'ready')
         : '未安装';
-      document.getElementById('tc-aspire-status').textContent = res.aspire.installed
+      const sdk10Note = res.dotnet.has_sdk10 ? '（已检测到 .NET 10+ SDK）' : '（提示：新版 Aspire 需先安装 .NET 10.0 SDK）';
+      document.getElementById('tc-aspire-status').textContent = (res.aspire.installed
         ? '已安装: ' + (res.aspire.version || 'ready')
-        : '未安装';
+        : '未安装') + ' ' + sdk10Note;
       document.getElementById('tc-git-status').textContent = res.git.installed
         ? '已安装: ' + (res.git.version || 'ready')
         : '未安装';
-      document.getElementById('tc-docker-status').textContent = res.docker.installed
+      const icuText = res.host && res.host.has_libicu ? 'libicu: 完整支持' : 'libicu: 缺失（已自动启用 Invariant 模式）';
+      document.getElementById('tc-docker-status').textContent = (res.docker.installed
         ? 'Docker: ' + res.docker.version
-        : 'Docker 未检测到（Aspire 容器资源需要 Unraid Docker 服务）';
+        : 'Docker 未检测到（Aspire 容器资源需要 Unraid Docker 服务）') + ' · ' + icuText;
       document.getElementById('tc-dotnet-root').textContent = 'DOTNET_ROOT: ' + (res.paths.dotnet_root || '');
 
       const sdkContainer = document.getElementById('installed-sdks-list');

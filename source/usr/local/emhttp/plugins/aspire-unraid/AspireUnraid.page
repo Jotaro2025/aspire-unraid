@@ -112,10 +112,11 @@ $csrf = isset($var['csrf_token']) ? $var['csrf_token'] : '';
             <div class="aspire-field">
               <label>Aspire 模板</label>
               <select name="template">
-                <option value="aspire-starter">aspire-starter (完整入门应用)</option>
-                <option value="aspire">aspire (空 Aspire 解决方案)</option>
-                <option value="aspire-apphost">aspire-apphost (仅 AppHost)</option>
-                <option value="aspire-servicedefaults">aspire-servicedefaults</option>
+                <option value="aspire-starter">aspire-starter (C# 完整入门应用)</option>
+                <option value="aspire-empty">aspire-empty (C# 空 AppHost)</option>
+                <option value="aspire-ts-starter">aspire-ts-starter (TypeScript + React)</option>
+                <option value="aspire-py-starter">aspire-py-starter (Python FastAPI + React)</option>
+                <option value="aspire-go-starter">aspire-go-starter (Go + React)</option>
               </select>
             </div>
             <div class="aspire-field">

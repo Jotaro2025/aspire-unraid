@@ -2,6 +2,7 @@
 /**
  * Aspire Unraid Plugin - AJAX JSON API Endpoint
  */
+@set_time_limit(300);
 header('Content-Type: application/json; charset=utf-8');
 
 require_once __DIR__ . '/config.php';

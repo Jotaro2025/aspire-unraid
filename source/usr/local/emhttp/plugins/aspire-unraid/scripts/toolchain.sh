@@ -69,10 +69,23 @@ cmd_status() {
     local array_ready="false"
     is_array_started && array_ready="true"
 
+    local has_sdk10="false"
+    if printf '%s\n' "${sdks_raw}" | grep -qE '^(1[0-9]|[2-9][0-9])\.'; then
+        has_sdk10="true"
+    fi
+
+    local has_libicu="false"
+    if ldconfig -p 2>/dev/null | grep -q 'libicuuc\.so'; then
+        has_libicu="true"
+    fi
+
     cat <<EOF
 {
   "ok": true,
   "array_ready": ${array_ready},
+  "host": {
+    "has_libicu": ${has_libicu}
+  },
   "paths": {
     "appdata": "$(json_escape "${APPDATA_DIR}")",
     "projects": "$(json_escape "${PROJECTS_DIR}")",
@@ -86,6 +99,7 @@ cmd_status() {
   },
   "dotnet": {
     "version": "$(json_escape "${dotnet_version}")",
+    "has_sdk10": ${has_sdk10},
     "sdks": "$(json_escape "${sdks_raw}")"
   },
   "aspire": {
@@ -148,7 +162,7 @@ cmd_dotnetup_install_sdk() {
     fi
 
     local log_file="${LOGS_DIR}/dotnetup-sdk-${channel}.log"
-    if dotnetup install "${channel}" --install-path "${DOTNET_INSTALL_DIR}" > "${log_file}" 2>&1; then
+    if dotnetup install "${channel}" --install-path "${DOTNET_INSTALL_DIR}" --no-progress --interactive false > "${log_file}" 2>&1; then
         local sdks
         sdks="$(dotnet --list-sdks 2>/dev/null || true)"
         echo "{\"ok\":true,\"channel\":\"$(json_escape "${channel}")\",\"sdks\":\"$(json_escape "${sdks}")\",\"log\":\"$(json_escape "$(tail -n 40 "${log_file}")")\"}"
@@ -167,10 +181,10 @@ cmd_dotnetup_uninstall_sdk() {
     fi
 
     local sdk_dir="${DOTNET_INSTALL_DIR}/sdk/${version}"
-    if [ -d "${sdk_dir}" ]; then
-        rm -rf "${sdk_dir}"
+    if command -v dotnetup >/dev/null 2>&1 && dotnetup uninstall "${version}" --non-interactive --install-path "${DOTNET_INSTALL_DIR}" >/dev/null 2>&1; then
         echo "{\"ok\":true,\"removed\":\"$(json_escape "${version}")\"}"
-    elif command -v dotnetup >/dev/null 2>&1 && dotnetup uninstall "${version}" >/dev/null 2>&1; then
+    elif [ -d "${sdk_dir}" ]; then
+        rm -rf "${sdk_dir}"
         echo "{\"ok\":true,\"removed\":\"$(json_escape "${version}")\"}"
     else
         echo "{\"ok\":false,\"error\":\"SDK version '${version}' not found.\"}"
@@ -180,6 +194,10 @@ cmd_dotnetup_uninstall_sdk() {
 
 cmd_install_aspire() {
     check_array
+    if ! command -v dotnet >/dev/null 2>&1; then
+        echo '{"ok":false,"error":"未检测到 .NET SDK。最新版 Aspire CLI 基于 .NET（推荐 .NET 10.0 SDK），请先通过 dotnetup 安装 .NET SDK 后再安装 Aspire CLI。"}'
+        exit 1
+    fi
     local log_file="${LOGS_DIR}/install-aspire.log"
     {
         echo "[$(date -Iseconds)] Installing Aspire CLI into ${ASPIRE_HOME_DIR}/bin..."

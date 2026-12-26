@@ -55,6 +55,11 @@ cmd_new() {
 
     ensure_directories
 
+    if ! command -v dotnet >/dev/null 2>&1; then
+        echo '{"ok":false,"error":"未检测到 .NET SDK。请先在「环境与 .NET 版本」中通过 dotnetup 安装 .NET 10.0+ SDK。"}'
+        exit 1
+    fi
+
     if ! command -v aspire >/dev/null 2>&1; then
         echo '{"ok":false,"error":"Aspire CLI is not installed. Please install Aspire CLI in Toolchain tab first."}'
         exit 1
@@ -88,7 +93,7 @@ cmd_new() {
 EOF
     fi
 
-    if aspire new "${template}" --name "${name}" --output "${target_dir}" > "${log_file}" 2>&1; then
+    if aspire new "${template}" --name "${name}" --output "${target_dir}" --non-interactive > "${log_file}" 2>&1; then
         if [ "${init_git}" = "true" ] && command -v git >/dev/null 2>&1 && [ ! -d "${target_dir}/.git" ]; then
             (cd "${target_dir}" && git init -b main >/dev/null 2>&1 || git init >/dev/null 2>&1) || true
         fi
@@ -202,6 +207,11 @@ cmd_build() {
     local apphost="${3:-}"
 
     ensure_directories
+    if ! command -v dotnet >/dev/null 2>&1; then
+        echo '{"ok":false,"error":"未检测到 .NET SDK，无法执行构建。请先通过 dotnetup 安装 .NET SDK。"}'
+        exit 1
+    fi
+
     local log_file="${LOGS_DIR}/build-${project_id}.log"
     local build_target="${apphost:-${target_dir}}"
 
@@ -268,9 +278,9 @@ cmd_start() {
     local run_cmd=()
     if command -v aspire >/dev/null 2>&1; then
         if [ -n "${apphost}" ] && [ -f "${apphost}" ]; then
-            run_cmd=(aspire run --project "${apphost}")
+            run_cmd=(aspire run --apphost "${apphost}" --non-interactive)
         else
-            run_cmd=(aspire run)
+            run_cmd=(aspire run --non-interactive)
         fi
     elif command -v dotnet >/dev/null 2>&1 && [ -n "${apphost}" ]; then
         run_cmd=(dotnet run --project "${apphost}")
