@@ -223,6 +223,31 @@ switch ($action) {
         ]);
     }
 
+    case 'update_plugin_now': {
+        $pluginBin = is_executable('/usr/local/sbin/plugin')
+            ? '/usr/local/sbin/plugin'
+            : '/usr/local/emhttp/plugins/dynamix.plugin.manager/scripts/plugin';
+        if (!is_executable($pluginBin)) {
+            json_response(['ok' => false, 'error' => '未找到 Unraid 官方 plugin 更新命令。'], 500);
+        }
+        $envPrefix = '';
+        if (($cfg['PROXY_ENABLED'] ?? 'false') === 'true') {
+            $pHttp = trim((string)($cfg['HTTP_PROXY_URL'] ?? ''));
+            $pHttps = trim((string)($cfg['HTTPS_PROXY_URL'] ?? '')) ?: $pHttp;
+            if ($pHttp !== '') $envPrefix .= 'HTTP_PROXY=' . escapeshellarg($pHttp) . ' http_proxy=' . escapeshellarg($pHttp) . ' ';
+            if ($pHttps !== '') $envPrefix .= 'HTTPS_PROXY=' . escapeshellarg($pHttps) . ' https_proxy=' . escapeshellarg($pHttps) . ' ';
+        }
+        $cmd = $envPrefix . escapeshellcmd($pluginBin) . ' update ' . escapeshellarg(ASPIRE_PLUGIN_NAME . '.plg') . ' 2>&1';
+        $out = [];
+        $code = 0;
+        exec($cmd, $out, $code);
+        $log = implode("\n", $out);
+        if ($code !== 0) {
+            json_response(['ok' => false, 'error' => '插件更新失败', 'log' => $log], 500);
+        }
+        json_response(['ok' => true, 'version' => aspire_get_plugin_version(), 'log' => $log]);
+    }
+
     case 'save_config': {
         $newCfg = $cfg;
         $appdataDir = rtrim(trim((string)($input['APPDATA_DIR'] ?? $cfg['APPDATA_DIR'])), '/');

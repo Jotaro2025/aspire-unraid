@@ -672,9 +672,10 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
       <div class="aspire-card">
         <div class="aspire-card-header">
           <h3>关于插件 (<code>aspire-unraid</code>)</h3>
-          <div style="display:flex;align-items:center;gap:8px;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <span class="aspire-badge hub">v<?= htmlspecialchars($pluginVer, ENT_QUOTES) ?></span>
             <button type="button" class="aspire-btn aspire-btn-secondary aspire-btn-sm" id="btn-check-update">检查更新</button>
+            <button type="button" class="aspire-btn aspire-btn-success aspire-btn-sm" id="btn-do-update" style="display:none;">立即在线更新</button>
           </div>
         </div>
         <div id="about-update-status" class="aspire-muted" style="margin-bottom:8px;display:none;"></div>
