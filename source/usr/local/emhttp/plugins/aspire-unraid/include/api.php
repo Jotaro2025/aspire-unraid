@@ -202,8 +202,19 @@ switch ($action) {
         $code = 0;
         exec($cmd, $out, $code);
         $raw = implode("\n", $out);
+        // Fallback for private GitHub repos when plugin-isolated gh CLI is logged in
+        if ($code !== 0) {
+            $ghCmd = 'bash -c ' . escapeshellarg('source /usr/local/emhttp/plugins/aspire-unraid/scripts/env.sh && tok="$(gh auth token 2>/dev/null || true)" && [ -n "$tok" ] && curl -fsSL --max-time 10 -H "Authorization: Bearer $tok" ' . escapeshellarg(ASPIRE_PLUGIN_PLG_URL));
+            $ghOut = [];
+            $ghCode = 0;
+            exec($ghCmd . ' 2>/dev/null', $ghOut, $ghCode);
+            if ($ghCode === 0 && !empty($ghOut)) {
+                $raw = implode("\n", $ghOut);
+                $code = 0;
+            }
+        }
         if ($code !== 0 || $raw === '') {
-            json_response(['ok' => false, 'error' => '无法连接 GitHub 获取最新 .plg 清单：' . substr($raw, 0, 200)], 502);
+            json_response(['ok' => false, 'error' => '无法连接 GitHub 获取最新 .plg 清单（若是私人仓库请先在「Git 设置」登录 GitHub CLI）：' . substr($raw, 0, 200)], 502);
         }
         $latestVer = $currentVer;
         if (preg_match('/<!ENTITY\s+version\s+"([^"]+)"/', $raw, $vm)) {
