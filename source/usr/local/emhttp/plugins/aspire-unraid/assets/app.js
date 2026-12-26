@@ -258,172 +258,207 @@
     }
   });
 
-  // Load Projects List
+  // Load Projects List (Separated into Category 1: Unified Hub & Category 2: Standalone AppHost)
   async function loadProjects() {
     try {
       const res = await apiCall('list_projects');
       const list = res.projects || [];
-      const hubCount = list.filter((p) => (p.mode || 'standalone') === 'hub').length;
-      const runningCount = list.filter((p) => p.running).length;
-      document.getElementById('projects-summary').textContent = `共 ${list.length} 个项目 · Hub 托管 ${hubCount} 个 · 独立运行 ${runningCount} 个`;
+      const hubList = list.filter((p) => (p.mode || 'standalone') === 'hub');
+      const standaloneList = list.filter((p) => (p.mode || 'standalone') !== 'hub');
+      const runningStandalone = standaloneList.filter((p) => p.running).length;
 
-      const container = document.getElementById('projects-list');
-      if (list.length === 0) {
-        container.innerHTML = '<div class="aspire-empty">暂无项目，请切换到「新建 / Git 克隆」标签创建或导入项目。</div>';
-        return;
+      document.getElementById('hub-projects-summary').textContent = `共 ${hubList.length} 个小项目`;
+      document.getElementById('standalone-projects-summary').textContent = `共 ${standaloneList.length} 个聚合项目 · 运行中 ${runningStandalone} 个`;
+
+      const hubContainer = document.getElementById('hub-projects-list');
+      const standaloneContainer = document.getElementById('standalone-projects-list');
+
+      // Render Category 1: Unified Hub small projects
+      if (hubList.length === 0) {
+        hubContainer.innerHTML = '<div class="aspire-empty">暂无接入 Hub 的小项目。可在「新建 / Git 克隆」中新建标准 .NET 项目或克隆普通仓库自动加入。</div>';
+      } else {
+        hubContainer.innerHTML = hubList
+          .map((p) => {
+            const gitInfo = p.git_branch ? `Git: ${escapeHtml(p.git_branch)}${p.git_commit ? ' @ ' + escapeHtml(p.git_commit) : ''}` : '无 Git 信息';
+            const entryFile = p.csproj || p.path;
+            return `
+              <div class="aspire-project-item" data-id="${escapeHtml(p.id)}">
+                <div class="aspire-project-meta">
+                  <div class="aspire-project-title">
+                    <strong>${escapeHtml(p.name)}</strong>
+                    <span class="aspire-badge hub">${p.explicit_start ? '按需手动启动' : '随 Hub 自动启动'}</span>
+                  </div>
+                  <div class="aspire-project-details">
+                    <div>路径: <code>${escapeHtml(p.path)}</code></div>
+                    <div>入口项目: <code>${escapeHtml(entryFile)}</code></div>
+                    <div>${gitInfo} ${p.sdk_version ? '· SDK: ' + escapeHtml(p.sdk_version) : ''}</div>
+                  </div>
+                </div>
+                <div class="aspire-project-actions">
+                  <button type="button" class="aspire-btn btn-toggle-explicit">${p.explicit_start ? '改为随 Hub 自启' : '改为按需启动'}</button>
+                  <button type="button" class="aspire-btn btn-build">构建</button>
+                  ${p.git_branch ? `<button type="button" class="aspire-btn btn-pull">Git Pull</button>` : ''}
+                  <button type="button" class="aspire-btn aspire-btn-danger btn-delete">移出并删除</button>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
       }
 
-      container.innerHTML = list
-        .map((p) => {
-          const isHub = (p.mode || 'standalone') === 'hub';
-          const badgeClass = isHub ? 'hub' : (p.running ? (p.dashboard_ready ? 'running' : 'starting') : 'stopped');
-          const badgeText = isHub
-            ? (p.explicit_start ? '统一 Hub 托管（按需启动）' : '统一 Hub 托管')
-            : (p.running ? (p.dashboard_ready ? '独立运行中 · 仪表盘就绪' : '独立启动中...') : '独立 AppHost · 已停止');
-          const gitInfo = p.git_branch ? `Git: ${escapeHtml(p.git_branch)}${p.git_commit ? ' @ ' + escapeHtml(p.git_commit) : ''}` : '无 Git 信息';
-          const entryFile = isHub ? (p.csproj || p.path) : (p.apphost || '(自动探测)');
-          const tokenBadge = p.fixed_token ? '独立固定密钥' : '全局固定密钥';
-          return `
-            <div class="aspire-project-item" data-id="${escapeHtml(p.id)}">
-              <div class="aspire-project-meta">
-                <div class="aspire-project-title">
-                  <strong>${escapeHtml(p.name)}</strong>
-                  <span class="aspire-badge ${badgeClass}">${badgeText}</span>
-                  ${!isHub && p.running ? `<span class="aspire-muted">PID: ${p.pid}</span>` : ''}
+      // Render Category 2: Standalone self-contained AppHost solutions
+      if (standaloneList.length === 0) {
+        standaloneContainer.innerHTML = '<div class="aspire-empty">暂无独立聚合项目。可在「新建 / Git 克隆」中通过 aspire new 创建或克隆自带 AppHost 的 Aspire 仓库。</div>';
+      } else {
+        standaloneContainer.innerHTML = standaloneList
+          .map((p) => {
+            const badgeClass = p.running ? (p.dashboard_ready ? 'running' : 'starting') : 'stopped';
+            const badgeText = p.running ? (p.dashboard_ready ? '运行中 · 仪表盘就绪' : '启动中...') : '已停止';
+            const gitInfo = p.git_branch ? `Git: ${escapeHtml(p.git_branch)}${p.git_commit ? ' @ ' + escapeHtml(p.git_commit) : ''}` : '无 Git 信息';
+            const tokenBadge = p.fixed_token ? '独立固定密钥' : '全局固定密钥';
+            return `
+              <div class="aspire-project-item" data-id="${escapeHtml(p.id)}">
+                <div class="aspire-project-meta">
+                  <div class="aspire-project-title">
+                    <strong>${escapeHtml(p.name)}</strong>
+                    <span class="aspire-badge ${badgeClass}">${badgeText}</span>
+                    ${p.running ? `<span class="aspire-muted">PID: ${p.pid}</span>` : ''}
+                  </div>
+                  <div class="aspire-project-details">
+                    <div>路径: <code>${escapeHtml(p.path)}</code></div>
+                    <div>AppHost: <code>${escapeHtml(p.apphost || '(自动探测)')}</code> · 端口: <code>${p.dashboard_port}</code> · 密钥: <code>${tokenBadge}</code></div>
+                    <div>${gitInfo} ${p.sdk_version ? '· SDK: ' + escapeHtml(p.sdk_version) : ''}</div>
+                  </div>
                 </div>
-                <div class="aspire-project-details">
-                  <div>路径: <code>${escapeHtml(p.path)}</code></div>
-                  <div>${isHub ? '入口项目' : 'AppHost'}: <code>${escapeHtml(entryFile)}</code> ${!isHub ? `· 端口: <code>${p.dashboard_port}</code> · 密钥: <code>${tokenBadge}</code>` : ''}</div>
-                  <div>${gitInfo} ${p.sdk_version ? '· SDK: ' + escapeHtml(p.sdk_version) : ''}</div>
+                <div class="aspire-project-actions">
+                  ${
+                    p.running
+                      ? `<a href="${escapeHtml(p.dashboard_login_url)}" target="_blank" rel="noopener" class="aspire-btn aspire-btn-success">打开独立仪表盘 ↗</a>
+                         <button type="button" class="aspire-btn aspire-btn-danger btn-stop">停止</button>`
+                      : `<button type="button" class="aspire-btn aspire-btn-primary btn-start">启动</button>`
+                  }
+                  <button type="button" class="aspire-btn btn-build">构建</button>
+                  ${p.git_branch ? `<button type="button" class="aspire-btn btn-pull">Git Pull</button>` : ''}
+                  <button type="button" class="aspire-btn btn-logs">日志</button>
+                  <button type="button" class="aspire-btn btn-edit-key">端口/密钥</button>
+                  <button type="button" class="aspire-btn btn-delete">移除</button>
                 </div>
               </div>
-              <div class="aspire-project-actions">
-                ${
-                  isHub
-                    ? `<button type="button" class="aspire-btn btn-toggle-mode">切为独立模式</button>`
-                    : (p.running
-                        ? `<a href="${escapeHtml(p.dashboard_login_url)}" target="_blank" rel="noopener" class="aspire-btn aspire-btn-success">打开独立仪表盘 ↗</a>
-                           <button type="button" class="aspire-btn aspire-btn-danger btn-stop">停止</button>`
-                        : `<button type="button" class="aspire-btn aspire-btn-primary btn-start">独立启动</button>
-                           <button type="button" class="aspire-btn btn-toggle-mode">加入统一 Hub</button>`)
-                }
-                <button type="button" class="aspire-btn btn-build">构建</button>
-                ${p.git_branch ? `<button type="button" class="aspire-btn btn-pull">Git Pull</button>` : ''}
-                ${!isHub ? `<button type="button" class="aspire-btn btn-logs">日志</button><button type="button" class="aspire-btn btn-edit-key">端口/密钥</button>` : ''}
-                <button type="button" class="aspire-btn btn-delete">移除</button>
-              </div>
-            </div>
-          `;
-        })
-        .join('');
+            `;
+          })
+          .join('');
+      }
 
-      container.querySelectorAll('.aspire-project-item').forEach((item) => {
-        const id = item.dataset.id;
-        const proj = list.find((x) => x.id === id);
+      // Bind actions across both containers
+      [hubContainer, standaloneContainer].forEach((container) => {
+        container.querySelectorAll('.aspire-project-item').forEach((item) => {
+          const id = item.dataset.id;
+          const proj = list.find((x) => x.id === id);
 
-        const bind = (sel, fn) => {
-          const el = item.querySelector(sel);
-          if (el) el.addEventListener('click', fn);
-        };
+          const bind = (sel, fn) => {
+            const el = item.querySelector(sel);
+            if (el) el.addEventListener('click', fn);
+          };
 
-        bind('.btn-start', async () => {
-          try {
-            showAlert(`正在启动 ${proj.name} (端口 ${proj.dashboard_port})...`, 'info');
-            await apiCall('start_project', { id });
-            showAlert(`${proj.name} 已启动，正在等待 Aspire 仪表盘就绪...`, 'success');
-            loadProjects();
-            setTimeout(loadProjects, 3500);
-          } catch (e) {
-            showAlert('启动失败: ' + e.message, 'error');
-            if (e.log) openLogModal(proj.name + ' 启动失败日志', e.log);
-          }
-        });
+          bind('.btn-toggle-explicit', async () => {
+            const nextExplicit = !proj.explicit_start;
+            try {
+              await apiCall('update_project', { id, explicit_start: nextExplicit });
+              showAlert(`已将 "${proj.name}" 设为${nextExplicit ? '按需手动启动' : '随 Hub 自动启动'}，点击「同步编排并重载」生效`, 'success');
+              loadProjects();
+              loadHubStatus();
+            } catch (e) {
+              showAlert('更新失败: ' + e.message, 'error');
+            }
+          });
 
-        bind('.btn-stop', async () => {
-          try {
-            showAlert(`正在停止 ${proj.name}...`, 'info');
-            await apiCall('stop_project', { id });
-            showAlert(`${proj.name} 已停止`, 'success');
-            loadProjects();
-          } catch (e) {
-            showAlert('停止失败: ' + e.message, 'error');
-          }
-        });
+          bind('.btn-start', async () => {
+            try {
+              showAlert(`正在启动 ${proj.name} (端口 ${proj.dashboard_port})...`, 'info');
+              await apiCall('start_project', { id });
+              showAlert(`${proj.name} 已启动，正在等待 Aspire 仪表盘就绪...`, 'success');
+              loadProjects();
+              setTimeout(loadProjects, 3500);
+            } catch (e) {
+              showAlert('启动失败: ' + e.message, 'error');
+              if (e.log) openLogModal(proj.name + ' 启动失败日志', e.log);
+            }
+          });
 
-        bind('.btn-build', async () => {
-          try {
-            showAlert(`正在构建 ${proj.name}...`, 'info');
-            const res = await apiCall('build_project', { id });
-            showAlert(`${proj.name} 构建成功`, 'success');
-            openLogModal(proj.name + ' 构建输出', res.log);
-          } catch (e) {
-            showAlert('构建失败: ' + e.message, 'error');
-            openLogModal(proj.name + ' 构建错误日志', e.log || e.message);
-          }
-        });
+          bind('.btn-stop', async () => {
+            try {
+              showAlert(`正在停止 ${proj.name}...`, 'info');
+              await apiCall('stop_project', { id });
+              showAlert(`${proj.name} 已停止`, 'success');
+              loadProjects();
+            } catch (e) {
+              showAlert('停止失败: ' + e.message, 'error');
+            }
+          });
 
-        bind('.btn-pull', async () => {
-          try {
-            showAlert(`正在拉取 ${proj.name} 最新代码...`, 'info');
-            const res = await apiCall('pull_project', { id });
-            showAlert(`Git Pull 成功 (${res.branch} @ ${res.commit})`, 'success');
-            loadProjects();
-          } catch (e) {
-            showAlert('Git Pull 失败: ' + e.message, 'error');
-            if (e.log) openLogModal('Git Pull 输出', e.log);
-          }
-        });
+          bind('.btn-build', async () => {
+            try {
+              showAlert(`正在构建 ${proj.name}...`, 'info');
+              const res = await apiCall('build_project', { id });
+              showAlert(`${proj.name} 构建成功`, 'success');
+              openLogModal(proj.name + ' 构建输出', res.log);
+            } catch (e) {
+              showAlert('构建失败: ' + e.message, 'error');
+              openLogModal(proj.name + ' 构建错误日志', e.log || e.message);
+            }
+          });
 
-        bind('.btn-logs', async () => {
-          try {
-            const res = await apiCall('project_logs', { id, lines: 200 });
-            openLogModal(proj.name + ' 运行日志', res.log);
-          } catch (e) {
-            showAlert('读取日志失败: ' + e.message, 'error');
-          }
-        });
+          bind('.btn-pull', async () => {
+            try {
+              showAlert(`正在拉取 ${proj.name} 最新代码...`, 'info');
+              const res = await apiCall('pull_project', { id });
+              showAlert(`Git Pull 成功 (${res.branch} @ ${res.commit})`, 'success');
+              loadProjects();
+            } catch (e) {
+              showAlert('Git Pull 失败: ' + e.message, 'error');
+              if (e.log) openLogModal('Git Pull 输出', e.log);
+            }
+          });
 
-        bind('.btn-edit-key', async () => {
-          const newPort = prompt('设置仪表盘端口:', String(proj.dashboard_port || 18888));
-          if (newPort === null) return;
-          const newToken = prompt('设置该项目独立固定密钥 (留空则继承全局固定密钥):', proj.fixed_token || '');
-          if (newToken === null) return;
-          try {
-            await apiCall('update_project', {
-              id,
-              dashboard_port: parseInt(newPort, 10) || 18888,
-              fixed_token: newToken.trim(),
-            });
-            showAlert('项目端口与密钥已更新（重启项目后生效）', 'success');
-            loadProjects();
-          } catch (e) {
-            showAlert('更新失败: ' + e.message, 'error');
-          }
-        });
+          bind('.btn-logs', async () => {
+            try {
+              const res = await apiCall('project_logs', { id, lines: 200 });
+              openLogModal(proj.name + ' 运行日志', res.log);
+            } catch (e) {
+              showAlert('读取日志失败: ' + e.message, 'error');
+            }
+          });
 
-        bind('.btn-toggle-mode', async () => {
-          const nextMode = (proj.mode || 'standalone') === 'hub' ? 'standalone' : 'hub';
-          try {
-            await apiCall('update_project', { id, mode: nextMode });
-            showAlert(`已将 "${proj.name}" 切换为${nextMode === 'hub' ? '统一 Hub 托管' : '独立 AppHost'}模式，并同步了 Hub 编排（点击「同步编排并重载」生效）`, 'success');
-            loadProjects();
-            loadHubStatus();
-          } catch (e) {
-            showAlert('切换模式失败: ' + e.message, 'error');
-          }
-        });
+          bind('.btn-edit-key', async () => {
+            const newPort = prompt('设置仪表盘端口:', String(proj.dashboard_port || 18889));
+            if (newPort === null) return;
+            const newToken = prompt('设置该项目独立固定密钥 (留空则继承全局固定密钥):', proj.fixed_token || '');
+            if (newToken === null) return;
+            try {
+              await apiCall('update_project', {
+                id,
+                dashboard_port: parseInt(newPort, 10) || 18889,
+                fixed_token: newToken.trim(),
+              });
+              showAlert('项目端口与密钥已更新（重启项目后生效）', 'success');
+              loadProjects();
+            } catch (e) {
+              showAlert('更新失败: ' + e.message, 'error');
+            }
+          });
 
-        bind('.btn-delete', async () => {
-          if (!confirm(`确定移除项目 "${proj.name}" ？`)) return;
-          const deleteFiles = confirm('是否同时删除磁盘上的项目源代码目录？\n点击「确定」删除文件，点击「取消」仅从插件列表移除。');
-          try {
-            await apiCall('delete_project', { id, delete_files: deleteFiles });
-            showAlert(`已移除项目 ${proj.name}`, 'success');
-            loadProjects();
-            loadHubStatus();
-          } catch (e) {
-            showAlert('移除失败: ' + e.message, 'error');
-          }
+          bind('.btn-delete', async () => {
+            if (!confirm(`确定移除项目 "${proj.name}" ？`)) return;
+            const deleteFiles = confirm('是否同时删除磁盘上的项目源代码目录？\n点击「确定」删除文件，点击「取消」仅从列表移除。');
+            try {
+              await apiCall('delete_project', { id, delete_files: deleteFiles });
+              showAlert(`已移除项目 ${proj.name}`, 'success');
+              loadProjects();
+              loadHubStatus();
+            } catch (e) {
+              showAlert('移除失败: ' + e.message, 'error');
+            }
+          });
         });
       });
     } catch (e) {

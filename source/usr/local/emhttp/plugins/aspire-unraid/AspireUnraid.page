@@ -39,31 +39,42 @@ $csrf = isset($var['csrf_token']) ? $var['csrf_token'] : '';
 
   <!-- TAB 1: PROJECTS & DASHBOARD -->
   <section id="tab-projects" class="aspire-tab-panel active">
-    <!-- Unified Aspire Hub Banner -->
-    <div class="aspire-card aspire-hub-card" style="margin-bottom:16px;">
+    <!-- Category 1: Unified Aspire Hub (Collection of independent small projects) -->
+    <div class="aspire-card aspire-hub-card" style="margin-bottom:18px;">
       <div class="aspire-card-header">
         <div>
-          <h3>统一 Aspire Hub 总控台（单一 AppHost 编排多项目）</h3>
+          <h3>一类 · 统一 Hub 聚合托管（独立小项目集合）</h3>
           <span id="hub-meta" class="aspire-muted">正在检测 Hub 状态...</span>
         </div>
         <span id="hub-badge" class="aspire-badge stopped">检测中</span>
       </div>
-      <div class="aspire-project-actions" id="hub-actions">
+      <div class="aspire-project-actions" id="hub-actions" style="margin-bottom:14px;">
         <a id="btn-hub-dashboard" href="#" target="_blank" rel="noopener" class="aspire-btn aspire-btn-success" style="display:none;">打开统一 Aspire 仪表盘 ↗</a>
         <button type="button" class="aspire-btn aspire-btn-primary" id="btn-hub-start">启动统一 Hub</button>
         <button type="button" class="aspire-btn aspire-btn-danger" id="btn-hub-stop" style="display:none;">停止 Hub</button>
         <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-hub-restart">同步编排并重载</button>
         <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-hub-logs">Hub 日志</button>
       </div>
+      <div class="aspire-card-header" style="margin-top:4px;padding-top:10px;border-top:1px solid rgba(128,128,128,0.2);">
+        <h4>已接入 Hub 的小项目（可自由增删，共享上方唯一仪表盘）</h4>
+        <span id="hub-projects-summary" class="aspire-muted">加载中...</span>
+      </div>
+      <div id="hub-projects-list" class="aspire-project-list">
+        <div class="aspire-empty">正在获取 Hub 项目列表...</div>
+      </div>
     </div>
 
+    <!-- Category 2: Standalone Aspire Solutions (Self-contained AppHost projects) -->
     <div class="aspire-card">
       <div class="aspire-card-header">
-        <h3>已托管项目列表</h3>
-        <span id="projects-summary" class="aspire-muted">正在加载...</span>
+        <div>
+          <h3>二类 · 独立聚合项目（自带 AppHost，由项目内部编排）</h3>
+          <span class="aspire-muted">本身已包含 <code>*AppHost*.csproj</code> 或 <code>apphost.cs</code> 的完整 Aspire 解决方案，各自独立运行管理。</span>
+        </div>
+        <span id="standalone-projects-summary" class="aspire-muted">加载中...</span>
       </div>
-      <div id="projects-list" class="aspire-project-list">
-        <div class="aspire-empty">正在获取项目列表...</div>
+      <div id="standalone-projects-list" class="aspire-project-list">
+        <div class="aspire-empty">正在获取独立聚合项目列表...</div>
       </div>
     </div>
   </section>
