@@ -877,9 +877,205 @@
       await apiCall('clear_git_credentials');
       showAlert('已清空保存的 Git 凭据', 'success');
       loadGitConfig();
+      loadSavedCreds();
     } catch (err) {
       showAlert('清空失败: ' + err.message, 'error');
     }
+  });
+
+  // Preset HTTPS Credentials Manager
+  async function loadSavedCreds() {
+    try {
+      const res = await apiCall('list_git_creds');
+      const list = res.credentials || [];
+      const container = document.getElementById('saved-creds-list');
+      if (list.length === 0) {
+        container.innerHTML = '<div class="aspire-empty">暂无预设凭据。添加后可直接免密克隆对应平台的私人仓库。</div>';
+        return;
+      }
+      container.innerHTML = list
+        .map(
+          (c) => `
+          <div class="aspire-sdk-item">
+            <div><code>${escapeHtml(c.scheme)}://${escapeHtml(c.username)}:***@${escapeHtml(c.host)}</code></div>
+            <button type="button" class="aspire-btn aspire-btn-sm aspire-btn-danger btn-del-cred" data-host="${escapeHtml(c.host)}">删除</button>
+          </div>
+        `
+        )
+        .join('');
+      container.querySelectorAll('.btn-del-cred').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const h = btn.dataset.host;
+          if (!(await showConfirmModal('删除平台凭据', `确定删除 ${h} 的已保存 HTTPS 凭据吗？`, '确认删除'))) return;
+          try {
+            await apiCall('delete_git_cred', { host: h });
+            showAlert(`已删除 ${h} 的凭据`, 'success');
+            loadSavedCreds();
+            loadGitConfig();
+          } catch (e) {
+            showAlert('删除失败: ' + e.message, 'error');
+          }
+        });
+      });
+    } catch (e) {
+      // ignore if not ready
+    }
+  }
+
+  document.getElementById('form-add-cred').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const host = document.getElementById('cred-host').value.trim();
+    const username = document.getElementById('cred-user').value.trim() || 'oauth2';
+    const token = document.getElementById('cred-token').value.trim();
+    try {
+      await apiCall('add_git_cred', { host, username, token, scheme: 'https' });
+      showAlert(`已保存 ${host} 的 HTTPS 凭据（已自动启用隔离凭据存储）`, 'success');
+      document.getElementById('cred-token').value = '';
+      loadSavedCreds();
+      loadGitConfig();
+    } catch (err) {
+      showAlert('保存凭据失败: ' + err.message, 'error');
+    }
+  });
+
+  // GitHub CLI (gh) Device OAuth & Repo Picker
+  let ghPollTimer = null;
+  async function loadGhRepos() {
+    try {
+      const res = await apiCall('gh_repos');
+      const repos = res.repos || [];
+      const sel = document.getElementById('gh-repo-select');
+      sel.innerHTML =
+        '<option value="">-- 选择 GitHub 仓库自动填入 URL --</option>' +
+        repos
+          .map((r) => {
+            const label = `${r.isPrivate ? '[私人] ' : '[公开] '}${r.nameWithOwner}`;
+            return `<option value="${escapeHtml(r.url)}.git">${escapeHtml(label)}</option>`;
+          })
+          .join('');
+    } catch (e) {
+      // ignore
+    }
+  }
+
+  async function loadGhStatus() {
+    try {
+      const res = await apiCall('gh_status');
+      const badge = document.getElementById('gh-auth-badge');
+      const desc = document.getElementById('gh-auth-desc');
+      const btnLogin = document.getElementById('btn-gh-login');
+      const btnLogout = document.getElementById('btn-gh-logout');
+      const pickerWrap = document.getElementById('gh-repo-picker-wrap');
+
+      if (!res.installed) {
+        badge.className = 'aspire-badge stopped';
+        badge.textContent = '未安装 gh';
+        desc.textContent = '点击「安装 / 更新 gh」下载官方静态 GitHub CLI 到插件持久化目录。';
+        btnLogin.style.display = 'none';
+        btnLogout.style.display = 'none';
+        pickerWrap.style.display = 'none';
+      } else if (res.logged_in) {
+        badge.className = 'aspire-badge running';
+        badge.textContent = `已登录 @${res.user || 'GitHub'}`;
+        desc.textContent = `${res.version} · 已自动配置 Git 凭据助手，可直接免密克隆你的私人仓库。`;
+        btnLogin.style.display = 'none';
+        btnLogout.style.display = 'inline-flex';
+        pickerWrap.style.display = 'block';
+        loadGhRepos();
+      } else {
+        badge.className = 'aspire-badge starting';
+        badge.textContent = '未登录';
+        desc.textContent = `${res.version} · 点击「GitHub 设备码登录」在浏览器完成 OAuth 授权。`;
+        btnLogin.style.display = 'inline-flex';
+        btnLogout.style.display = 'none';
+        pickerWrap.style.display = 'none';
+      }
+    } catch (e) {
+      // ignore
+    }
+  }
+
+  document.getElementById('btn-gh-install').addEventListener('click', async () => {
+    try {
+      showAlert('正在下载并安装官方 GitHub CLI (gh)...', 'info');
+      const res = await apiCall('gh_install');
+      showAlert('GitHub CLI 安装成功: ' + (res.version || ''), 'success');
+      loadGhStatus();
+    } catch (e) {
+      showAlert('安装 gh 失败: ' + e.message, 'error');
+      if (e.log) openLogModal('gh 安装日志', e.log);
+    }
+  });
+
+  function stopGhPoll() {
+    if (ghPollTimer) {
+      clearInterval(ghPollTimer);
+      ghPollTimer = null;
+    }
+    document.getElementById('aspire-gh-modal').style.display = 'none';
+  }
+
+  document.getElementById('btn-close-gh-modal').addEventListener('click', stopGhPoll);
+  document.getElementById('btn-copy-gh-code').addEventListener('click', async () => {
+    const code = document.getElementById('gh-device-code').textContent.trim();
+    try {
+      await navigator.clipboard.writeText(code);
+      showAlert('设备码已复制到剪贴板: ' + code, 'success');
+    } catch {
+      showAlert('请手动复制设备码', 'info');
+    }
+  });
+
+  document.getElementById('btn-gh-login').addEventListener('click', async () => {
+    try {
+      showAlert('正在向 GitHub 请求一次性设备码...', 'info');
+      const res = await apiCall('gh_login_start');
+      document.getElementById('gh-device-code').textContent = res.code;
+      document.getElementById('gh-device-url').href = res.url || 'https://github.com/login/device';
+      document.getElementById('gh-device-status').textContent = '等待浏览器完成授权...';
+      document.getElementById('aspire-gh-modal').style.display = 'flex';
+
+      if (ghPollTimer) clearInterval(ghPollTimer);
+      ghPollTimer = setInterval(async () => {
+        try {
+          const poll = await apiCall('gh_login_poll');
+          if (poll.logged_in) {
+            stopGhPoll();
+            showAlert(`GitHub 授权成功！已登录 @${poll.user || 'GitHub'} 并自动配置 Git 凭据`, 'success');
+            loadGhStatus();
+          } else if (!poll.pending) {
+            document.getElementById('gh-device-status').textContent = '授权已超时或取消，请关闭后重试。';
+            clearInterval(ghPollTimer);
+            ghPollTimer = null;
+          }
+        } catch {
+          // keep polling
+        }
+      }, 3000);
+    } catch (e) {
+      showAlert('发起 GitHub 登录失败: ' + e.message, 'error');
+      if (e.log) openLogModal('GitHub 登录日志', e.log);
+    }
+  });
+
+  document.getElementById('btn-gh-logout').addEventListener('click', async () => {
+    if (!(await showConfirmModal('退出 GitHub 登录', '确认退出当前 GitHub CLI 授权并移除 Git 凭据助手吗？', '确认退出'))) return;
+    try {
+      await apiCall('gh_logout');
+      showAlert('已退出 GitHub 授权', 'success');
+      loadGhStatus();
+    } catch (e) {
+      showAlert('退出失败: ' + e.message, 'error');
+    }
+  });
+
+  document.getElementById('btn-refresh-gh-repos').addEventListener('click', loadGhRepos);
+  document.getElementById('gh-repo-select').addEventListener('change', (e) => {
+    const url = e.target.value;
+    if (!url) return;
+    clonePathManuallyEdited = false;
+    cloneUrlInput.value = url;
+    cloneUrlInput.dispatchEvent(new Event('input'));
   });
 
   document.getElementById('btn-toggle-token').addEventListener('click', () => {
@@ -938,6 +1134,8 @@
     loadConfig();
     loadToolchain();
     loadGitConfig();
+    loadSavedCreds();
+    loadGhStatus();
     loadHubStatus();
     loadProjects();
   });
@@ -946,6 +1144,8 @@
   loadConfig().then(() => {
     loadToolchain();
     loadGitConfig();
+    loadSavedCreds();
+    loadGhStatus();
     loadHubStatus();
     loadProjects();
   });

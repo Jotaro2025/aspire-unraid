@@ -106,6 +106,59 @@ switch ($action) {
         json_response($res);
     }
 
+    case 'list_git_creds': {
+        $res = aspire_run_script('git_config.sh', ['list-creds']);
+        json_response($res);
+    }
+
+    case 'add_git_cred': {
+        $hostVal = trim((string)($input['host'] ?? ''));
+        $userVal = trim((string)($input['username'] ?? 'oauth2'));
+        $tokenVal = trim((string)($input['token'] ?? ''));
+        $schemeVal = trim((string)($input['scheme'] ?? 'https'));
+        $res = aspire_run_script('git_config.sh', ['add-cred', $hostVal, $userVal, $tokenVal, $schemeVal]);
+        json_response($res, !empty($res['ok']) ? 200 : 400);
+    }
+
+    case 'delete_git_cred': {
+        $hostVal = trim((string)($input['host'] ?? ''));
+        $res = aspire_run_script('git_config.sh', ['del-cred', $hostVal]);
+        json_response($res);
+    }
+
+    // -------------------------------------------------------------------------
+    // GitHub CLI (gh) Isolated OAuth Device Flow & Repo Listing
+    // -------------------------------------------------------------------------
+    case 'gh_status': {
+        $res = aspire_run_script('gh_auth.sh', ['status']);
+        json_response($res);
+    }
+
+    case 'gh_install': {
+        $res = aspire_run_script('gh_auth.sh', ['install']);
+        json_response($res, !empty($res['ok']) ? 200 : 500);
+    }
+
+    case 'gh_login_start': {
+        $res = aspire_run_script('gh_auth.sh', ['login-start']);
+        json_response($res, !empty($res['ok']) ? 200 : 500);
+    }
+
+    case 'gh_login_poll': {
+        $res = aspire_run_script('gh_auth.sh', ['login-poll']);
+        json_response($res);
+    }
+
+    case 'gh_logout': {
+        $res = aspire_run_script('gh_auth.sh', ['logout']);
+        json_response($res);
+    }
+
+    case 'gh_repos': {
+        $res = aspire_run_script('gh_auth.sh', ['repos']);
+        json_response($res, !empty($res['ok']) ? 200 : 400);
+    }
+
     // -------------------------------------------------------------------------
     // Configuration & Fixed Aspire Dashboard Key Management
     // -------------------------------------------------------------------------

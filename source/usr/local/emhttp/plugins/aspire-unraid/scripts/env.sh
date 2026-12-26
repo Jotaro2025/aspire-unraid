@@ -49,9 +49,12 @@ HUB_DIR="${APPDATA_DIR}/hub"
 GIT_CONFIG_DIR="${TOOLCHAIN_DIR}/git"
 GIT_SSH_DIR="${GIT_CONFIG_DIR}/ssh"
 GIT_CREDENTIALS_FILE="${GIT_CONFIG_DIR}/credentials"
+GH_DIR="${TOOLCHAIN_DIR}/gh"
+GH_BIN_DIR="${GH_DIR}/bin"
+GH_CONFIG_DIR="${GH_DIR}/config"
 PACKAGES_CACHE_DIR="${TOOLCHAIN_DIR}/packages"
 
-# Export environment variables so dotnetup, dotnet, aspire, git, and nuget respect Unraid storage
+# Export environment variables so dotnetup, dotnet, aspire, git, gh, and nuget respect Unraid storage
 export XDG_DATA_HOME="${DOTNETUP_DATA_DIR}"
 export XDG_CONFIG_HOME="${TOOLCHAIN_DIR}/xdg_config"
 export XDG_CACHE_HOME="${TOOLCHAIN_DIR}/xdg_cache"
@@ -61,6 +64,7 @@ export DOTNET_CLI_HOME="${DOTNET_CLI_HOME_DIR}"
 export NUGET_PACKAGES="${NUGET_CACHE_DIR}"
 export ASPIRE_CLI_HOME="${ASPIRE_HOME_DIR}"
 export GIT_CONFIG_GLOBAL="${GIT_CONFIG_DIR}/gitconfig"
+export GH_CONFIG_DIR="${GH_CONFIG_DIR}"
 export DOTNET_CLI_TELEMETRY_OPTOUT="1"
 export ASPIRE_CLI_TELEMETRY_OPTOUT="$( [ "${ASPIRE_TELEMETRY_OPTOUT}" = "true" ] && echo "1" || echo "0" )"
 export ASPIRE_CONTAINER_RUNTIME="${ASPIRE_CONTAINER_RUNTIME:-docker}"
@@ -87,7 +91,7 @@ if ! ldconfig -p 2>/dev/null | grep -q 'libicuuc\.so'; then
 fi
 
 # Prepend plugin-managed toolchains to PATH
-export PATH="${DOTNETUP_BIN_DIR}:${DOTNET_INSTALL_DIR}:${ASPIRE_HOME_DIR}/bin:${DOTNET_CLI_HOME_DIR}/.dotnet/tools:${PATH}"
+export PATH="${DOTNETUP_BIN_DIR}:${DOTNET_INSTALL_DIR}:${ASPIRE_HOME_DIR}/bin:${GH_BIN_DIR}:${DOTNET_CLI_HOME_DIR}/.dotnet/tools:${PATH}"
 
 ensure_directories() {
     mkdir -p "${BOOT_CFG_DIR}" "${RUN_DIR}" 2>/dev/null || true
@@ -110,8 +114,10 @@ ensure_directories() {
             "${HUB_DIR}" \
             "${GIT_CONFIG_DIR}" \
             "${GIT_SSH_DIR}" \
+            "${GH_BIN_DIR}" \
+            "${GH_CONFIG_DIR}" \
             "${PACKAGES_CACHE_DIR}" 2>/dev/null || return 1
-        chmod 700 "${GIT_CONFIG_DIR}" "${GIT_SSH_DIR}" 2>/dev/null || true
+        chmod 700 "${GIT_CONFIG_DIR}" "${GIT_SSH_DIR}" "${GH_CONFIG_DIR}" 2>/dev/null || true
         touch "${GIT_CONFIG_GLOBAL}" 2>/dev/null || true
     fi
     return 0

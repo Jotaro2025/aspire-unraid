@@ -92,6 +92,15 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
           <h3>从 Git 仓库克隆 (Visual Studio 风格)</h3>
         </div>
         <form id="form-clone" class="aspire-form">
+          <div id="gh-repo-picker-wrap" class="aspire-field" style="display:none;">
+            <label>从我的 GitHub 仓库选择（含私人仓库）</label>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <select id="gh-repo-select" style="flex:1;">
+                <option value="">-- 选择仓库自动填入 URL --</option>
+              </select>
+              <button type="button" class="aspire-btn aspire-btn-secondary aspire-btn-sm" id="btn-refresh-gh-repos">刷新</button>
+            </div>
+          </div>
           <div class="aspire-field">
             <label>存储库位置 (Repository URL) *</label>
             <input type="text" id="clone-url" name="repo_url" placeholder="https://github.com/org/my-project.git" required>
@@ -351,6 +360,54 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
         </div>
       </div>
     </div>
+
+    <!-- GitHub CLI OAuth + Preset HTTPS Credentials -->
+    <div class="aspire-grid-2" style="margin-top:16px;">
+      <!-- GitHub CLI (gh) Device OAuth -->
+      <div class="aspire-card">
+        <div class="aspire-card-header">
+          <h3>GitHub 账号授权（<code>gh</code> 设备码 OAuth）</h3>
+          <span id="gh-auth-badge" class="aspire-badge stopped">检测中</span>
+        </div>
+        <p id="gh-auth-desc" class="aspire-muted" style="margin-top:0;">
+          授权后可直接免密克隆私人 GitHub 仓库，并在「新建 / Git 克隆」页直接下拉选择你名下的 GitHub 仓库。
+        </p>
+        <div class="aspire-actions" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+          <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-gh-install">安装 / 更新 gh</button>
+          <button type="button" class="aspire-btn aspire-btn-primary" id="btn-gh-login" style="display:none;">GitHub 设备码登录</button>
+          <button type="button" class="aspire-btn aspire-btn-danger" id="btn-gh-logout" style="display:none;">退出登录</button>
+        </div>
+      </div>
+
+      <!-- Preset HTTPS Credentials (GitHub / GitLab / Gitea / Aliyun Codeup) -->
+      <div class="aspire-card">
+        <div class="aspire-card-header">
+          <h3>预设 HTTPS 凭据（兼容 GitHub / GitLab / Gitea）</h3>
+        </div>
+        <form id="form-add-cred" class="aspire-form">
+          <div class="aspire-field-row">
+            <div class="aspire-field">
+              <label>平台域名 (Host) *</label>
+              <input type="text" id="cred-host" placeholder="github.com" required>
+            </div>
+            <div class="aspire-field">
+              <label>用户名</label>
+              <input type="text" id="cred-user" placeholder="oauth2 或 GitHub 用户名" value="oauth2">
+            </div>
+          </div>
+          <div class="aspire-field">
+            <label>Personal Access Token (PAT) *</label>
+            <input type="password" id="cred-token" placeholder="ghp_... / glpat-..." required>
+          </div>
+          <div class="aspire-actions">
+            <button type="submit" class="aspire-btn aspire-btn-primary">保存平台凭据（600 权限隔离）</button>
+          </div>
+        </form>
+        <div id="saved-creds-list" class="aspire-sdk-list" style="margin-top:12px;">
+          <div class="aspire-empty">暂无预设凭据</div>
+        </div>
+      </div>
+    </div>
   </section>
 
   <!-- TAB 5: SETTINGS & ASPIRE GLOBAL CONFIG -->
@@ -590,6 +647,26 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
           <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-cancel-confirm">取消</button>
           <button type="button" class="aspire-btn aspire-btn-danger" id="btn-ok-confirm">确认</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GITHUB DEVICE OAUTH MODAL -->
+  <div id="aspire-gh-modal" class="aspire-modal" style="display:none;">
+    <div class="aspire-modal-content" style="width:min(480px,95vw);">
+      <div class="aspire-modal-header">
+        <h4>GitHub 设备码授权登录</h4>
+        <button type="button" class="aspire-btn aspire-btn-sm" id="btn-close-gh-modal">关闭</button>
+      </div>
+      <div style="padding:18px;text-align:center;">
+        <p style="margin:0 0 10px 0;font-size:13px;">1. 复制下方一次性设备码：</p>
+        <div style="display:flex;justify-content:center;align-items:center;gap:10px;margin-bottom:16px;">
+          <code id="gh-device-code" style="font-size:24px;font-weight:700;letter-spacing:3px;padding:8px 16px;border-radius:6px;background:rgba(255,255,255,0.08);">----</code>
+          <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-copy-gh-code">复制</button>
+        </div>
+        <p style="margin:0 0 12px 0;font-size:13px;">2. 打开 GitHub 授权页面粘贴设备码并确认：</p>
+        <a id="gh-device-url" href="https://github.com/login/device" target="_blank" rel="noopener" class="aspire-btn aspire-btn-primary" style="margin-bottom:14px;">打开 github.com/login/device ↗</a>
+        <p id="gh-device-status" class="aspire-muted" style="margin:8px 0 0 0;">等待浏览器完成授权...</p>
       </div>
     </div>
   </div>

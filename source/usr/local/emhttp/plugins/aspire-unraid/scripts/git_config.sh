@@ -179,11 +179,94 @@ cmd_clear_creds() {
     echo '{"ok":true,"message":"Saved Git credentials cleared."}'
 }
 
+cmd_list_creds() {
+    ensure_directories
+    if [ ! -f "${GIT_CREDENTIALS_FILE}" ]; then
+        echo '{"ok":true,"credentials":[]}'
+        exit 0
+    fi
+    local items=""
+    local first=1
+    while IFS= read -r line; do
+        [ -z "${line}" ] && continue
+        # Format: https://user:token@host
+        if [[ "${line}" =~ ^(https?)://([^:]+):([^@]+)@([^/]+) ]]; then
+            local scheme="${BASH_REMATCH[1]}"
+            local user="${BASH_REMATCH[2]}"
+            local host="${BASH_REMATCH[4]}"
+            [ "${first}" -eq 0 ] && items="${items},"
+            first=0
+            items="${items}{\"scheme\":\"$(json_escape "${scheme}")\",\"username\":\"$(json_escape "${user}")\",\"host\":\"$(json_escape "${host}")\"}"
+        fi
+    done < "${GIT_CREDENTIALS_FILE}"
+    echo "{\"ok\":true,\"credentials\":[${items}]}"
+}
+
+cmd_add_cred() {
+    ensure_directories
+    local host="${1:-}"
+    local user="${2:-oauth2}"
+    local token="${3:-}"
+    local scheme="${4:-https}"
+
+    # Strip protocol/path if user pasted a full URL
+    host="${host#https://}"
+    host="${host#http://}"
+    host="${host%%/*}"
+
+    if [ -z "${host}" ] || [ -z "${token}" ]; then
+        echo '{"ok":false,"error":"Host 和 Personal Access Token 不能为空。"}'
+        exit 1
+    fi
+    if [[ ! "${host}" =~ ^[a-zA-Z0-9._:-]+$ ]]; then
+        echo '{"ok":false,"error":"Host 格式不合法。"}'
+        exit 1
+    fi
+    if [[ "${scheme}" != "https" && "${scheme}" != "http" ]]; then
+        scheme="https"
+    fi
+    [ -z "${user}" ] && user="oauth2"
+
+    touch "${GIT_CREDENTIALS_FILE}"
+    chmod 600 "${GIT_CREDENTIALS_FILE}"
+
+    # Remove existing entry for same host, then append new one
+    local tmp_file="${GIT_CREDENTIALS_FILE}.tmp"
+    grep -vE "^https?://[^@]+@${host}(/|$)" "${GIT_CREDENTIALS_FILE}" > "${tmp_file}" 2>/dev/null || true
+    printf '%s://%s:%s@%s\n' "${scheme}" "${user}" "${token}" "${host}" >> "${tmp_file}"
+    mv "${tmp_file}" "${GIT_CREDENTIALS_FILE}"
+    chmod 600 "${GIT_CREDENTIALS_FILE}"
+
+    # Ensure credential.helper uses this isolated credentials file
+    if command -v git >/dev/null 2>&1; then
+        git config --file "${GIT_CONFIG_GLOBAL}" credential.helper "store --file=${GIT_CREDENTIALS_FILE}"
+    fi
+
+    cmd_list_creds
+}
+
+cmd_del_cred() {
+    ensure_directories
+    local host="${1:-}"
+    if [ -z "${host}" ] || [ ! -f "${GIT_CREDENTIALS_FILE}" ]; then
+        cmd_list_creds
+        exit 0
+    fi
+    local tmp_file="${GIT_CREDENTIALS_FILE}.tmp"
+    grep -vE "^https?://[^@]+@${host}(/|$)" "${GIT_CREDENTIALS_FILE}" > "${tmp_file}" 2>/dev/null || true
+    mv "${tmp_file}" "${GIT_CREDENTIALS_FILE}"
+    chmod 600 "${GIT_CREDENTIALS_FILE}"
+    cmd_list_creds
+}
+
 case "${ACTION}" in
     get)         cmd_get ;;
     set)         cmd_set "$@" ;;
     gen-ssh)     cmd_gen_ssh "$@" ;;
     clear-creds) cmd_clear_creds ;;
+    list-creds)  cmd_list_creds ;;
+    add-cred)    cmd_add_cred "$@" ;;
+    del-cred)    cmd_del_cred "$@" ;;
     *)
         echo "{\"ok\":false,\"error\":\"Unknown git_config action: $(json_escape "${ACTION}")\"}"
         exit 1
