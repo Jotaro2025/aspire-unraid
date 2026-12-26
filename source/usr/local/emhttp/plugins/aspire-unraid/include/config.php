@@ -255,7 +255,7 @@ function aspire_sync_hub(array $projects, array $cfg): array {
         $escapedDir = str_replace(['\\', '"'], ['\\\\', '\\"'], $projDir);
         $explicit = !empty($p['explicit_start']);
 
-        // Auto-detect hardcoded "Urls" in appsettings.json (and its scheme/port)
+        // Auto-detect port/scheme from appsettings.json "Urls" or Properties/launchSettings.json
         $disableProxy = !empty($p['disable_proxy']);
         $detectedPort = 0;
         $detectedScheme = 'http';
@@ -272,6 +272,27 @@ function aspire_sync_hub(array $projects, array $cfg): array {
                     $detectedPort = (int)$pm[2];
                 }
             }
+        }
+        if ($detectedPort === 0) {
+            $launchSettings = rtrim($csprojDir, '/') . '/Properties/launchSettings.json';
+            if (is_file($launchSettings)) {
+                $rawLaunch = (string)@file_get_contents($launchSettings);
+                if (preg_match('/"applicationUrl"\s*:\s*"([^"]+)"/i', $rawLaunch, $lm)) {
+                    if (preg_match('/http:\/\/[^:;\/\s]+:(\d+)/i', $lm[1], $pm)) {
+                        $detectedScheme = 'http';
+                        $detectedPort = (int)$pm[1];
+                    } elseif (preg_match('/https:\/\/[^:;\/\s]+:(\d+)/i', $lm[1], $pm)) {
+                        $detectedScheme = 'https';
+                        $detectedPort = (int)$pm[1];
+                    }
+                }
+            }
+        }
+
+        // On Unraid NAS, default to LAN-accessible binding (0.0.0.0) when a port is known
+        $lanBindHost = trim((string)($cfg['DASHBOARD_BIND_HOST'] ?? '0.0.0.0')) ?: '0.0.0.0';
+        if ($detectedPort > 0 && $lanBindHost === '0.0.0.0' && !array_key_exists('disable_proxy', $p)) {
+            $disableProxy = true;
         }
 
         if ($projType === 'node') {
@@ -300,6 +321,12 @@ function aspire_sync_hub(array $projects, array $cfg): array {
         $escapedDataDir = str_replace(['\\', '"'], ['\\\\', '\\"'], $dataDir);
         $stmt .= "\n    .WithEnvironment(\"APP_DATA_DIR\", \"{$escapedDataDir}\")";
         $stmt .= "\n    .WithEnvironment(\"ASPIRE_UNRAID_DATA_DIR\", \"{$escapedDataDir}\")";
+        // Bind project to LAN (0.0.0.0:<port>) by default so Unraid NAS services are reachable on LAN
+        if ($disableProxy && $detectedPort > 0 && $lanBindHost === '0.0.0.0') {
+            $lanUrl = "{$detectedScheme}://0.0.0.0:{$detectedPort}";
+            $stmt .= "\n    .WithEnvironment(\"Urls\", \"{$lanUrl}\")";
+            $stmt .= "\n    .WithEnvironment(\"ASPNETCORE_URLS\", \"{$lanUrl}\")";
+        }
         if (!empty($p['env_vars']) && is_array($p['env_vars'])) {
             foreach ($p['env_vars'] as $ek => $ev) {
                 $k = str_replace(['\\', '"', "\r", "\n"], ['\\\\', '\\"', '', ''], (string)$ek);
