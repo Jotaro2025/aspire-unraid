@@ -695,14 +695,12 @@ function aspire_sync_hub(array $projects, array $cfg): array {
                 }
             }
             if (!empty($validTargets)) {
-                $chain = $srcVar;
                 foreach ($validTargets as $tv) {
-                    $chain .= ".WithReference({$tv})";
+                    $lines[] = "foreach (var ep in {$tv}.Resource.Annotations.OfType<EndpointAnnotation>()) { {$srcVar}.WithReference({$tv}.GetEndpoint(ep.Name)); }";
                     if ($waitFor) {
-                        $chain .= ".WaitFor({$tv})";
+                        $lines[] = "{$srcVar}.WaitFor({$tv});";
                     }
                 }
-                $lines[] = $chain . ";";
             }
         }
         $lines[] = "";

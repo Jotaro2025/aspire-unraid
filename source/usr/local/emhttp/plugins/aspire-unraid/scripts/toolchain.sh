@@ -70,7 +70,7 @@ cmd_status() {
         docker_version="$(docker --version 2>/dev/null | head -n 1 || true)"
         if docker info >/dev/null 2>&1; then
             docker_running="true"
-            docker_disk="$(docker system df --format '{{.Type}}: {{.Size}} (可回收 {{.Reclaimable}})' 2>/dev/null | paste -sd ' | ' - || true)"
+            docker_disk="$(docker system df --format '{{.Type}}: {{.Size}} (可回收 {{.Reclaimable}})' 2>/dev/null | awk '{printf "%s%s", (NR>1 ? " · " : ""), $0}' || true)"
         fi
         if docker compose version >/dev/null 2>&1; then
             compose_installed="true"
