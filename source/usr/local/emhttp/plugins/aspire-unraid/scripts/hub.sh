@@ -137,7 +137,15 @@ cmd_start() {
     fi
 }
 
+strip_ansi() {
+    sed -E 's/\x1B\[[0-9;]*[a-zA-Z]//g'
+}
+
 cmd_stop() {
+    if command -v aspire >/dev/null 2>&1 && [ -f "${HUB_APPHOST}" ]; then
+        aspire stop --apphost "${HUB_APPHOST}" --non-interactive --nologo >/dev/null 2>&1 || true
+    fi
+
     if [ ! -f "${HUB_PID_FILE}" ]; then
         echo '{"ok":true,"stopped":true,"message":"Hub is not running"}'
         exit 0
@@ -166,18 +174,72 @@ cmd_logs() {
     local lines="${1:-150}"
     if [ -f "${HUB_LOG_FILE}" ]; then
         local content
-        content="$(tail -n "${lines}" "${HUB_LOG_FILE}" 2>/dev/null || true)"
+        content="$(tail -n "${lines}" "${HUB_LOG_FILE}" 2>/dev/null | strip_ansi || true)"
         echo "{\"ok\":true,\"log\":\"$(json_escape "${content}")\"}"
     else
         echo '{"ok":true,"log":"(Hub 暂无日志)"}'
     fi
 }
 
+cmd_describe() {
+    if ! command -v aspire >/dev/null 2>&1 || [ ! -f "${HUB_APPHOST}" ]; then
+        echo '{"ok":true,"resources":[]}'
+        exit 0
+    fi
+    local out
+    if out="$(aspire describe --apphost "${HUB_APPHOST}" --format json --non-interactive --nologo 2>/dev/null)"; then
+        if [ -n "${out}" ]; then
+            printf '%s\n' "${out}"
+            exit 0
+        fi
+    fi
+    echo '{"ok":true,"resources":[]}'
+}
+
+cmd_resource() {
+    local res_name="${1:-}"
+    local res_cmd="${2:-}"
+    if [ -z "${res_name}" ] || [[ ! "${res_cmd}" =~ ^(start|stop|restart)$ ]]; then
+        echo '{"ok":false,"error":"Invalid resource name or command (must be start/stop/restart)."}'
+        exit 1
+    fi
+    if ! command -v aspire >/dev/null 2>&1 || [ ! -f "${HUB_APPHOST}" ]; then
+        echo '{"ok":false,"error":"Aspire CLI or Hub apphost.cs is not available."}'
+        exit 1
+    fi
+    local out
+    if out="$(aspire resource "${res_name}" "${res_cmd}" --apphost "${HUB_APPHOST}" --non-interactive --nologo 2>&1 | strip_ansi)"; then
+        echo "{\"ok\":true,\"resource\":\"$(json_escape "${res_name}")\",\"command\":\"$(json_escape "${res_cmd}")\",\"log\":\"$(json_escape "${out}")\"}"
+    else
+        echo "{\"ok\":false,\"error\":\"Resource command '${res_cmd}' failed\",\"log\":\"$(json_escape "${out}")\"}"
+        exit 1
+    fi
+}
+
+cmd_resource_logs() {
+    local res_name="${1:-}"
+    local lines="${2:-150}"
+    if [ -z "${res_name}" ]; then
+        echo '{"ok":false,"error":"Resource name is required."}'
+        exit 1
+    fi
+    if ! command -v aspire >/dev/null 2>&1 || [ ! -f "${HUB_APPHOST}" ]; then
+        echo '{"ok":false,"error":"Aspire CLI or Hub apphost.cs is not available."}'
+        exit 1
+    fi
+    local out
+    out="$(aspire logs "${res_name}" --apphost "${HUB_APPHOST}" --tail "${lines}" --timestamps --non-interactive --nologo 2>&1 | strip_ansi || true)"
+    echo "{\"ok\":true,\"log\":\"$(json_escape "${out:-'(暂无运行日志)'}")\"}"
+}
+
 case "${ACTION}" in
-    status) cmd_status ;;
-    start)  cmd_start "$@" ;;
-    stop)   cmd_stop ;;
-    logs)   cmd_logs "$@" ;;
+    status)        cmd_status ;;
+    start)         cmd_start "$@" ;;
+    stop)          cmd_stop ;;
+    logs)          cmd_logs "$@" ;;
+    describe)      cmd_describe ;;
+    resource)      cmd_resource "$@" ;;
+    resource-logs) cmd_resource_logs "$@" ;;
     *)
         echo "{\"ok\":false,\"error\":\"Unknown hub action: $(json_escape "${ACTION}")\"}"
         exit 1

@@ -347,6 +347,21 @@ switch ($action) {
             ? "http://{$host}:{$hubPort}/login?t=" . rawurlencode($hubToken)
             : "http://{$host}:{$hubPort}";
 
+        // Fetch live Aspire resource telemetry (state, health, LAN URLs, PID) in one call when Hub is running
+        $liveResources = [];
+        if ($hubRunning) {
+            $desc = aspire_run_script('hub.sh', ['describe']);
+            if (!empty($desc['resources']) && is_array($desc['resources'])) {
+                foreach ($desc['resources'] as $r) {
+                    $disp = $r['displayName'] ?? ($r['name'] ?? '');
+                    if ($disp !== '') {
+                        $liveResources[$disp] = $r;
+                    }
+                }
+            }
+        }
+
+        $usedHubNames = [];
         $enriched = [];
         foreach ($projects as $p) {
             $status = aspire_run_script('project.sh', ['status', $p['id'], $p['path'] ?? '']);
@@ -364,6 +379,28 @@ switch ($action) {
             $p['data_dir'] = aspire_project_data_dir($p, $cfg);
             $p['hub_running'] = $hubRunning;
             $p['hub_dashboard_login_url'] = $hubLoginUrl;
+            if (($p['mode'] ?? 'standalone') === 'hub') {
+                $resName = aspire_sanitize_resource_name($p['name'] ?? 'project', $usedHubNames);
+                $p['hub_resource_name'] = $resName;
+                if (isset($liveResources[$resName])) {
+                    $lr = $liveResources[$resName];
+                    $p['hub_state'] = $lr['state'] ?? '';
+                    $p['hub_health'] = $lr['healthStatus'] ?? '';
+                    $p['hub_pid'] = $lr['properties']['executable.pid'] ?? 0;
+                    $urls = [];
+                    foreach (($lr['urls'] ?? []) as $u) {
+                        if (!empty($u['url'])) {
+                            $urls[] = $u['url'];
+                        }
+                    }
+                    $p['hub_urls'] = $urls;
+                } else {
+                    $p['hub_state'] = '';
+                    $p['hub_health'] = '';
+                    $p['hub_pid'] = 0;
+                    $p['hub_urls'] = [];
+                }
+            }
             $p['dashboard_ready'] = $dashboardReady;
             $p['effective_token'] = $token;
             $p['dashboard_url'] = "http://{$host}:{$port}";
@@ -687,9 +724,24 @@ switch ($action) {
         json_response(['ok' => true, 'count' => count($cleanEnv), 'reload_pending' => aspire_is_hub_reload_pending($cfg)]);
     }
 
+    case 'hub_resource_action': {
+        $resource = trim((string)($input['resource'] ?? ''));
+        $cmd = trim((string)($input['command'] ?? ''));
+        $res = aspire_run_script('hub.sh', ['resource', $resource, $cmd]);
+        json_response($res, !empty($res['ok']) ? 200 : 500);
+    }
+
+    case 'hub_resource_logs': {
+        $resource = trim((string)($input['resource'] ?? ''));
+        $lines = (string)min(500, max(20, (int)($input['lines'] ?? 150)));
+        $res = aspire_run_script('hub.sh', ['resource-logs', $resource, $lines]);
+        json_response($res, !empty($res['ok']) ? 200 : 500);
+    }
+
     case 'list_branches':
     case 'checkout_branch':
     case 'pull_project':
+    case 'pull_and_rebuild':
     case 'build_project':
     case 'start_project':
     case 'stop_project':
@@ -720,6 +772,31 @@ switch ($action) {
         } elseif ($action === 'pull_project') {
             $res = aspire_run_script('project.sh', ['pull', $target['path']]);
             json_response($res);
+        } elseif ($action === 'pull_and_rebuild') {
+            $pullRes = aspire_run_script('project.sh', ['pull', $target['path']]);
+            if (empty($pullRes['ok'])) {
+                json_response($pullRes, 500);
+            }
+            $buildTarget = !empty($target['apphost']) ? $target['apphost'] : ($target['csproj'] ?? '');
+            $isHub = (($target['mode'] ?? 'standalone') === 'hub');
+            $hubResource = '';
+            if ($isHub) {
+                $usedNames = [];
+                foreach ($projects as $item) {
+                    if (($item['mode'] ?? 'standalone') !== 'hub') continue;
+                    $rn = aspire_sanitize_resource_name($item['name'] ?? 'project', $usedNames);
+                    if ($item['id'] === $target['id']) {
+                        $hubResource = $rn;
+                        break;
+                    }
+                }
+            }
+            $buildRes = aspire_run_script('project.sh', ['build', $target['id'], $target['path'], $buildTarget, $hubResource]);
+            $combinedLog = "=== Git Pull ===\n" . ($pullRes['log'] ?? '') . "\n\n=== Build & Restart ===\n" . ($buildRes['log'] ?? '');
+            $buildRes['log'] = $combinedLog;
+            $buildRes['branch'] = $pullRes['branch'] ?? '';
+            $buildRes['commit'] = $pullRes['commit'] ?? '';
+            json_response($buildRes, !empty($buildRes['ok']) ? 200 : 500);
         } elseif ($action === 'build_project') {
             $buildTarget = !empty($target['apphost']) ? $target['apphost'] : ($target['csproj'] ?? '');
             $isHub = (($target['mode'] ?? 'standalone') === 'hub');

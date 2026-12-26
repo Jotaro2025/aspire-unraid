@@ -8,7 +8,7 @@
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "832a9e50f634d32ed80abc1f71335762">
+<!ENTITY pkgMD5      "d81fda76d01887c1b9e556c82971bcc8">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -76,7 +76,10 @@ echo ""
 <!-- Uninstall / Remove Hook -->
 <FILE Run="/bin/bash" Method="remove">
 <INLINE>
-echo "Stopping all running Aspire projects..."
+echo "Stopping Unified Aspire Hub and all running Aspire projects..."
+if [ -x "&emhttpDir;/scripts/hub.sh" ]; then
+    &emhttpDir;/scripts/hub.sh stop || true
+fi
 if [ -x "&emhttpDir;/scripts/project.sh" ]; then
     &emhttpDir;/scripts/project.sh stop-all || true
 fi

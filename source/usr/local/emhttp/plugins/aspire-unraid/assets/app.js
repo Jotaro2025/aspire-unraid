@@ -86,6 +86,26 @@
     document.getElementById('aspire-modal').style.display = 'none';
   });
 
+  // Global UX: Close any open modal on Escape key or clicking the dark backdrop
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    document.querySelectorAll('.aspire-modal').forEach((m) => {
+      if (m.style.display !== 'none') {
+        if (m.id === 'aspire-confirm-modal') closeConfirmModal(false);
+        else if (m.id === 'aspire-gh-modal') stopGhPoll();
+        else m.style.display = 'none';
+      }
+    });
+  });
+  document.querySelectorAll('.aspire-modal').forEach((m) => {
+    m.addEventListener('click', (e) => {
+      if (e.target !== m) return;
+      if (m.id === 'aspire-confirm-modal') closeConfirmModal(false);
+      else if (m.id === 'aspire-gh-modal') stopGhPoll();
+      else m.style.display = 'none';
+    });
+  });
+
   // Generic Custom Confirm Modal (replaces browser confirm())
   let confirmResolver = null;
   function showConfirmModal(title, message, okText = '确认') {
@@ -516,29 +536,48 @@
             const gitInfo = p.git_branch ? `Git: ${escapeHtml(p.git_branch)}${p.git_commit ? ' @ ' + escapeHtml(p.git_commit) : ''}${dirtyBadge}` : '无 Git 信息';
             const envCount = Object.keys(p.env_vars || {}).length;
             const entryFile = p.csproj || p.path;
+            const state = p.hub_state || '';
+            const isResRunning = state === 'Running';
+            const stateBadgeClass = isResRunning ? 'running' : (state === 'Starting' ? 'starting' : 'stopped');
+            const stateLabel = state
+              ? `${state}${p.hub_health ? ' · ' + p.hub_health : ''}`
+              : (p.hub_running ? '待重载同步' : 'Hub 未运行');
+            const urlLinks = (p.hub_urls || [])
+              .map((u) => `<a href="${escapeHtml(u)}" target="_blank" rel="noopener" class="aspire-btn aspire-btn-success aspire-btn-sm">${escapeHtml(u.replace(/^https?:\/\//, ''))} ↗</a>`)
+              .join(' ');
             return `
               <div class="aspire-project-item" data-id="${escapeHtml(p.id)}">
                 <div class="aspire-project-meta">
                   <div class="aspire-project-title">
                     <strong>${escapeHtml(p.name)}</strong>
                     ${p.project_type_label ? `<span class="aspire-badge stopped">${escapeHtml(p.project_type_label)}</span>` : ''}
-                    <span class="aspire-badge hub">${p.explicit_start ? '按需手动启动' : '随 Hub 自动启动'}</span>
+                    <span class="aspire-badge ${stateBadgeClass}">${escapeHtml(stateLabel)}</span>
+                    <span class="aspire-badge hub">${p.explicit_start ? '按需启动' : '随 Hub 自启'}</span>
+                    ${p.hub_pid ? `<span class="aspire-muted">PID: ${p.hub_pid}</span>` : ''}
                   </div>
                   <div class="aspire-project-details">
                     <div>源码目录: <code>${escapeHtml(p.path)}</code></div>
                     <div>数据目录 (<code>APP_DATA_DIR</code>): <code>${escapeHtml(p.data_dir || '')}</code></div>
                     <div>入口项目: <code>${escapeHtml(entryFile)}</code></div>
                     <div>${gitInfo} ${p.sdk_version ? '· SDK: ' + escapeHtml(p.sdk_version) : ''} ${envCount > 0 ? `· 环境变量: <b>${envCount}</b>` : ''}</div>
+                    ${urlLinks ? `<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;"><span>访问地址:</span> ${urlLinks}</div>` : ''}
                   </div>
                 </div>
                 <div class="aspire-project-actions">
-                  ${p.hub_running ? `<a href="${escapeHtml(p.hub_dashboard_login_url)}" target="_blank" rel="noopener" class="aspire-btn aspire-btn-success">仪表盘 ↗</a>` : ''}
-                  <button type="button" class="aspire-btn btn-toggle-explicit">${p.explicit_start ? '改为随 Hub 自启' : '改为按需启动'}</button>
-                  <button type="button" class="aspire-btn btn-toggle-proxy">${p.disable_proxy ? '端口: 直绑' : '端口: 代理'}</button>
+                  ${
+                    p.hub_running && p.hub_resource_name && state
+                      ? (isResRunning
+                          ? `<button type="button" class="aspire-btn aspire-btn-danger btn-res-stop">停止</button>
+                             <button type="button" class="aspire-btn btn-res-restart">重启</button>`
+                          : `<button type="button" class="aspire-btn aspire-btn-primary btn-res-start">启动</button>`)
+                        + `<button type="button" class="aspire-btn btn-res-logs">运行日志</button>`
+                      : ''
+                  }
+                  <button type="button" class="aspire-btn btn-build">重构</button>
+                  ${p.git_branch ? `<button type="button" class="aspire-btn btn-pull-rebuild">拉取并更新</button><button type="button" class="aspire-btn btn-branch">分支</button>` : ''}
                   <button type="button" class="aspire-btn btn-env">环境变量${envCount > 0 ? ` (${envCount})` : ''}</button>
-                  <button type="button" class="aspire-btn btn-redetect">重新检测类型</button>
-                  <button type="button" class="aspire-btn btn-build">构建</button>
-                  ${p.git_branch ? `<button type="button" class="aspire-btn btn-pull">Git Pull</button><button type="button" class="aspire-btn btn-branch">切换分支</button>` : ''}
+                  <button type="button" class="aspire-btn btn-toggle-explicit">${p.explicit_start ? '改为自启' : '按需启动'}</button>
+                  <button type="button" class="aspire-btn btn-toggle-proxy">${p.disable_proxy ? '直绑' : '代理'}</button>
                   <button type="button" class="aspire-btn aspire-btn-danger btn-delete">移除</button>
                 </div>
               </div>
@@ -607,6 +646,46 @@
             const el = item.querySelector(sel);
             if (el) el.addEventListener('click', fn);
           };
+
+          const runResCmd = async (cmd, label) => {
+            try {
+              showAlert(`正在对「${proj.name}」执行 ${label}...`, 'info');
+              await apiCall('hub_resource_action', { resource: proj.hub_resource_name, command: cmd });
+              showAlert(`「${proj.name}」${label}指令已发送`, 'success');
+              loadProjects();
+              setTimeout(loadProjects, 2000);
+            } catch (e) {
+              showAlert(`${label}失败: ` + e.message, 'error');
+              if (e.log) openLogModal(`${proj.name} ${label}日志`, e.log);
+            }
+          };
+
+          bind('.btn-res-start', () => runResCmd('start', '启动'));
+          bind('.btn-res-stop', () => runResCmd('stop', '停止'));
+          bind('.btn-res-restart', () => runResCmd('restart', '重启'));
+
+          bind('.btn-res-logs', async () => {
+            try {
+              const res = await apiCall('hub_resource_logs', { resource: proj.hub_resource_name, lines: 200 });
+              openLogModal(`${proj.name} Aspire 运行日志`, res.log);
+            } catch (e) {
+              showAlert('读取运行日志失败: ' + e.message, 'error');
+            }
+          });
+
+          bind('.btn-pull-rebuild', async () => {
+            try {
+              showAlert(`正在拉取「${proj.name}」最新代码并重构重启...`, 'info');
+              const res = await apiCall('pull_and_rebuild', { id });
+              showAlert(`「${proj.name}」已更新至 ${res.branch} @ ${res.commit} 并${res.restarted ? '重新启动' : '构建完成'}！`, 'success');
+              openLogModal(`${proj.name} 拉取并更新日志`, res.log);
+              loadProjects();
+            } catch (e) {
+              showAlert('拉取并更新失败: ' + e.message, 'error');
+              openLogModal(`${proj.name} 拉取并更新错误`, e.log || e.message);
+              loadProjects();
+            }
+          });
 
           bind('.btn-env', () => openEnvModal(proj));
           bind('.btn-branch', () => openBranchModal(proj));

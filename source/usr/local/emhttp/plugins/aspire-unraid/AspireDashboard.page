@@ -8,10 +8,11 @@ $pluginname = 'aspire-unraid';
 $cfg = aspire_load_config();
 $host = aspire_get_unraid_host();
 $projects = aspire_load_projects();
-$hubStatus = aspire_run_script('hub.sh', ['status']);
-$tcStatus = aspire_run_script('toolchain.sh', ['status']);
 
-$hubRunning = !empty($hubStatus['running']);
+// Fast pure-PHP PID check (<1ms) so Unraid Home Dashboard stays snappy
+$hubPidFile = '/var/run/' . ASPIRE_PLUGIN_NAME . '/hub.pid';
+$hubPid = is_file($hubPidFile) ? (int)trim((string)@file_get_contents($hubPidFile)) : 0;
+$hubRunning = ($hubPid > 0 && is_dir("/proc/{$hubPid}"));
 $hubPort = (int)($cfg['DEFAULT_DASHBOARD_PORT_BASE'] ?: 18888);
 $token = $cfg['DEFAULT_DASHBOARD_TOKEN'] ?? '';
 $isUnsecured = (($cfg['DASHBOARD_AUTH_MODE'] ?? 'BrowserToken') === 'Unsecured');
@@ -21,33 +22,39 @@ $hubUrl = (!$isUnsecured && $token !== '')
 
 $hubCount = 0;
 $standaloneCount = 0;
+$standaloneRunning = 0;
 foreach ($projects as $p) {
     if (($p['mode'] ?? 'standalone') === 'hub') {
         $hubCount++;
     } else {
         $standaloneCount++;
+        $spidFile = '/var/run/' . ASPIRE_PLUGIN_NAME . '/' . ($p['id'] ?? '') . '.pid';
+        $spid = is_file($spidFile) ? (int)trim((string)@file_get_contents($spidFile)) : 0;
+        if ($spid > 0 && is_dir("/proc/{$spid}")) {
+            $standaloneRunning++;
+        }
     }
 }
 
-$dotnetVer = htmlspecialchars($tcStatus['dotnet']['version'] ?? '未安装', ENT_QUOTES);
-$aspireVer = htmlspecialchars(preg_replace('/\+.*$/', '', (string)($tcStatus['aspire']['version'] ?? '未安装')), ENT_QUOTES);
+$reloadPending = $hubRunning ? aspire_is_hub_reload_pending($cfg) : false;
 $hubStateHtml = $hubRunning
-    ? "<span style='color:#22c55e;font-weight:700;'>运行中 (:{$hubPort})</span>"
+    ? "<span style='color:#22c55e;font-weight:700;'>运行中 (:{$hubPort})</span>" . ($reloadPending ? " <span style='color:#eab308;font-size:11px;'>[待重载]</span>" : '')
     : "<span style='opacity:0.7;'>已停止</span>";
 $dashLinkHtml = $hubRunning
     ? "<a href='" . htmlspecialchars($hubUrl, ENT_QUOTES) . "' target='_blank' rel='noopener' style='color:#ff8c2f;font-weight:600;margin-left:8px;'>打开仪表盘 ↗</a>"
     : '';
+$appdataDir = htmlspecialchars($cfg['APPDATA_DIR'], ENT_QUOTES);
 
 $mytiles[$pluginname]['column2'] =
 <<<EOT
 <tbody title="_(Aspire & .NET 管理)_">
-<tr><td><i class="fa fa-code f32"></i><div class="section">Aspire &amp; .NET<br><span>统一 Hub 与工具链状态</span></div>
+<tr><td><i class="fa fa-code f32"></i><div class="section">Aspire &amp; .NET<br><span>统一 Hub 与项目托管</span></div>
 <a href="/Settings/AspireUnraid" title="打开 Aspire & .NET 管理页"><i class="fa fa-fw fa-cog control"></i></a>
 </td></tr>
 <tr><td>
 <span class="w26">统一 Hub</span><span class="w72">{$hubStateHtml}{$dashLinkHtml}</span><br>
-<span class="w26">托管项目</span><span class="w72">一类 Hub: <b>{$hubCount}</b> 个 · 二类独立: <b>{$standaloneCount}</b> 个</span><br>
-<span class="w26">工具链</span><span class="w72">.NET <code>{$dotnetVer}</code> · Aspire <code>{$aspireVer}</code></span>
+<span class="w26">托管项目</span><span class="w72">一类 Hub: <b>{$hubCount}</b> 个 · 二类独立: <b>{$standaloneRunning}/{$standaloneCount}</b> 运行中</span><br>
+<span class="w26">数据路径</span><span class="w72"><code>{$appdataDir}</code></span>
 </td></tr>
 </tbody>
 EOT;
