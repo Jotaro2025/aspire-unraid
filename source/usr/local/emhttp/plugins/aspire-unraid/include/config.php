@@ -239,6 +239,8 @@ function aspire_sync_hub(array $projects, array $cfg): array {
 
     $usedNames = [];
     $hubProjects = [];
+    $lanIp = aspire_get_unraid_host();
+    $escapedLanIp = str_replace(['\\', '"'], ['\\\\', '\\"'], $lanIp);
     foreach ($projects as $p) {
         if (($p['mode'] ?? 'standalone') !== 'hub') {
             continue;
@@ -346,6 +348,9 @@ function aspire_sync_hub(array $projects, array $cfg): array {
             } else {
                 $stmt .= "\nforeach (var ep in {$varName}_eps) { ep.IsProxied = false; }";
             }
+        }
+        if ($lanBindHost === '0.0.0.0' && $lanIp !== '127.0.0.1' && $lanIp !== 'localhost') {
+            $stmt .= "\n{$varName}.WithUrls(ctx => { foreach (var u in ctx.Urls) { if (!string.IsNullOrEmpty(u.Url)) { u.Url = u.Url.Replace(\"://localhost:\", \"://{$escapedLanIp}:\").Replace(\"://127.0.0.1:\", \"://{$escapedLanIp}:\").Replace(\"://0.0.0.0:\", \"://{$escapedLanIp}:\"); } } });";
         }
         $lines[] = $stmt;
         $lines[] = "";
