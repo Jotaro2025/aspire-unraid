@@ -1,0 +1,169 @@
+#!/bin/bash
+# ==============================================================================
+# Aspire Unraid Plugin - Unified Aspire Hub AppHost Manager
+# Runs a single persistent Aspire AppHost (apphost.cs) that orchestrates
+# multiple projects under ONE fixed Dashboard port and ONE fixed browser token.
+# ==============================================================================
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=env.sh
+source "${SCRIPT_DIR}/env.sh"
+
+ACTION="${1:-status}"
+shift || true
+
+json_escape() {
+    local s="${1:-}"
+    s="${s//\\/\\\\}"
+    s="${s//\"/\\\"}"
+    s="${s//$'\n'/\\n}"
+    s="${s//$'\r'/}"
+    s="${s//$'\t'/\\t}"
+    printf '%s' "$s"
+}
+
+HUB_PID_FILE="${RUN_DIR}/hub.pid"
+HUB_LOG_FILE="${LOGS_DIR}/hub.log"
+HUB_APPHOST="${HUB_DIR}/apphost.cs"
+
+cmd_status() {
+    local running="false"
+    local pid=0
+    local apphost_exists="false"
+
+    if [ -f "${HUB_APPHOST}" ]; then
+        apphost_exists="true"
+    fi
+
+    if [ -f "${HUB_PID_FILE}" ]; then
+        local p
+        p="$(cat "${HUB_PID_FILE}" 2>/dev/null || true)"
+        if [ -n "${p}" ] && kill -0 "${p}" 2>/dev/null; then
+            running="true"
+            pid="${p}"
+        else
+            rm -f "${HUB_PID_FILE}"
+        fi
+    fi
+
+    echo "{\"ok\":true,\"running\":${running},\"pid\":${pid},\"hub_dir\":\"$(json_escape "${HUB_DIR}")\",\"apphost_exists\":${apphost_exists}}"
+}
+
+cmd_start() {
+    local dashboard_port="${1:-${DEFAULT_DASHBOARD_PORT_BASE}}"
+    local fixed_token="${2:-${DEFAULT_DASHBOARD_TOKEN}}"
+    local bind_host="${3:-${DASHBOARD_BIND_HOST}}"
+    local allow_unsecured="${4:-${ALLOW_UNSECURED_TRANSPORT}}"
+
+    ensure_directories
+
+    if ! command -v dotnet >/dev/null 2>&1; then
+        echo '{"ok":false,"error":"未检测到 .NET SDK，请先在「环境与 .NET 版本」中安装 .NET 10.0+ SDK。"}'
+        exit 1
+    fi
+    if ! command -v aspire >/dev/null 2>&1; then
+        echo '{"ok":false,"error":"未检测到 Aspire CLI，请先在「环境与 .NET 版本」中安装 Aspire CLI。"}'
+        exit 1
+    fi
+    if [ ! -f "${HUB_APPHOST}" ]; then
+        echo '{"ok":false,"error":"Hub apphost.cs 尚未生成，请先同步编排清单。"}'
+        exit 1
+    fi
+
+    if [ -f "${HUB_PID_FILE}" ]; then
+        local existing_pid
+        existing_pid="$(cat "${HUB_PID_FILE}" 2>/dev/null || true)"
+        if [ -n "${existing_pid}" ] && kill -0 "${existing_pid}" 2>/dev/null; then
+            echo "{\"ok\":true,\"already_running\":true,\"pid\":${existing_pid},\"port\":${dashboard_port}}"
+            exit 0
+        fi
+        rm -f "${HUB_PID_FILE}"
+    fi
+
+    local otlp_port=$((dashboard_port + 1000))
+    local resource_port=$((dashboard_port + 2000))
+
+    export ASPNETCORE_URLS="http://${bind_host}:${dashboard_port}"
+    export DOTNET_DASHBOARD_OTLP_ENDPOINT_URL="http://${bind_host}:${otlp_port}"
+    export DOTNET_RESOURCE_SERVICE_ENDPOINT_URL="http://${bind_host}:${resource_port}"
+    export ASPIRE_ALLOW_UNSECURED_TRANSPORT="${allow_unsecured}"
+    export ASPNETCORE_ENVIRONMENT="Development"
+    export DOTNET_ENVIRONMENT="Development"
+    if [ -n "${fixed_token}" ]; then
+        export DOTNET_DASHBOARD_FRONTEND_BROWSERTOKEN="${fixed_token}"
+    fi
+
+    {
+        echo "============================================================"
+        echo "[$(date -Iseconds)] Starting Unified Aspire Hub AppHost"
+        echo "Hub Dir:   ${HUB_DIR}"
+        echo "AppHost:   ${HUB_APPHOST}"
+        echo "Dashboard: http://${bind_host}:${dashboard_port}"
+        echo "============================================================"
+    } > "${HUB_LOG_FILE}"
+
+    (
+        cd "${HUB_DIR}" || exit 1
+        exec setsid aspire run --apphost "${HUB_APPHOST}" --non-interactive >> "${HUB_LOG_FILE}" 2>&1
+    ) </dev/null >/dev/null 2>&1 &
+
+    local child_pid=$!
+    echo "${child_pid}" > "${HUB_PID_FILE}"
+
+    sleep 1
+    if kill -0 "${child_pid}" 2>/dev/null; then
+        echo "{\"ok\":true,\"pid\":${child_pid},\"port\":${dashboard_port}}"
+    else
+        rm -f "${HUB_PID_FILE}"
+        echo "{\"ok\":false,\"error\":\"Unified Hub exited immediately after start\",\"log\":\"$(json_escape "$(tail -n 60 "${HUB_LOG_FILE}")")\"}"
+        exit 1
+    fi
+}
+
+cmd_stop() {
+    if [ ! -f "${HUB_PID_FILE}" ]; then
+        echo '{"ok":true,"stopped":true,"message":"Hub is not running"}'
+        exit 0
+    fi
+
+    local pid
+    pid="$(cat "${HUB_PID_FILE}" 2>/dev/null || true)"
+    if [ -n "${pid}" ] && kill -0 "${pid}" 2>/dev/null; then
+        kill -TERM -"${pid}" 2>/dev/null || kill -TERM "${pid}" 2>/dev/null || true
+        for _ in 1 2 3 4 5 6 7 8 9 10; do
+            if ! kill -0 "${pid}" 2>/dev/null; then
+                break
+            fi
+            sleep 0.5
+        done
+        if kill -0 "${pid}" 2>/dev/null; then
+            kill -KILL -"${pid}" 2>/dev/null || kill -KILL "${pid}" 2>/dev/null || true
+        fi
+    fi
+
+    rm -f "${HUB_PID_FILE}"
+    echo '{"ok":true,"stopped":true}'
+}
+
+cmd_logs() {
+    local lines="${1:-150}"
+    if [ -f "${HUB_LOG_FILE}" ]; then
+        local content
+        content="$(tail -n "${lines}" "${HUB_LOG_FILE}" 2>/dev/null || true)"
+        echo "{\"ok\":true,\"log\":\"$(json_escape "${content}")\"}"
+    else
+        echo '{"ok":true,"log":"(Hub 暂无日志)"}'
+    fi
+}
+
+case "${ACTION}" in
+    status) cmd_status ;;
+    start)  cmd_start "$@" ;;
+    stop)   cmd_stop ;;
+    logs)   cmd_logs "$@" ;;
+    *)
+        echo "{\"ok\":false,\"error\":\"Unknown hub action: $(json_escape "${ACTION}")\"}"
+        exit 1
+        ;;
+esac

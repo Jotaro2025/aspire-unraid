@@ -1,4 +1,5 @@
 #!/bin/bash
 # Unraid Event Hook: fired before array stops / disks unmount
-# Ensures all running Aspire AppHost processes are cleanly terminated so /mnt/user unmounts cleanly.
+# Ensures the Unified Aspire Hub and all standalone Aspire AppHosts are cleanly terminated.
+/usr/local/emhttp/plugins/aspire-unraid/scripts/hub.sh stop >/dev/null 2>&1 || true
 /usr/local/emhttp/plugins/aspire-unraid/scripts/project.sh stop-all >/dev/null 2>&1 || true

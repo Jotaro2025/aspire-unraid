@@ -39,9 +39,27 @@ $csrf = isset($var['csrf_token']) ? $var['csrf_token'] : '';
 
   <!-- TAB 1: PROJECTS & DASHBOARD -->
   <section id="tab-projects" class="aspire-tab-panel active">
+    <!-- Unified Aspire Hub Banner -->
+    <div class="aspire-card aspire-hub-card" style="margin-bottom:16px;">
+      <div class="aspire-card-header">
+        <div>
+          <h3>统一 Aspire Hub 总控台（单一 AppHost 编排多项目）</h3>
+          <span id="hub-meta" class="aspire-muted">正在检测 Hub 状态...</span>
+        </div>
+        <span id="hub-badge" class="aspire-badge stopped">检测中</span>
+      </div>
+      <div class="aspire-project-actions" id="hub-actions">
+        <a id="btn-hub-dashboard" href="#" target="_blank" rel="noopener" class="aspire-btn aspire-btn-success" style="display:none;">打开统一 Aspire 仪表盘 ↗</a>
+        <button type="button" class="aspire-btn aspire-btn-primary" id="btn-hub-start">启动统一 Hub</button>
+        <button type="button" class="aspire-btn aspire-btn-danger" id="btn-hub-stop" style="display:none;">停止 Hub</button>
+        <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-hub-restart">同步编排并重载</button>
+        <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-hub-logs">Hub 日志</button>
+      </div>
+    </div>
+
     <div class="aspire-card">
       <div class="aspire-card-header">
-        <h3>已托管的 Aspire 项目</h3>
+        <h3>已托管项目列表</h3>
         <span id="projects-summary" class="aspire-muted">正在加载...</span>
       </div>
       <div id="projects-list" class="aspire-project-list">
@@ -98,39 +116,49 @@ $csrf = isset($var['csrf_token']) ? $var['csrf_token'] : '';
         </form>
       </div>
 
-      <!-- New Project via aspire new -->
+      <!-- New Project (Unified Hub .NET or Standalone Aspire) -->
       <div class="aspire-card">
         <div class="aspire-card-header">
-          <h3>新建 Aspire 项目 (<code>aspire new</code>)</h3>
+          <h3>新建项目（加入统一 Hub 或独立 Aspire）</h3>
         </div>
         <form id="form-new" class="aspire-form">
           <div class="aspire-field">
+            <label>托管模式</label>
+            <select id="new-create-mode" name="create_mode">
+              <option value="hub">统一 Aspire Hub 托管（推荐：新建标准 .NET 项目并自动注册到 Hub）</option>
+              <option value="standalone">独立 Aspire 解决方案（通过 aspire new 创建自带 AppHost 的项目）</option>
+            </select>
+          </div>
+          <div class="aspire-field">
             <label>项目名称 *</label>
-            <input type="text" id="new-name" name="name" placeholder="MyAspireResearchApp" required>
+            <input type="text" id="new-name" name="name" placeholder="MyResearchApi" required>
           </div>
           <div class="aspire-field-row">
             <div class="aspire-field">
-              <label>Aspire 模板</label>
-              <select name="template">
-                <option value="aspire-starter">aspire-starter (C# 完整入门应用)</option>
-                <option value="aspire-empty">aspire-empty (C# 空 AppHost)</option>
-                <option value="aspire-ts-starter">aspire-ts-starter (TypeScript + React)</option>
-                <option value="aspire-py-starter">aspire-py-starter (Python FastAPI + React)</option>
-                <option value="aspire-go-starter">aspire-go-starter (Go + React)</option>
+              <label>项目模板</label>
+              <select id="new-template" name="template">
+                <option value="webapi">webapi (ASP.NET Core Web API)</option>
+                <option value="blazor">blazor (Blazor Web App)</option>
+                <option value="mvc">mvc (ASP.NET Core MVC)</option>
+                <option value="worker">worker (后台 Worker Service)</option>
+                <option value="console">console (控制台应用)</option>
               </select>
             </div>
             <div class="aspire-field">
               <label>固定 .NET SDK 版本 (可选，写 global.json)</label>
-              <input type="text" name="sdk_version" placeholder="例如 10.0.100 (留空用默认)">
+              <input type="text" name="sdk_version" placeholder="例如 10.0.405 (留空用默认)">
             </div>
           </div>
           <div class="aspire-field">
             <label>父目录 (Unraid 项目目录)</label>
             <input type="text" id="new-parent-dir" name="parent_dir" value="<?= htmlspecialchars($cfg['PROJECTS_DIR'], ENT_QUOTES) ?>">
           </div>
-          <div class="aspire-field">
+          <div class="aspire-field" id="new-fixed-token-wrap" style="display:none;">
             <label>独立固定密钥 (可选)</label>
             <input type="text" name="fixed_token" placeholder="留空则使用全局固定密钥">
+          </div>
+          <div class="aspire-field aspire-checkbox" id="new-explicit-start-wrap">
+            <label><input type="checkbox" name="explicit_start"> 在统一仪表盘中设为「按需手动启动」（<code>WithExplicitStart</code>）</label>
           </div>
           <div class="aspire-field aspire-checkbox">
             <label><input type="checkbox" name="init_git" checked> 自动执行 <code>git init -b main</code></label>

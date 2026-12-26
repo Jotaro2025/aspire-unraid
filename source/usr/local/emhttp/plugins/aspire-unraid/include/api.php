@@ -148,6 +148,91 @@ switch ($action) {
     }
 
     // -------------------------------------------------------------------------
+    // Unified Aspire Hub Management (One AppHost orchestrating multiple projects)
+    // -------------------------------------------------------------------------
+    case 'hub_status': {
+        $projects = aspire_load_projects();
+        $hubCount = 0;
+        foreach ($projects as $p) {
+            if (($p['mode'] ?? 'standalone') === 'hub') {
+                $hubCount++;
+            }
+        }
+        $st = aspire_run_script('hub.sh', ['status']);
+        $running = !empty($st['running']);
+        $port = (int)($cfg['DEFAULT_DASHBOARD_PORT_BASE'] ?: 18888);
+        $token = $cfg['DEFAULT_DASHBOARD_TOKEN'] ?? '';
+        $ready = $running ? aspire_probe_port($port) : false;
+
+        json_response([
+            'ok' => true,
+            'running' => $running,
+            'pid' => $st['pid'] ?? 0,
+            'hub_dir' => $st['hub_dir'] ?? (rtrim($cfg['APPDATA_DIR'], '/') . '/hub'),
+            'apphost_exists' => !empty($st['apphost_exists']),
+            'project_count' => $hubCount,
+            'dashboard_port' => $port,
+            'dashboard_ready' => $ready,
+            'dashboard_url' => "http://{$host}:{$port}",
+            'dashboard_login_url' => $token !== ''
+                ? "http://{$host}:{$port}/login?t=" . rawurlencode($token)
+                : "http://{$host}:{$port}",
+        ]);
+    }
+
+    case 'hub_sync': {
+        $projects = aspire_load_projects();
+        $sync = aspire_sync_hub($projects, $cfg);
+        json_response($sync, !empty($sync['ok']) ? 200 : 500);
+    }
+
+    case 'hub_start': {
+        $projects = aspire_load_projects();
+        $sync = aspire_sync_hub($projects, $cfg);
+        if (empty($sync['ok'])) {
+            json_response($sync, 500);
+        }
+        $port = (string)($cfg['DEFAULT_DASHBOARD_PORT_BASE'] ?: '18888');
+        $res = aspire_run_script('hub.sh', [
+            'start',
+            $port,
+            $cfg['DEFAULT_DASHBOARD_TOKEN'] ?? '',
+            $cfg['DASHBOARD_BIND_HOST'] ?? '0.0.0.0',
+            $cfg['ALLOW_UNSECURED_TRANSPORT'] ?? 'true',
+        ]);
+        json_response($res, !empty($res['ok']) ? 200 : 500);
+    }
+
+    case 'hub_stop': {
+        $res = aspire_run_script('hub.sh', ['stop']);
+        json_response($res);
+    }
+
+    case 'hub_restart': {
+        aspire_run_script('hub.sh', ['stop']);
+        $projects = aspire_load_projects();
+        $sync = aspire_sync_hub($projects, $cfg);
+        if (empty($sync['ok'])) {
+            json_response($sync, 500);
+        }
+        $port = (string)($cfg['DEFAULT_DASHBOARD_PORT_BASE'] ?: '18888');
+        $res = aspire_run_script('hub.sh', [
+            'start',
+            $port,
+            $cfg['DEFAULT_DASHBOARD_TOKEN'] ?? '',
+            $cfg['DASHBOARD_BIND_HOST'] ?? '0.0.0.0',
+            $cfg['ALLOW_UNSECURED_TRANSPORT'] ?? 'true',
+        ]);
+        json_response($res, !empty($res['ok']) ? 200 : 500);
+    }
+
+    case 'hub_logs': {
+        $lines = (string)min(500, max(20, (int)($input['lines'] ?? $_GET['lines'] ?? 150)));
+        $res = aspire_run_script('hub.sh', ['logs', $lines]);
+        json_response($res);
+    }
+
+    // -------------------------------------------------------------------------
     // Project Management (List, New, VS-Style Git Clone, Import, Pull, Build, Start/Stop)
     // -------------------------------------------------------------------------
     case 'list_projects': {
@@ -197,12 +282,16 @@ switch ($action) {
         }
 
         $projects = aspire_load_projects();
-        $port = aspire_allocate_port($projects, (int)$cfg['DEFAULT_DASHBOARD_PORT_BASE']);
+        // Reserve DEFAULT_DASHBOARD_PORT_BASE for Unified Hub; standalone projects start at base + 1
+        $port = aspire_allocate_port($projects, (int)$cfg['DEFAULT_DASHBOARD_PORT_BASE'] + 1);
         $project = [
             'id' => uniqid('proj_', true),
             'name' => $name,
             'path' => $targetDir,
+            'mode' => 'standalone',
             'apphost' => $res['apphost'] ?? '',
+            'csproj' => '',
+            'explicit_start' => false,
             'repo_url' => '',
             'git_branch' => $initGit === 'true' ? 'main' : '',
             'sdk_version' => $sdkVersion,
@@ -213,6 +302,52 @@ switch ($action) {
         ];
         $projects[] = $project;
         aspire_save_projects($projects);
+
+        json_response(['ok' => true, 'project' => $project, 'log' => $res['log'] ?? '']);
+    }
+
+    case 'new_dotnet_project': {
+        $name = trim((string)($input['name'] ?? ''));
+        $template = trim((string)($input['template'] ?? 'webapi'));
+        $parentDir = rtrim(trim((string)($input['parent_dir'] ?? $cfg['PROJECTS_DIR'])), '/');
+        $sdkVersion = trim((string)($input['sdk_version'] ?? ''));
+        $initGit = (!isset($input['init_git']) || ($input['init_git'] !== 'false' && $input['init_git'] !== false)) ? 'true' : 'false';
+        $explicitStart = (!empty($input['explicit_start']) && $input['explicit_start'] !== 'false');
+
+        if ($name === '' || !preg_match('/^[a-zA-Z0-9._-]+$/', $name)) {
+            json_response(['ok' => false, 'error' => 'Invalid project name (use letters, numbers, ., _, -).'], 400);
+        }
+        if ($err = aspire_validate_unraid_path($parentDir)) {
+            json_response(['ok' => false, 'error' => $err], 400);
+        }
+
+        $targetDir = $parentDir . '/' . $name;
+        $res = aspire_run_script('project.sh', ['new-dotnet', $name, $template, $targetDir, $sdkVersion, $initGit]);
+        if (empty($res['ok'])) {
+            json_response($res, 500);
+        }
+
+        $projects = aspire_load_projects();
+        $port = aspire_allocate_port($projects, (int)$cfg['DEFAULT_DASHBOARD_PORT_BASE'] + 1);
+        $project = [
+            'id' => uniqid('proj_', true),
+            'name' => $name,
+            'path' => $targetDir,
+            'mode' => 'hub',
+            'apphost' => '',
+            'csproj' => $res['csproj'] ?? '',
+            'explicit_start' => $explicitStart,
+            'repo_url' => '',
+            'git_branch' => $initGit === 'true' ? 'main' : '',
+            'sdk_version' => $sdkVersion,
+            'dashboard_port' => $port,
+            'fixed_token' => '',
+            'auto_start' => false,
+            'created_at' => date('c'),
+        ];
+        $projects[] = $project;
+        aspire_save_projects($projects);
+        aspire_sync_hub($projects, $cfg);
 
         json_response(['ok' => true, 'project' => $project, 'log' => $res['log'] ?? '']);
     }
@@ -246,12 +381,17 @@ switch ($action) {
         }
 
         $projects = aspire_load_projects();
-        $port = aspire_allocate_port($projects, (int)$cfg['DEFAULT_DASHBOARD_PORT_BASE']);
+        $port = aspire_allocate_port($projects, (int)$cfg['DEFAULT_DASHBOARD_PORT_BASE'] + 1);
+        $hasAppHost = !empty($res['apphost']);
+        $mode = $hasAppHost ? 'standalone' : 'hub';
         $project = [
             'id' => uniqid('proj_', true),
             'name' => $res['name'] ?? basename($localPath),
             'path' => $localPath,
+            'mode' => $mode,
             'apphost' => $res['apphost'] ?? '',
+            'csproj' => $res['csproj'] ?? '',
+            'explicit_start' => false,
             'repo_url' => $repoUrl,
             'git_branch' => $res['branch'] ?? $branch,
             'sdk_version' => $res['sdk'] ?? '',
@@ -262,6 +402,9 @@ switch ($action) {
         ];
         $projects[] = $project;
         aspire_save_projects($projects);
+        if ($mode === 'hub') {
+            aspire_sync_hub($projects, $cfg);
+        }
 
         json_response(['ok' => true, 'project' => $project, 'log' => $res['log'] ?? '']);
     }
@@ -281,12 +424,17 @@ switch ($action) {
         }
 
         $projects = aspire_load_projects();
-        $port = aspire_allocate_port($projects, (int)$cfg['DEFAULT_DASHBOARD_PORT_BASE']);
+        $port = aspire_allocate_port($projects, (int)$cfg['DEFAULT_DASHBOARD_PORT_BASE'] + 1);
+        $hasAppHost = !empty($res['apphost']);
+        $mode = $hasAppHost ? 'standalone' : 'hub';
         $project = [
             'id' => uniqid('proj_', true),
             'name' => $name ?: basename($localPath),
             'path' => $localPath,
+            'mode' => $mode,
             'apphost' => $res['apphost'] ?? '',
+            'csproj' => $res['csproj'] ?? '',
+            'explicit_start' => false,
             'repo_url' => '',
             'git_branch' => $res['branch'] ?? '',
             'sdk_version' => $res['sdk'] ?? '',
@@ -297,6 +445,9 @@ switch ($action) {
         ];
         $projects[] = $project;
         aspire_save_projects($projects);
+        if ($mode === 'hub') {
+            aspire_sync_hub($projects, $cfg);
+        }
 
         json_response(['ok' => true, 'project' => $project]);
     }
@@ -316,6 +467,12 @@ switch ($action) {
                 if (isset($input['apphost'])) {
                     $p['apphost'] = trim((string)$input['apphost']);
                 }
+                if (isset($input['mode']) && in_array($input['mode'], ['hub', 'standalone'], true)) {
+                    $p['mode'] = $input['mode'];
+                }
+                if (isset($input['explicit_start'])) {
+                    $p['explicit_start'] = ($input['explicit_start'] === true || $input['explicit_start'] === 'true' || $input['explicit_start'] === '1');
+                }
                 if (isset($input['auto_start'])) {
                     $p['auto_start'] = ($input['auto_start'] === true || $input['auto_start'] === 'true' || $input['auto_start'] === '1');
                 }
@@ -328,6 +485,7 @@ switch ($action) {
             json_response(['ok' => false, 'error' => 'Project not found.'], 404);
         }
         aspire_save_projects($projects);
+        aspire_sync_hub($projects, $cfg);
         json_response(['ok' => true]);
     }
 
@@ -356,7 +514,8 @@ switch ($action) {
             $res = aspire_run_script('project.sh', ['pull', $target['path']]);
             json_response($res);
         } elseif ($action === 'build_project') {
-            $res = aspire_run_script('project.sh', ['build', $target['id'], $target['path'], $target['apphost'] ?? '']);
+            $buildTarget = !empty($target['apphost']) ? $target['apphost'] : ($target['csproj'] ?? '');
+            $res = aspire_run_script('project.sh', ['build', $target['id'], $target['path'], $buildTarget]);
             json_response($res);
         } elseif ($action === 'start_project') {
             $token = !empty($target['fixed_token']) ? $target['fixed_token'] : $cfg['DEFAULT_DASHBOARD_TOKEN'];
@@ -387,6 +546,7 @@ switch ($action) {
             }
             array_splice($projects, $targetIndex, 1);
             aspire_save_projects($projects);
+            aspire_sync_hub($projects, $cfg);
             json_response(['ok' => true]);
         }
         break;

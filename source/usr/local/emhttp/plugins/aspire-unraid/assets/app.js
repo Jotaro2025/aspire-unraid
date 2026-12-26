@@ -156,25 +156,132 @@
     }
   }
 
+  // Unified Aspire Hub Status & Actions
+  async function loadHubStatus() {
+    try {
+      const res = await apiCall('hub_status');
+      const badge = document.getElementById('hub-badge');
+      const meta = document.getElementById('hub-meta');
+      const btnDash = document.getElementById('btn-hub-dashboard');
+      const btnStart = document.getElementById('btn-hub-start');
+      const btnStop = document.getElementById('btn-hub-stop');
+
+      if (res.running) {
+        badge.className = 'aspire-badge ' + (res.dashboard_ready ? 'running' : 'starting');
+        badge.textContent = res.dashboard_ready ? 'Hub 运行中 · 仪表盘就绪' : 'Hub 启动中...';
+        btnDash.href = res.dashboard_login_url;
+        btnDash.style.display = 'inline-flex';
+        btnStart.style.display = 'none';
+        btnStop.style.display = 'inline-flex';
+      } else {
+        badge.className = 'aspire-badge stopped';
+        badge.textContent = 'Hub 已停止';
+        btnDash.style.display = 'none';
+        btnStart.style.display = 'inline-flex';
+        btnStop.style.display = 'none';
+      }
+      meta.textContent = `已接入 ${res.project_count} 个项目 · 固定端口 ${res.dashboard_port} · 目录 ${res.hub_dir}` + (res.running ? ` · PID ${res.pid}` : '');
+    } catch (e) {
+      document.getElementById('hub-meta').textContent = '获取 Hub 状态失败: ' + e.message;
+    }
+  }
+
+  document.getElementById('btn-hub-start').addEventListener('click', async () => {
+    try {
+      showAlert('正在同步 apphost.cs 并启动统一 Aspire Hub...', 'info');
+      await apiCall('hub_start');
+      showAlert('统一 Aspire Hub 已启动，等待仪表盘就绪...', 'success');
+      loadHubStatus();
+      setTimeout(loadHubStatus, 4000);
+    } catch (e) {
+      showAlert('启动 Hub 失败: ' + e.message, 'error');
+      if (e.log) openLogModal('Hub 启动失败日志', e.log);
+    }
+  });
+
+  document.getElementById('btn-hub-stop').addEventListener('click', async () => {
+    try {
+      showAlert('正在停止统一 Aspire Hub...', 'info');
+      await apiCall('hub_stop');
+      showAlert('统一 Aspire Hub 已停止', 'success');
+      loadHubStatus();
+    } catch (e) {
+      showAlert('停止 Hub 失败: ' + e.message, 'error');
+    }
+  });
+
+  document.getElementById('btn-hub-restart').addEventListener('click', async () => {
+    try {
+      showAlert('正在重新生成 apphost.cs 并重载统一 Hub...', 'info');
+      await apiCall('hub_restart');
+      showAlert('统一 Aspire Hub 已重载', 'success');
+      loadHubStatus();
+      setTimeout(loadHubStatus, 4000);
+    } catch (e) {
+      showAlert('重载 Hub 失败: ' + e.message, 'error');
+      if (e.log) openLogModal('Hub 重载日志', e.log);
+    }
+  });
+
+  document.getElementById('btn-hub-logs').addEventListener('click', async () => {
+    try {
+      const res = await apiCall('hub_logs', { lines: 200 });
+      openLogModal('统一 Aspire Hub 运行日志', res.log);
+    } catch (e) {
+      showAlert('读取 Hub 日志失败: ' + e.message, 'error');
+    }
+  });
+
+  // Switch template options when toggling New Project mode (Unified Hub vs Standalone Aspire)
+  const newModeSelect = document.getElementById('new-create-mode');
+  const newTemplateSelect = document.getElementById('new-template');
+  newModeSelect.addEventListener('change', () => {
+    const isHub = newModeSelect.value === 'hub';
+    document.getElementById('new-fixed-token-wrap').style.display = isHub ? 'none' : 'block';
+    document.getElementById('new-explicit-start-wrap').style.display = isHub ? 'block' : 'none';
+    if (isHub) {
+      newTemplateSelect.innerHTML = `
+        <option value="webapi">webapi (ASP.NET Core Web API)</option>
+        <option value="blazor">blazor (Blazor Web App)</option>
+        <option value="mvc">mvc (ASP.NET Core MVC)</option>
+        <option value="worker">worker (后台 Worker Service)</option>
+        <option value="console">console (控制台应用)</option>
+      `;
+    } else {
+      newTemplateSelect.innerHTML = `
+        <option value="aspire-starter">aspire-starter (C# 完整入门应用)</option>
+        <option value="aspire-empty">aspire-empty (C# 空 AppHost)</option>
+        <option value="aspire-ts-starter">aspire-ts-starter (TypeScript + React)</option>
+        <option value="aspire-py-starter">aspire-py-starter (Python FastAPI + React)</option>
+        <option value="aspire-go-starter">aspire-go-starter (Go + React)</option>
+      `;
+    }
+  });
+
   // Load Projects List
   async function loadProjects() {
     try {
       const res = await apiCall('list_projects');
       const list = res.projects || [];
+      const hubCount = list.filter((p) => (p.mode || 'standalone') === 'hub').length;
       const runningCount = list.filter((p) => p.running).length;
-      document.getElementById('projects-summary').textContent = `共 ${list.length} 个项目 · 运行中 ${runningCount} 个`;
+      document.getElementById('projects-summary').textContent = `共 ${list.length} 个项目 · Hub 托管 ${hubCount} 个 · 独立运行 ${runningCount} 个`;
 
       const container = document.getElementById('projects-list');
       if (list.length === 0) {
-        container.innerHTML = '<div class="aspire-empty">暂无项目，请切换到「新建 / Git 克隆」标签创建或导入 Aspire 项目。</div>';
+        container.innerHTML = '<div class="aspire-empty">暂无项目，请切换到「新建 / Git 克隆」标签创建或导入项目。</div>';
         return;
       }
 
       container.innerHTML = list
         .map((p) => {
-          const badgeClass = p.running ? (p.dashboard_ready ? 'running' : 'starting') : 'stopped';
-          const badgeText = p.running ? (p.dashboard_ready ? '运行中 · 仪表盘就绪' : '启动中...') : '已停止';
+          const isHub = (p.mode || 'standalone') === 'hub';
+          const badgeClass = isHub ? 'hub' : (p.running ? (p.dashboard_ready ? 'running' : 'starting') : 'stopped');
+          const badgeText = isHub
+            ? (p.explicit_start ? '统一 Hub 托管（按需启动）' : '统一 Hub 托管')
+            : (p.running ? (p.dashboard_ready ? '独立运行中 · 仪表盘就绪' : '独立启动中...') : '独立 AppHost · 已停止');
           const gitInfo = p.git_branch ? `Git: ${escapeHtml(p.git_branch)}${p.git_commit ? ' @ ' + escapeHtml(p.git_commit) : ''}` : '无 Git 信息';
+          const entryFile = isHub ? (p.csproj || p.path) : (p.apphost || '(自动探测)');
           const tokenBadge = p.fixed_token ? '独立固定密钥' : '全局固定密钥';
           return `
             <div class="aspire-project-item" data-id="${escapeHtml(p.id)}">
@@ -182,25 +289,27 @@
                 <div class="aspire-project-title">
                   <strong>${escapeHtml(p.name)}</strong>
                   <span class="aspire-badge ${badgeClass}">${badgeText}</span>
-                  ${p.running ? `<span class="aspire-muted">PID: ${p.pid}</span>` : ''}
+                  ${!isHub && p.running ? `<span class="aspire-muted">PID: ${p.pid}</span>` : ''}
                 </div>
                 <div class="aspire-project-details">
                   <div>路径: <code>${escapeHtml(p.path)}</code></div>
-                  <div>AppHost: <code>${escapeHtml(p.apphost || '(自动探测)')}</code> · 端口: <code>${p.dashboard_port}</code> · 密钥: <code>${tokenBadge}</code></div>
+                  <div>${isHub ? '入口项目' : 'AppHost'}: <code>${escapeHtml(entryFile)}</code> ${!isHub ? `· 端口: <code>${p.dashboard_port}</code> · 密钥: <code>${tokenBadge}</code>` : ''}</div>
                   <div>${gitInfo} ${p.sdk_version ? '· SDK: ' + escapeHtml(p.sdk_version) : ''}</div>
                 </div>
               </div>
               <div class="aspire-project-actions">
                 ${
-                  p.running
-                    ? `<a href="${escapeHtml(p.dashboard_login_url)}" target="_blank" rel="noopener" class="aspire-btn aspire-btn-success">打开 Aspire 仪表盘 ↗</a>
-                       <button type="button" class="aspire-btn aspire-btn-danger btn-stop">停止</button>`
-                    : `<button type="button" class="aspire-btn aspire-btn-primary btn-start">启动 (aspire run)</button>`
+                  isHub
+                    ? `<button type="button" class="aspire-btn btn-toggle-mode">切为独立模式</button>`
+                    : (p.running
+                        ? `<a href="${escapeHtml(p.dashboard_login_url)}" target="_blank" rel="noopener" class="aspire-btn aspire-btn-success">打开独立仪表盘 ↗</a>
+                           <button type="button" class="aspire-btn aspire-btn-danger btn-stop">停止</button>`
+                        : `<button type="button" class="aspire-btn aspire-btn-primary btn-start">独立启动</button>
+                           <button type="button" class="aspire-btn btn-toggle-mode">加入统一 Hub</button>`)
                 }
                 <button type="button" class="aspire-btn btn-build">构建</button>
                 ${p.git_branch ? `<button type="button" class="aspire-btn btn-pull">Git Pull</button>` : ''}
-                <button type="button" class="aspire-btn btn-logs">日志</button>
-                <button type="button" class="aspire-btn btn-edit-key">端口/密钥</button>
+                ${!isHub ? `<button type="button" class="aspire-btn btn-logs">日志</button><button type="button" class="aspire-btn btn-edit-key">端口/密钥</button>` : ''}
                 <button type="button" class="aspire-btn btn-delete">移除</button>
               </div>
             </div>
@@ -292,6 +401,18 @@
           }
         });
 
+        bind('.btn-toggle-mode', async () => {
+          const nextMode = (proj.mode || 'standalone') === 'hub' ? 'standalone' : 'hub';
+          try {
+            await apiCall('update_project', { id, mode: nextMode });
+            showAlert(`已将 "${proj.name}" 切换为${nextMode === 'hub' ? '统一 Hub 托管' : '独立 AppHost'}模式，并同步了 Hub 编排（点击「同步编排并重载」生效）`, 'success');
+            loadProjects();
+            loadHubStatus();
+          } catch (e) {
+            showAlert('切换模式失败: ' + e.message, 'error');
+          }
+        });
+
         bind('.btn-delete', async () => {
           if (!confirm(`确定移除项目 "${proj.name}" ？`)) return;
           const deleteFiles = confirm('是否同时删除磁盘上的项目源代码目录？\n点击「确定」删除文件，点击「取消」仅从插件列表移除。');
@@ -299,6 +420,7 @@
             await apiCall('delete_project', { id, delete_files: deleteFiles });
             showAlert(`已移除项目 ${proj.name}`, 'success');
             loadProjects();
+            loadHubStatus();
           } catch (e) {
             showAlert('移除失败: ' + e.message, 'error');
           }
@@ -328,23 +450,27 @@
     }
   });
 
-  // Form: New Project (aspire new)
+  // Form: New Project (Unified Hub .NET or Standalone Aspire)
   document.getElementById('form-new').addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
     const payload = Object.fromEntries(fd.entries());
     payload.init_git = e.target.querySelector('input[name="init_git"]').checked;
+    payload.explicit_start = e.target.querySelector('input[name="explicit_start"]').checked;
+    const isHub = payload.create_mode === 'hub';
+    const action = isHub ? 'new_dotnet_project' : 'new_project';
     try {
-      showAlert(`正在通过 aspire new 创建项目 "${payload.name}"...`, 'info');
-      const res = await apiCall('new_project', payload);
-      showAlert(`项目 "${res.project.name}" 创建成功！`, 'success');
+      showAlert(`正在创建项目 "${payload.name}"...`, 'info');
+      const res = await apiCall(action, payload);
+      showAlert(`项目 "${res.project.name}" 创建成功！${isHub ? '已加入统一 Hub，点击「启动/重载 Hub」即可在统一仪表盘查看。' : ''}`, 'success');
       e.target.reset();
       document.getElementById('new-parent-dir').value = currentConfig.PROJECTS_DIR || '';
       loadProjects();
+      loadHubStatus();
       document.querySelector('.aspire-tab[data-tab="projects"]').click();
     } catch (err) {
       showAlert('创建失败: ' + err.message, 'error');
-      if (err.log) openLogModal('aspire new 日志', err.log);
+      if (err.log) openLogModal('创建项目日志', err.log);
     }
   });
 
@@ -557,6 +683,7 @@
     loadConfig();
     loadToolchain();
     loadGitConfig();
+    loadHubStatus();
     loadProjects();
   });
 
@@ -564,7 +691,11 @@
   loadConfig().then(() => {
     loadToolchain();
     loadGitConfig();
+    loadHubStatus();
     loadProjects();
   });
-  setInterval(loadProjects, 15000);
+  setInterval(() => {
+    loadHubStatus();
+    loadProjects();
+  }, 15000);
 })();

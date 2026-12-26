@@ -32,11 +32,16 @@ detect_apphost() {
     if [ -z "${found}" ]; then
         found="$(grep -rl --include='*.csproj' 'Aspire.AppHost.Sdk' "${dir}" 2>/dev/null | head -n 1 || true)"
     fi
-    # 3. Look for Aspire 13+ single-file apphost.cs
+    # 3. Look for Aspire single-file apphost.cs
     if [ -z "${found}" ]; then
         found="$(find "${dir}" -maxdepth 3 -type f -name 'apphost.cs' 2>/dev/null | head -n 1 || true)"
     fi
     printf '%s' "${found}"
+}
+
+detect_dotnet_project() {
+    local dir="$1"
+    find "${dir}" -maxdepth 3 -type f -name '*.csproj' ! -name '*Test*.csproj' ! -name '*Tests*.csproj' ! -name '*ServiceDefaults*.csproj' ! -name '*AppHost*.csproj' 2>/dev/null | head -n 1 || true
 }
 
 detect_sdk_version() {
@@ -106,6 +111,61 @@ EOF
     fi
 }
 
+cmd_new_dotnet() {
+    local name="${1:-}"
+    local template="${2:-webapi}"
+    local target_dir="${3:-}"
+    local sdk_version="${4:-}"
+    local init_git="${5:-true}"
+
+    ensure_directories
+
+    if ! command -v dotnet >/dev/null 2>&1; then
+        echo '{"ok":false,"error":"未检测到 .NET SDK，请先在「环境与 .NET 版本」中安装 .NET 10.0+ SDK。"}'
+        exit 1
+    fi
+
+    if [ -z "${name}" ] || [[ ! "${name}" =~ ^[a-zA-Z0-9._-]+$ ]]; then
+        echo '{"ok":false,"error":"Invalid project name."}'
+        exit 1
+    fi
+
+    if [ -z "${target_dir}" ]; then
+        target_dir="${PROJECTS_DIR}/${name}"
+    fi
+
+    if [ -e "${target_dir}" ] && [ -n "$(ls -A "${target_dir}" 2>/dev/null)" ]; then
+        echo "{\"ok\":false,\"error\":\"Target directory already exists and is not empty: $(json_escape "${target_dir}")\"}"
+        exit 1
+    fi
+
+    mkdir -p "${target_dir}"
+    local log_file="${LOGS_DIR}/new-dotnet-${name}.log"
+
+    if [ -n "${sdk_version}" ] && [[ "${sdk_version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+[a-zA-Z0-9._-]*$ ]]; then
+        cat > "${target_dir}/global.json" <<EOF
+{
+  "sdk": {
+    "version": "${sdk_version}",
+    "rollForward": "latestFeature"
+  }
+}
+EOF
+    fi
+
+    if dotnet new "${template}" --name "${name}" --output "${target_dir}" > "${log_file}" 2>&1; then
+        if [ "${init_git}" = "true" ] && command -v git >/dev/null 2>&1 && [ ! -d "${target_dir}/.git" ]; then
+            (cd "${target_dir}" && git init -b main >/dev/null 2>&1 || git init >/dev/null 2>&1) || true
+        fi
+        local csproj
+        csproj="$(detect_dotnet_project "${target_dir}")"
+        echo "{\"ok\":true,\"path\":\"$(json_escape "${target_dir}")\",\"csproj\":\"$(json_escape "${csproj}")\",\"log\":\"$(json_escape "$(tail -n 40 "${log_file}")")\"}"
+    else
+        echo "{\"ok\":false,\"error\":\"dotnet new failed\",\"log\":\"$(json_escape "$(tail -n 60 "${log_file}")")\"}"
+        exit 1
+    fi
+}
+
 cmd_clone() {
     # Visual Studio-style Git Clone:
     # - Accepts repo URL, target local directory, optional branch, optional HTTPS token/username
@@ -166,11 +226,12 @@ cmd_clone() {
         if [ -n "${git_token}" ] && [[ "${repo_url}" == https://* ]]; then
             git -C "${target_dir}" remote set-url origin "${repo_url}" >/dev/null 2>&1 || true
         fi
-        local apphost detected_sdk current_branch
+        local apphost csproj detected_sdk current_branch
         apphost="$(detect_apphost "${target_dir}")"
+        csproj="$(detect_dotnet_project "${target_dir}")"
         detected_sdk="$(detect_sdk_version "${target_dir}")"
         current_branch="$(git -C "${target_dir}" rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
-        echo "{\"ok\":true,\"name\":\"$(json_escape "${repo_name}")\",\"path\":\"$(json_escape "${target_dir}")\",\"apphost\":\"$(json_escape "${apphost}")\",\"sdk\":\"$(json_escape "${detected_sdk}")\",\"branch\":\"$(json_escape "${current_branch}")\",\"log\":\"$(json_escape "$(tail -n 40 "${log_file}")")\"}"
+        echo "{\"ok\":true,\"name\":\"$(json_escape "${repo_name}")\",\"path\":\"$(json_escape "${target_dir}")\",\"apphost\":\"$(json_escape "${apphost}")\",\"csproj\":\"$(json_escape "${csproj}")\",\"sdk\":\"$(json_escape "${detected_sdk}")\",\"branch\":\"$(json_escape "${current_branch}")\",\"log\":\"$(json_escape "$(tail -n 40 "${log_file}")")\"}"
     else
         # Sanitize potential token from error log
         local safe_log
@@ -412,19 +473,21 @@ cmd_detect() {
         echo '{"ok":false,"error":"Directory does not exist."}'
         exit 1
     fi
-    local apphost detected_sdk branch
+    local apphost csproj detected_sdk branch
     apphost="$(detect_apphost "${target_dir}")"
+    csproj="$(detect_dotnet_project "${target_dir}")"
     detected_sdk="$(detect_sdk_version "${target_dir}")"
     branch=""
     if [ -d "${target_dir}/.git" ] && command -v git >/dev/null 2>&1; then
         branch="$(git -C "${target_dir}" rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
     fi
-    echo "{\"ok\":true,\"apphost\":\"$(json_escape "${apphost}")\",\"sdk\":\"$(json_escape "${detected_sdk}")\",\"branch\":\"$(json_escape "${branch}")\"}"
+    echo "{\"ok\":true,\"apphost\":\"$(json_escape "${apphost}")\",\"csproj\":\"$(json_escape "${csproj}")\",\"sdk\":\"$(json_escape "${detected_sdk}")\",\"branch\":\"$(json_escape "${branch}")\"}"
 }
 
 case "${ACTION}" in
-    new)      cmd_new "$@" ;;
-    clone)    cmd_clone "$@" ;;
+    new)        cmd_new "$@" ;;
+    new-dotnet) cmd_new_dotnet "$@" ;;
+    clone)      cmd_clone "$@" ;;
     pull)     cmd_pull "$@" ;;
     build)    cmd_build "$@" ;;
     start)    cmd_start "$@" ;;

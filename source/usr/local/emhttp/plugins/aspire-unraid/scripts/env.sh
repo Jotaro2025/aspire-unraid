@@ -36,6 +36,7 @@ ASPIRE_HOME_DIR="${TOOLCHAIN_DIR}/aspire"
 NUGET_CACHE_DIR="${TOOLCHAIN_DIR}/nuget/packages"
 DOTNET_CLI_HOME_DIR="${TOOLCHAIN_DIR}/dotnet_home"
 LOGS_DIR="${APPDATA_DIR}/logs"
+HUB_DIR="${APPDATA_DIR}/hub"
 GIT_CONFIG_DIR="${TOOLCHAIN_DIR}/git"
 GIT_SSH_DIR="${GIT_CONFIG_DIR}/ssh"
 GIT_CREDENTIALS_FILE="${GIT_CONFIG_DIR}/credentials"
@@ -52,6 +53,7 @@ export NUGET_PACKAGES="${NUGET_CACHE_DIR}"
 export ASPIRE_CLI_HOME="${ASPIRE_HOME_DIR}"
 export GIT_CONFIG_GLOBAL="${GIT_CONFIG_DIR}/gitconfig"
 export DOTNET_CLI_TELEMETRY_OPTOUT="1"
+export ASPIRE_CLI_TELEMETRY_OPTOUT="1"
 export DOTNET_NOLOGO="1"
 
 # Use plugin-isolated SSH key if generated via WebGUI
@@ -84,6 +86,7 @@ ensure_directories() {
             "${XDG_CONFIG_HOME}" \
             "${XDG_CACHE_HOME}" \
             "${LOGS_DIR}" \
+            "${HUB_DIR}" \
             "${GIT_CONFIG_DIR}" \
             "${GIT_SSH_DIR}" \
             "${PACKAGES_CACHE_DIR}" 2>/dev/null || return 1
