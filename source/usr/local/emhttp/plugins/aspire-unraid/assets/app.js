@@ -95,7 +95,15 @@
     document.getElementById('cfg-token').value = currentConfig.DEFAULT_DASHBOARD_TOKEN || '';
     document.getElementById('cfg-bind-host').value = currentConfig.DASHBOARD_BIND_HOST || '0.0.0.0';
     document.getElementById('cfg-port-base').value = currentConfig.DEFAULT_DASHBOARD_PORT_BASE || '18888';
+    document.getElementById('cfg-auth-mode').value = currentConfig.DASHBOARD_AUTH_MODE || 'BrowserToken';
+    document.getElementById('cfg-app-name').value = currentConfig.DASHBOARD_APP_NAME || 'Unraid Aspire Hub';
+    document.getElementById('cfg-container-runtime').value = currentConfig.ASPIRE_CONTAINER_RUNTIME || 'docker';
+    document.getElementById('cfg-locale').value = currentConfig.ASPIRE_LOCALE_OVERRIDE || '';
+    document.getElementById('cfg-max-logs').value = currentConfig.TELEMETRY_MAX_LOG_COUNT || '10000';
+    document.getElementById('cfg-max-traces').value = currentConfig.TELEMETRY_MAX_TRACE_COUNT || '10000';
+    document.getElementById('cfg-max-metrics').value = currentConfig.TELEMETRY_MAX_METRICS_COUNT || '50000';
     document.getElementById('cfg-unsecured').checked = currentConfig.ALLOW_UNSECURED_TRANSPORT === 'true';
+    document.getElementById('cfg-telemetry-optout').checked = (currentConfig.ASPIRE_TELEMETRY_OPTOUT || 'true') === 'true';
     document.getElementById('cfg-autostart').checked = currentConfig.AUTO_START_PROJECTS === 'true';
     document.getElementById('new-parent-dir').value = currentConfig.PROJECTS_DIR || '';
   }
@@ -232,31 +240,16 @@
     }
   });
 
-  // Switch template options when toggling New Project mode (Unified Hub vs Standalone Aspire)
-  const newModeSelect = document.getElementById('new-create-mode');
+  // Toggle Advanced Options fields based on selected template's category (hub vs standalone)
   const newTemplateSelect = document.getElementById('new-template');
-  newModeSelect.addEventListener('change', () => {
-    const isHub = newModeSelect.value === 'hub';
+  function syncNewTemplateMode() {
+    const opt = newTemplateSelect.options[newTemplateSelect.selectedIndex];
+    const isHub = !opt || opt.dataset.mode !== 'standalone';
     document.getElementById('new-fixed-token-wrap').style.display = isHub ? 'none' : 'block';
     document.getElementById('new-explicit-start-wrap').style.display = isHub ? 'block' : 'none';
-    if (isHub) {
-      newTemplateSelect.innerHTML = `
-        <option value="webapi">webapi (ASP.NET Core Web API)</option>
-        <option value="blazor">blazor (Blazor Web App)</option>
-        <option value="mvc">mvc (ASP.NET Core MVC)</option>
-        <option value="worker">worker (后台 Worker Service)</option>
-        <option value="console">console (控制台应用)</option>
-      `;
-    } else {
-      newTemplateSelect.innerHTML = `
-        <option value="aspire-starter">aspire-starter (C# 完整入门应用)</option>
-        <option value="aspire-empty">aspire-empty (C# 空 AppHost)</option>
-        <option value="aspire-ts-starter">aspire-ts-starter (TypeScript + React)</option>
-        <option value="aspire-py-starter">aspire-py-starter (Python FastAPI + React)</option>
-        <option value="aspire-go-starter">aspire-go-starter (Go + React)</option>
-      `;
-    }
-  });
+  }
+  newTemplateSelect.addEventListener('change', syncNewTemplateMode);
+  syncNewTemplateMode();
 
   // Load Projects List (Separated into Category 1: Unified Hub & Category 2: Standalone AppHost)
   async function loadProjects() {
@@ -504,20 +497,22 @@
     }
   });
 
-  // Form: New Project (Unified Hub .NET or Standalone Aspire)
+  // Form: New Project (Minimal default + Advanced Options)
   document.getElementById('form-new').addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
     const payload = Object.fromEntries(fd.entries());
     payload.init_git = e.target.querySelector('input[name="init_git"]').checked;
     payload.explicit_start = e.target.querySelector('input[name="explicit_start"]').checked;
-    const isHub = payload.create_mode === 'hub';
+    const selectedOpt = newTemplateSelect.options[newTemplateSelect.selectedIndex];
+    const isHub = !selectedOpt || selectedOpt.dataset.mode !== 'standalone';
     const action = isHub ? 'new_dotnet_project' : 'new_project';
     try {
       showAlert(`正在创建项目 "${payload.name}"...`, 'info');
       const res = await apiCall(action, payload);
-      showAlert(`项目 "${res.project.name}" 创建成功！${isHub ? '已加入统一 Hub，点击「启动/重载 Hub」即可在统一仪表盘查看。' : ''}`, 'success');
+      showAlert(`项目 "${res.project.name}" 创建成功！${isHub ? '已加入「一类 · 统一 Hub」，点击「同步编排并重载」即可生效。' : '已加入「二类 · 独立聚合项目」。'}`, 'success');
       e.target.reset();
+      syncNewTemplateMode();
       document.getElementById('new-parent-dir').value = currentConfig.PROJECTS_DIR || '';
       loadProjects();
       loadHubStatus();
@@ -722,14 +717,23 @@
       DEFAULT_DASHBOARD_TOKEN: document.getElementById('cfg-token').value.trim(),
       DASHBOARD_BIND_HOST: document.getElementById('cfg-bind-host').value.trim(),
       DEFAULT_DASHBOARD_PORT_BASE: document.getElementById('cfg-port-base').value.trim(),
+      DASHBOARD_AUTH_MODE: document.getElementById('cfg-auth-mode').value,
+      DASHBOARD_APP_NAME: document.getElementById('cfg-app-name').value.trim(),
+      ASPIRE_CONTAINER_RUNTIME: document.getElementById('cfg-container-runtime').value,
+      ASPIRE_LOCALE_OVERRIDE: document.getElementById('cfg-locale').value,
+      TELEMETRY_MAX_LOG_COUNT: document.getElementById('cfg-max-logs').value.trim(),
+      TELEMETRY_MAX_TRACE_COUNT: document.getElementById('cfg-max-traces').value.trim(),
+      TELEMETRY_MAX_METRICS_COUNT: document.getElementById('cfg-max-metrics').value.trim(),
       ALLOW_UNSECURED_TRANSPORT: document.getElementById('cfg-unsecured').checked,
+      ASPIRE_TELEMETRY_OPTOUT: document.getElementById('cfg-telemetry-optout').checked,
       AUTO_START_PROJECTS: document.getElementById('cfg-autostart').checked,
     };
     try {
       await apiCall('save_config', payload);
-      showAlert('配置已保存到 /boot/config/plugins/aspire-unraid/aspire-unraid.cfg', 'success');
+      showAlert('全局配置已保存并同步到 Hub apphost.run.json（重启 Hub/项目后生效）', 'success');
       await loadConfig();
       loadToolchain();
+      loadHubStatus();
       loadProjects();
     } catch (err) {
       showAlert('保存失败: ' + err.message, 'error');

@@ -135,11 +135,23 @@ switch ($action) {
         $newCfg['DEFAULT_DASHBOARD_PORT_BASE'] = (string)max(1024, (int)($input['DEFAULT_DASHBOARD_PORT_BASE'] ?? $cfg['DEFAULT_DASHBOARD_PORT_BASE']));
         $newCfg['ALLOW_UNSECURED_TRANSPORT'] = (!empty($input['ALLOW_UNSECURED_TRANSPORT']) && $input['ALLOW_UNSECURED_TRANSPORT'] !== 'false') ? 'true' : 'false';
         $newCfg['DASHBOARD_BIND_HOST'] = trim((string)($input['DASHBOARD_BIND_HOST'] ?? '0.0.0.0')) ?: '0.0.0.0';
+        $authMode = trim((string)($input['DASHBOARD_AUTH_MODE'] ?? $cfg['DASHBOARD_AUTH_MODE']));
+        $newCfg['DASHBOARD_AUTH_MODE'] = in_array($authMode, ['BrowserToken', 'Unsecured'], true) ? $authMode : 'BrowserToken';
+        $newCfg['DASHBOARD_APP_NAME'] = trim((string)($input['DASHBOARD_APP_NAME'] ?? $cfg['DASHBOARD_APP_NAME'])) ?: 'Unraid Aspire Hub';
+        $runtime = trim((string)($input['ASPIRE_CONTAINER_RUNTIME'] ?? $cfg['ASPIRE_CONTAINER_RUNTIME']));
+        $newCfg['ASPIRE_CONTAINER_RUNTIME'] = in_array($runtime, ['docker', 'podman'], true) ? $runtime : 'docker';
+        $newCfg['TELEMETRY_MAX_LOG_COUNT'] = (string)max(100, (int)($input['TELEMETRY_MAX_LOG_COUNT'] ?? $cfg['TELEMETRY_MAX_LOG_COUNT']));
+        $newCfg['TELEMETRY_MAX_TRACE_COUNT'] = (string)max(100, (int)($input['TELEMETRY_MAX_TRACE_COUNT'] ?? $cfg['TELEMETRY_MAX_TRACE_COUNT']));
+        $newCfg['TELEMETRY_MAX_METRICS_COUNT'] = (string)max(1000, (int)($input['TELEMETRY_MAX_METRICS_COUNT'] ?? $cfg['TELEMETRY_MAX_METRICS_COUNT']));
+        $newCfg['ASPIRE_TELEMETRY_OPTOUT'] = (!empty($input['ASPIRE_TELEMETRY_OPTOUT']) && $input['ASPIRE_TELEMETRY_OPTOUT'] !== 'false') ? 'true' : 'false';
+        $newCfg['ASPIRE_LOCALE_OVERRIDE'] = trim((string)($input['ASPIRE_LOCALE_OVERRIDE'] ?? $cfg['ASPIRE_LOCALE_OVERRIDE']));
         $newCfg['AUTO_START_PROJECTS'] = (!empty($input['AUTO_START_PROJECTS']) && $input['AUTO_START_PROJECTS'] !== 'false') ? 'true' : 'false';
 
         if (!aspire_save_config($newCfg)) {
             json_response(['ok' => false, 'error' => 'Failed to write config file to /boot/config/plugins/aspire-unraid/.'], 500);
         }
+        // Re-sync Hub apphost.run.json so updated global Aspire settings apply on next restart
+        aspire_sync_hub(aspire_load_projects(), $newCfg);
         json_response(['ok' => true, 'config' => $newCfg]);
     }
 
@@ -164,6 +176,7 @@ switch ($action) {
         $token = $cfg['DEFAULT_DASHBOARD_TOKEN'] ?? '';
         $ready = $running ? aspire_probe_port($port) : false;
 
+        $isUnsecured = (($cfg['DASHBOARD_AUTH_MODE'] ?? 'BrowserToken') === 'Unsecured');
         json_response([
             'ok' => true,
             'running' => $running,
@@ -174,7 +187,7 @@ switch ($action) {
             'dashboard_port' => $port,
             'dashboard_ready' => $ready,
             'dashboard_url' => "http://{$host}:{$port}",
-            'dashboard_login_url' => $token !== ''
+            'dashboard_login_url' => (!$isUnsecured && $token !== '')
                 ? "http://{$host}:{$port}/login?t=" . rawurlencode($token)
                 : "http://{$host}:{$port}",
         ]);

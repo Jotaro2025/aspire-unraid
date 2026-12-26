@@ -34,7 +34,7 @@ $csrf = isset($var['csrf_token']) ? $var['csrf_token'] : '';
     <button type="button" class="aspire-tab" data-tab="create">新建 / Git 克隆</button>
     <button type="button" class="aspire-tab" data-tab="toolchain">环境与 .NET 版本 (dotnetup)</button>
     <button type="button" class="aspire-tab" data-tab="git">Git 设置与 SSH 密钥</button>
-    <button type="button" class="aspire-tab" data-tab="settings">Unraid 目录与固定密钥</button>
+    <button type="button" class="aspire-tab" data-tab="settings">Unraid 目录与 Aspire 全局设置</button>
   </div>
 
   <!-- TAB 1: PROJECTS & DASHBOARD -->
@@ -82,7 +82,7 @@ $csrf = isset($var['csrf_token']) ? $var['csrf_token'] : '';
   <!-- TAB 2: CREATE / GIT CLONE / IMPORT -->
   <section id="tab-create" class="aspire-tab-panel">
     <div class="aspire-grid-2">
-      <!-- Visual Studio Style Git Clone -->
+      <!-- Visual Studio Style Git Clone (Minimal default + Advanced Options) -->
       <div class="aspire-card">
         <div class="aspire-card-header">
           <h3>从 Git 仓库克隆 (Visual Studio 风格)</h3>
@@ -90,90 +90,98 @@ $csrf = isset($var['csrf_token']) ? $var['csrf_token'] : '';
         <form id="form-clone" class="aspire-form">
           <div class="aspire-field">
             <label>存储库位置 (Repository URL) *</label>
-            <input type="text" id="clone-url" name="repo_url" placeholder="https://github.com/org/my-aspire-app.git" required>
+            <input type="text" id="clone-url" name="repo_url" placeholder="https://github.com/org/my-project.git" required>
           </div>
           <div class="aspire-field">
-            <label>本地路径 (Path，自动按仓库名拼接)</label>
-            <input type="text" id="clone-path" name="local_path" placeholder="<?= htmlspecialchars($cfg['PROJECTS_DIR'], ENT_QUOTES) ?>/my-aspire-app">
-            <small class="aspire-hint">修改 URL 时自动更新路径，也可手动指定 Unraid 共享目录（须在 <code>/mnt/</code> 下）。</small>
-          </div>
-          <div class="aspire-field-row">
-            <div class="aspire-field">
-              <label>分支 (可选)</label>
-              <input type="text" name="branch" placeholder="默认分支 (留空)">
-            </div>
-            <div class="aspire-field">
-              <label>独立固定密钥 (可选)</label>
-              <input type="text" name="fixed_token" placeholder="留空则使用全局固定密钥">
-            </div>
+            <label>本地路径 (自动按仓库名拼接)</label>
+            <input type="text" id="clone-path" name="local_path" placeholder="<?= htmlspecialchars($cfg['PROJECTS_DIR'], ENT_QUOTES) ?>/my-project">
+            <small class="aspire-hint">克隆完成后自动检测项目类型并归入「一类 · 统一 Hub」或「二类 · 独立聚合项目」。</small>
           </div>
           <details class="aspire-details">
-            <summary>私有仓库认证 (HTTPS Username / PAT，可选)</summary>
-            <div class="aspire-field-row" style="margin-top:8px;">
+            <summary>高级选项（分支 / 私有仓库认证 / 独立密钥）</summary>
+            <div class="aspire-field-row" style="margin-top:10px;">
               <div class="aspire-field">
-                <label>用户名</label>
+                <label>指定分支 (可选)</label>
+                <input type="text" name="branch" placeholder="默认分支 (留空)">
+              </div>
+              <div class="aspire-field">
+                <label>独立固定密钥 (可选，仅二类独立项目)</label>
+                <input type="text" name="fixed_token" placeholder="留空则继承全局固定密钥">
+              </div>
+            </div>
+            <div class="aspire-field-row">
+              <div class="aspire-field">
+                <label>HTTPS 用户名 (私有仓库可选)</label>
                 <input type="text" name="git_user" placeholder="oauth2 或用户名">
               </div>
               <div class="aspire-field">
-                <label>Personal Access Token</label>
+                <label>Personal Access Token (私有仓库可选)</label>
                 <input type="password" name="git_token" placeholder="ghp_... / glpat-...">
               </div>
             </div>
-            <small class="aspire-hint">Token 仅用于本次 <code>git clone</code>，克隆完成后会从 <code>.git/config</code> 中清除。</small>
+            <small class="aspire-hint">Token 仅用于本次 <code>git clone</code>，完成后自动从 <code>.git/config</code> 清除。</small>
           </details>
           <div class="aspire-actions">
-            <button type="submit" class="aspire-btn aspire-btn-primary">克隆并注册项目</button>
+            <button type="submit" class="aspire-btn aspire-btn-primary">克隆并自动识别归类</button>
           </div>
         </form>
       </div>
 
-      <!-- New Project (Unified Hub .NET or Standalone Aspire) -->
+      <!-- New Project (Minimal default + Advanced Options) -->
       <div class="aspire-card">
         <div class="aspire-card-header">
-          <h3>新建项目（加入统一 Hub 或独立 Aspire）</h3>
+          <h3>新建项目</h3>
         </div>
         <form id="form-new" class="aspire-form">
-          <div class="aspire-field">
-            <label>托管模式</label>
-            <select id="new-create-mode" name="create_mode">
-              <option value="hub">统一 Aspire Hub 托管（推荐：新建标准 .NET 项目并自动注册到 Hub）</option>
-              <option value="standalone">独立 Aspire 解决方案（通过 aspire new 创建自带 AppHost 的项目）</option>
-            </select>
-          </div>
           <div class="aspire-field">
             <label>项目名称 *</label>
             <input type="text" id="new-name" name="name" placeholder="MyResearchApi" required>
           </div>
-          <div class="aspire-field-row">
-            <div class="aspire-field">
-              <label>项目模板</label>
-              <select id="new-template" name="template">
-                <option value="webapi">webapi (ASP.NET Core Web API)</option>
-                <option value="blazor">blazor (Blazor Web App)</option>
-                <option value="mvc">mvc (ASP.NET Core MVC)</option>
-                <option value="worker">worker (后台 Worker Service)</option>
-                <option value="console">console (控制台应用)</option>
-              </select>
-            </div>
-            <div class="aspire-field">
-              <label>固定 .NET SDK 版本 (可选，写 global.json)</label>
-              <input type="text" name="sdk_version" placeholder="例如 10.0.405 (留空用默认)">
-            </div>
-          </div>
           <div class="aspire-field">
-            <label>父目录 (Unraid 项目目录)</label>
-            <input type="text" id="new-parent-dir" name="parent_dir" value="<?= htmlspecialchars($cfg['PROJECTS_DIR'], ENT_QUOTES) ?>">
+            <label>项目模板 *</label>
+            <select id="new-template" name="template">
+              <optgroup label="一类 · 独立小项目（自动接入统一 Aspire Hub）">
+                <option value="webapi" data-mode="hub">webapi — ASP.NET Core Web API</option>
+                <option value="blazor" data-mode="hub">blazor — Blazor Web App</option>
+                <option value="mvc" data-mode="hub">mvc — ASP.NET Core MVC</option>
+                <option value="worker" data-mode="hub">worker — 后台 Worker Service</option>
+                <option value="console" data-mode="hub">console — 控制台应用</option>
+              </optgroup>
+              <optgroup label="二类 · 独立聚合项目（自带 AppHost，通过 aspire new 创建）">
+                <option value="aspire-starter" data-mode="standalone">aspire-starter — C# 完整 Aspire 解决方案</option>
+                <option value="aspire-empty" data-mode="standalone">aspire-empty — C# 空 Aspire AppHost</option>
+                <option value="aspire-ts-starter" data-mode="standalone">aspire-ts-starter — TypeScript + React</option>
+                <option value="aspire-py-starter" data-mode="standalone">aspire-py-starter — Python FastAPI + React</option>
+                <option value="aspire-go-starter" data-mode="standalone">aspire-go-starter — Go + React</option>
+              </optgroup>
+            </select>
+            <small class="aspire-hint">仅填名称并选模板即可创建；其余路径、SDK 版本、启动策略等均已使用全局默认值。</small>
           </div>
-          <div class="aspire-field" id="new-fixed-token-wrap" style="display:none;">
-            <label>独立固定密钥 (可选)</label>
-            <input type="text" name="fixed_token" placeholder="留空则使用全局固定密钥">
-          </div>
-          <div class="aspire-field aspire-checkbox" id="new-explicit-start-wrap">
-            <label><input type="checkbox" name="explicit_start"> 在统一仪表盘中设为「按需手动启动」（<code>WithExplicitStart</code>）</label>
-          </div>
-          <div class="aspire-field aspire-checkbox">
-            <label><input type="checkbox" name="init_git" checked> 自动执行 <code>git init -b main</code></label>
-          </div>
+          <details class="aspire-details">
+            <summary>高级选项（存放目录 / 固定 SDK / 启动策略 / Git 初始化）</summary>
+            <div style="margin-top:10px;">
+              <div class="aspire-field">
+                <label>父目录 (默认继承全局 PROJECTS_DIR)</label>
+                <input type="text" id="new-parent-dir" name="parent_dir" value="<?= htmlspecialchars($cfg['PROJECTS_DIR'], ENT_QUOTES) ?>">
+              </div>
+              <div class="aspire-field-row">
+                <div class="aspire-field">
+                  <label>固定 .NET SDK 版本 (写 global.json)</label>
+                  <input type="text" name="sdk_version" placeholder="留空使用默认 SDK">
+                </div>
+                <div class="aspire-field" id="new-fixed-token-wrap" style="display:none;">
+                  <label>独立固定密钥 (仅二类独立项目)</label>
+                  <input type="text" name="fixed_token" placeholder="留空继承全局固定密钥">
+                </div>
+              </div>
+              <div class="aspire-field aspire-checkbox" id="new-explicit-start-wrap">
+                <label><input type="checkbox" name="explicit_start"> 在统一 Hub 仪表盘中设为「按需手动启动」（<code>WithExplicitStart</code>）</label>
+              </div>
+              <div class="aspire-field aspire-checkbox">
+                <label><input type="checkbox" name="init_git" checked> 自动执行 <code>git init -b main</code></label>
+              </div>
+            </div>
+          </details>
           <div class="aspire-actions">
             <button type="submit" class="aspire-btn aspire-btn-primary">创建项目</button>
           </div>
@@ -341,24 +349,43 @@ $csrf = isset($var['csrf_token']) ? $var['csrf_token'] : '';
     </div>
   </section>
 
-  <!-- TAB 5: SETTINGS & FIXED ASPIRE DASHBOARD KEY -->
+  <!-- TAB 5: SETTINGS & ASPIRE GLOBAL CONFIG -->
   <section id="tab-settings" class="aspire-tab-panel">
     <div class="aspire-card">
       <div class="aspire-card-header">
-        <h3>Unraid 存储规范与 Aspire 固定密钥配置</h3>
+        <h3>Unraid 存储规范与 Aspire 全局设置</h3>
       </div>
       <form id="form-settings" class="aspire-form">
-        <div class="aspire-field">
-          <label>插件持久化数据目录 (<code>APPDATA_DIR</code>) *</label>
-          <input type="text" name="APPDATA_DIR" id="cfg-appdata" value="<?= htmlspecialchars($cfg['APPDATA_DIR'], ENT_QUOTES) ?>" required>
-          <small class="aspire-hint">存放 <code>dotnetup</code>、.NET SDK、<code>NuGet</code> 缓存、Aspire CLI 与日志。必须位于 <code>/mnt/</code>（如 <code>/mnt/user/appdata/aspire-unraid</code>），严禁写入内存根分区或 U 盘。</small>
+        <div class="aspire-field-row">
+          <div class="aspire-field">
+            <label>插件持久化数据目录 (<code>APPDATA_DIR</code>) *</label>
+            <input type="text" name="APPDATA_DIR" id="cfg-appdata" value="<?= htmlspecialchars($cfg['APPDATA_DIR'], ENT_QUOTES) ?>" required>
+            <small class="aspire-hint">存放 <code>dotnetup</code>、.NET SDK、<code>NuGet</code> 缓存与日志，须位于 <code>/mnt/</code> 下。</small>
+          </div>
+          <div class="aspire-field">
+            <label>默认项目存放目录 (<code>PROJECTS_DIR</code>) *</label>
+            <input type="text" name="PROJECTS_DIR" id="cfg-projects" value="<?= htmlspecialchars($cfg['PROJECTS_DIR'], ENT_QUOTES) ?>" required>
+            <small class="aspire-hint">新建项目和 Git 克隆时的默认父目录。</small>
+          </div>
         </div>
-        <div class="aspire-field">
-          <label>默认项目存放目录 (<code>PROJECTS_DIR</code>) *</label>
-          <input type="text" name="PROJECTS_DIR" id="cfg-projects" value="<?= htmlspecialchars($cfg['PROJECTS_DIR'], ENT_QUOTES) ?>" required>
-          <small class="aspire-hint">新建项目和 Git 克隆时的默认父目录（例如 <code>/mnt/user/appdata/aspire-unraid/projects</code> 或 <code>/mnt/user/projects</code>）。</small>
-        </div>
+
         <hr class="aspire-divider">
+        <h4 style="margin-bottom:10px;">Aspire 仪表盘鉴权与网络</h4>
+
+        <div class="aspire-field-row">
+          <div class="aspire-field">
+            <label>仪表盘鉴权模式 (<code>Dashboard:Frontend:AuthMode</code>)</label>
+            <select name="DASHBOARD_AUTH_MODE" id="cfg-auth-mode">
+              <option value="BrowserToken" <?= ($cfg['DASHBOARD_AUTH_MODE'] ?? 'BrowserToken') === 'BrowserToken' ? 'selected' : '' ?>>BrowserToken（固定密钥鉴权，推荐）</option>
+              <option value="Unsecured" <?= ($cfg['DASHBOARD_AUTH_MODE'] ?? '') === 'Unsecured' ? 'selected' : '' ?>>Unsecured（内网匿名免密直连）</option>
+            </select>
+          </div>
+          <div class="aspire-field">
+            <label>仪表盘显示名称 (<code>DASHBOARD__APPLICATIONNAME</code>)</label>
+            <input type="text" name="DASHBOARD_APP_NAME" id="cfg-app-name" value="<?= htmlspecialchars($cfg['DASHBOARD_APP_NAME'] ?? 'Unraid Aspire Hub', ENT_QUOTES) ?>">
+          </div>
+        </div>
+
         <div class="aspire-field">
           <label>全局 Aspire 仪表盘固定密钥 (<code>DOTNET_DASHBOARD_FRONTEND_BROWSERTOKEN</code>)</label>
           <div class="aspire-token-row">
@@ -367,29 +394,72 @@ $csrf = isset($var['csrf_token']) ? $var['csrf_token'] : '';
             <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-copy-token">复制</button>
             <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-gen-token">随机生成</button>
           </div>
-          <small class="aspire-hint">设置固定密钥后，每次启动 Aspire AppHost 都会使用此令牌，点击项目卡片上的「打开仪表盘」即可携带 <code>?t=&lt;token&gt;</code> 免手动输入直达。</small>
+          <small class="aspire-hint">BrowserToken 模式下，点击「打开仪表盘」自动携带 <code>?t=&lt;token&gt;</code> 免手输直达。</small>
         </div>
+
         <div class="aspire-field-row">
           <div class="aspire-field">
             <label>仪表盘监听地址 (<code>DASHBOARD_BIND_HOST</code>)</label>
             <input type="text" name="DASHBOARD_BIND_HOST" id="cfg-bind-host" value="<?= htmlspecialchars($cfg['DASHBOARD_BIND_HOST'], ENT_QUOTES) ?>">
-            <small class="aspire-hint">默认 <code>0.0.0.0</code> 允许 Unraid 局域网访问。</small>
           </div>
           <div class="aspire-field">
-            <label>默认起始端口 (<code>DEFAULT_DASHBOARD_PORT_BASE</code>)</label>
+            <label>统一 Hub 端口 / 起始端口 (<code>DEFAULT_DASHBOARD_PORT_BASE</code>)</label>
             <input type="number" name="DEFAULT_DASHBOARD_PORT_BASE" id="cfg-port-base" value="<?= htmlspecialchars($cfg['DEFAULT_DASHBOARD_PORT_BASE'], ENT_QUOTES) ?>" min="1024" max="60000">
           </div>
         </div>
+
+        <hr class="aspire-divider">
+        <h4 style="margin-bottom:10px;">Aspire 运行时与遥测配额（官方文档全局项）</h4>
+
+        <div class="aspire-field-row">
+          <div class="aspire-field">
+            <label>容器运行时 (<code>ASPIRE_CONTAINER_RUNTIME</code>)</label>
+            <select name="ASPIRE_CONTAINER_RUNTIME" id="cfg-container-runtime">
+              <option value="docker" <?= ($cfg['ASPIRE_CONTAINER_RUNTIME'] ?? 'docker') === 'docker' ? 'selected' : '' ?>>docker（Unraid 默认）</option>
+              <option value="podman" <?= ($cfg['ASPIRE_CONTAINER_RUNTIME'] ?? '') === 'podman' ? 'selected' : '' ?>>podman</option>
+            </select>
+          </div>
+          <div class="aspire-field">
+            <label>界面/CLI 语言覆盖 (<code>ASPIRE_LOCALE_OVERRIDE</code>)</label>
+            <select name="ASPIRE_LOCALE_OVERRIDE" id="cfg-locale">
+              <option value="" <?= ($cfg['ASPIRE_LOCALE_OVERRIDE'] ?? '') === '' ? 'selected' : '' ?>>自动（跟随浏览器/系统）</option>
+              <option value="zh-CN" <?= ($cfg['ASPIRE_LOCALE_OVERRIDE'] ?? '') === 'zh-CN' ? 'selected' : '' ?>>zh-CN（简体中文）</option>
+              <option value="en-US" <?= ($cfg['ASPIRE_LOCALE_OVERRIDE'] ?? '') === 'en-US' ? 'selected' : '' ?>>en-US（English）</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="aspire-grid-3" style="margin-bottom:12px;">
+          <div class="aspire-field">
+            <label>最大日志条数 (<code>MaxLogCount</code>)</label>
+            <input type="number" name="TELEMETRY_MAX_LOG_COUNT" id="cfg-max-logs" value="<?= htmlspecialchars($cfg['TELEMETRY_MAX_LOG_COUNT'] ?? '10000', ENT_QUOTES) ?>" min="100" max="500000">
+          </div>
+          <div class="aspire-field">
+            <label>最大链路条数 (<code>MaxTraceCount</code>)</label>
+            <input type="number" name="TELEMETRY_MAX_TRACE_COUNT" id="cfg-max-traces" value="<?= htmlspecialchars($cfg['TELEMETRY_MAX_TRACE_COUNT'] ?? '10000', ENT_QUOTES) ?>" min="100" max="500000">
+          </div>
+          <div class="aspire-field">
+            <label>最大指标点数 (<code>MaxMetricsCount</code>)</label>
+            <input type="number" name="TELEMETRY_MAX_METRICS_COUNT" id="cfg-max-metrics" value="<?= htmlspecialchars($cfg['TELEMETRY_MAX_METRICS_COUNT'] ?? '50000', ENT_QUOTES) ?>" min="1000" max="1000000">
+          </div>
+        </div>
+
         <div class="aspire-field aspire-checkbox">
           <label>
             <input type="checkbox" name="ALLOW_UNSECURED_TRANSPORT" id="cfg-unsecured" <?= $cfg['ALLOW_UNSECURED_TRANSPORT'] === 'true' ? 'checked' : '' ?>>
-            启用 <code>ASPIRE_ALLOW_UNSECURED_TRANSPORT=true</code>（允许局域网 HTTP 访问 Aspire 仪表盘，免自签 HTTPS 证书报错）
+            启用 <code>ASPIRE_ALLOW_UNSECURED_TRANSPORT=true</code>（允许局域网 HTTP 访问 Aspire 仪表盘）
+          </label>
+        </div>
+        <div class="aspire-field aspire-checkbox">
+          <label>
+            <input type="checkbox" name="ASPIRE_TELEMETRY_OPTOUT" id="cfg-telemetry-optout" <?= ($cfg['ASPIRE_TELEMETRY_OPTOUT'] ?? 'true') === 'true' ? 'checked' : '' ?>>
+            启用 <code>ASPIRE_CLI_TELEMETRY_OPTOUT=1</code>（关闭微软 CLI 遥测上报）
           </label>
         </div>
         <div class="aspire-field aspire-checkbox">
           <label>
             <input type="checkbox" name="AUTO_START_PROJECTS" id="cfg-autostart" <?= $cfg['AUTO_START_PROJECTS'] === 'true' ? 'checked' : '' ?>>
-            Unraid 阵列启动时自动启动标记为「自启」的项目
+            Unraid 阵列启动时自动启动统一 Hub 及标记为「自启」的独立项目
           </label>
         </div>
         <div class="aspire-actions">

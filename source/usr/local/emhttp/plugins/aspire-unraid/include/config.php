@@ -14,13 +14,21 @@ define('ASPIRE_SCRIPTS_DIR', '/usr/local/emhttp/plugins/' . ASPIRE_PLUGIN_NAME .
 
 function aspire_default_config(): array {
     return [
-        'APPDATA_DIR'               => '/mnt/user/appdata/aspire-unraid',
-        'PROJECTS_DIR'              => '/mnt/user/appdata/aspire-unraid/projects',
-        'DEFAULT_DASHBOARD_TOKEN'   => '',
+        'APPDATA_DIR'                 => '/mnt/user/appdata/aspire-unraid',
+        'PROJECTS_DIR'                => '/mnt/user/appdata/aspire-unraid/projects',
+        'DEFAULT_DASHBOARD_TOKEN'     => '',
         'DEFAULT_DASHBOARD_PORT_BASE' => '18888',
-        'ALLOW_UNSECURED_TRANSPORT' => 'true',
-        'DASHBOARD_BIND_HOST'       => '0.0.0.0',
-        'AUTO_START_PROJECTS'       => 'false',
+        'ALLOW_UNSECURED_TRANSPORT'   => 'true',
+        'DASHBOARD_BIND_HOST'         => '0.0.0.0',
+        'DASHBOARD_AUTH_MODE'         => 'BrowserToken',
+        'DASHBOARD_APP_NAME'          => 'Unraid Aspire Hub',
+        'ASPIRE_CONTAINER_RUNTIME'    => 'docker',
+        'TELEMETRY_MAX_LOG_COUNT'     => '10000',
+        'TELEMETRY_MAX_TRACE_COUNT'   => '10000',
+        'TELEMETRY_MAX_METRICS_COUNT' => '50000',
+        'ASPIRE_TELEMETRY_OPTOUT'     => 'true',
+        'ASPIRE_LOCALE_OVERRIDE'      => '',
+        'AUTO_START_PROJECTS'         => 'false',
     ];
 }
 
@@ -269,6 +277,24 @@ function aspire_sync_hub(array $projects, array $cfg): array {
     $bindHost = trim((string)($cfg['DASHBOARD_BIND_HOST'] ?? '0.0.0.0')) ?: '0.0.0.0';
     $allowUnsecured = (($cfg['ALLOW_UNSECURED_TRANSPORT'] ?? 'true') === 'true') ? 'true' : 'false';
     $scheme = ($allowUnsecured === 'true') ? 'http' : 'https';
+    $envVars = [
+        'ASPNETCORE_ENVIRONMENT' => 'Development',
+        'DOTNET_ENVIRONMENT' => 'Development',
+        'ASPIRE_ALLOW_UNSECURED_TRANSPORT' => $allowUnsecured,
+        'ASPIRE_CONTAINER_RUNTIME' => $cfg['ASPIRE_CONTAINER_RUNTIME'] ?? 'docker',
+        'DOTNET_DASHBOARD_OTLP_ENDPOINT_URL' => "{$scheme}://localhost:" . ($port + 1000),
+        'DOTNET_RESOURCE_SERVICE_ENDPOINT_URL' => "{$scheme}://localhost:" . ($port + 2000),
+        'DASHBOARD__APPLICATIONNAME' => $cfg['DASHBOARD_APP_NAME'] ?? 'Unraid Aspire Hub',
+        'DASHBOARD__TELEMETRYLIMITS__MAXLOGCOUNT' => (string)($cfg['TELEMETRY_MAX_LOG_COUNT'] ?? '10000'),
+        'DASHBOARD__TELEMETRYLIMITS__MAXTRACECOUNT' => (string)($cfg['TELEMETRY_MAX_TRACE_COUNT'] ?? '10000'),
+        'DASHBOARD__TELEMETRYLIMITS__MAXMETRICSCOUNT' => (string)($cfg['TELEMETRY_MAX_METRICS_COUNT'] ?? '50000'),
+    ];
+    if (($cfg['DASHBOARD_AUTH_MODE'] ?? 'BrowserToken') === 'Unsecured') {
+        $envVars['DOTNET_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS'] = 'true';
+    }
+    if (!empty($cfg['ASPIRE_LOCALE_OVERRIDE'])) {
+        $envVars['ASPIRE_LOCALE_OVERRIDE'] = $cfg['ASPIRE_LOCALE_OVERRIDE'];
+    }
     $runJson = [
         'profiles' => [
             'unraid-hub' => [
@@ -276,13 +302,7 @@ function aspire_sync_hub(array $projects, array $cfg): array {
                 'dotnetRunMessages' => true,
                 'launchBrowser' => false,
                 'applicationUrl' => "{$scheme}://{$bindHost}:{$port}",
-                'environmentVariables' => [
-                    'ASPNETCORE_ENVIRONMENT' => 'Development',
-                    'DOTNET_ENVIRONMENT' => 'Development',
-                    'ASPIRE_ALLOW_UNSECURED_TRANSPORT' => $allowUnsecured,
-                    'DOTNET_DASHBOARD_OTLP_ENDPOINT_URL' => "{$scheme}://localhost:" . ($port + 1000),
-                    'DOTNET_RESOURCE_SERVICE_ENDPOINT_URL' => "{$scheme}://localhost:" . ($port + 2000),
-                ],
+                'environmentVariables' => $envVars,
             ],
         ],
     ];
