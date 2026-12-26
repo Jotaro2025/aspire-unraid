@@ -436,6 +436,7 @@
     document.getElementById('docker-modal-image-row').style.display = isImage ? 'grid' : 'none';
     document.getElementById('docker-modal-image').value = proj.docker_image || '';
     document.getElementById('docker-modal-tag').value = proj.docker_tag || 'latest';
+    document.getElementById('docker-modal-args').value = proj.docker_args || '';
     document.getElementById('docker-modal-persistent').checked = !!proj.docker_persistent;
 
     const pRows = document.getElementById('docker-ports-rows');
@@ -460,6 +461,17 @@
   document.getElementById('btn-cancel-docker-modal').addEventListener('click', closeDockerModal);
   document.getElementById('btn-add-docker-port').addEventListener('click', () => addDockerPortRow());
   document.getElementById('btn-add-docker-vol').addEventListener('click', () => addDockerVolRow());
+  document.querySelectorAll('.btn-docker-arg-chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      const inp = document.getElementById('docker-modal-args');
+      const arg = chip.dataset.arg || '';
+      if (!arg) return;
+      const cur = inp.value.trim();
+      if (!cur.includes(arg)) {
+        inp.value = cur ? `${cur} ${arg}` : arg;
+      }
+    });
+  });
   document.getElementById('btn-save-docker-config').addEventListener('click', async () => {
     if (!editingDockerProject) return;
     const proj = editingDockerProject;
@@ -480,6 +492,7 @@
       id: proj.id,
       docker_ports_json: JSON.stringify(ports),
       docker_volumes_json: JSON.stringify(vols),
+      docker_args: document.getElementById('docker-modal-args').value.trim(),
       docker_persistent: document.getElementById('docker-modal-persistent').checked,
     };
     if (proj.project_type === 'docker-image') {
@@ -1129,6 +1142,7 @@
                 </div>
                 <div class="aspire-project-actions">
                   ${isCompose && p.compose_file ? `<button type="button" class="aspire-btn aspire-btn-sm btn-inspect-file" data-kind="compose">编辑 Compose</button>` : ''}
+                  ${isCompose ? `<button type="button" class="aspire-btn aspire-btn-sm btn-compose-shell" title="复制 docker compose 终端管理命令">终端命令</button>` : ''}
                   ${isCompose && p.dockerfile ? `<button type="button" class="aspire-btn aspire-btn-sm btn-switch-rt" data-rt="docker">改用 Dockerfile</button>` : ''}
                   ${p.git_branch ? `<button type="button" class="aspire-btn aspire-btn-sm btn-branch">分支</button>` : ''}
                   <button type="button" class="aspire-btn aspire-btn-sm btn-env">环境变量${envCount > 0 ? ` (${envCount})` : ''}</button>
@@ -1211,6 +1225,16 @@
             showAlert(`已复制进入容器命令：${cmd}（可在 Unraid WebTerminal 粘贴运行）`, 'success');
           } catch {
             showAlert(`容器终端命令：${cmd}`, 'info');
+          }
+        });
+        bind('.btn-compose-shell', async () => {
+          const safeId = String(proj.id || '').toLowerCase().replace(/[^a-z0-9_-]+/g, '_');
+          const cmd = `cd "${proj.path}" && docker compose -p aspire_${safeId} -f "${proj.compose_file}" ps`;
+          try {
+            await copyText(cmd);
+            showAlert(`已复制 Compose 管理命令（可在 Unraid WebTerminal 粘贴运行）`, 'success');
+          } catch {
+            showAlert(`Compose 命令：${cmd}`, 'info');
           }
         });
         bind('.btn-hub-refs', () => openRefsModal(proj));

@@ -638,6 +638,7 @@ switch ($action) {
             $p['docker_ports'] = isset($p['docker_ports']) && is_array($p['docker_ports']) ? $p['docker_ports'] : [];
             $p['docker_volumes'] = isset($p['docker_volumes']) && is_array($p['docker_volumes']) ? $p['docker_volumes'] : [];
             $p['docker_persistent'] = !empty($p['docker_persistent']);
+            $p['docker_args'] = (string)($p['docker_args'] ?? '');
             $p['hub_references'] = isset($p['hub_references']) && is_array($p['hub_references']) ? array_values($p['hub_references']) : [];
             $p['hub_wait_for'] = !array_key_exists('hub_wait_for', $p) || !empty($p['hub_wait_for']);
             $p['docker_stat'] = null;
@@ -1217,6 +1218,9 @@ switch ($action) {
                 }
                 if (isset($input['docker_persistent'])) {
                     $p['docker_persistent'] = ($input['docker_persistent'] === true || $input['docker_persistent'] === 'true' || $input['docker_persistent'] === '1');
+                }
+                if (array_key_exists('docker_args', $input)) {
+                    $p['docker_args'] = trim((string)$input['docker_args']);
                 }
                 if (isset($input['hub_references_json'])) {
                     $refList = json_decode((string)$input['hub_references_json'], true);

@@ -832,6 +832,16 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
           <div id="docker-vols-rows" style="display:flex;flex-direction:column;gap:8px;margin-top:6px;"></div>
           <button type="button" class="aspire-btn aspire-btn-secondary aspire-btn-sm" id="btn-add-docker-vol" style="margin-top:8px;">+ 添加数据卷挂载</button>
         </div>
+        <div class="aspire-field" style="margin-bottom:12px;">
+          <label>额外 Docker 运行参数 (<code>WithContainerRuntimeArgs</code>，可选)</label>
+          <input type="text" id="docker-modal-args" placeholder="例如 --gpus all --shm-size 2g 或 --device /dev/dri:/dev/dri">
+          <div class="aspire-preset-row">
+            <span class="aspire-muted">快捷追加：</span>
+            <button type="button" class="aspire-btn aspire-btn-sm btn-docker-arg-chip" data-arg="--gpus all">NVIDIA GPU (--gpus all)</button>
+            <button type="button" class="aspire-btn aspire-btn-sm btn-docker-arg-chip" data-arg="--device /dev/dri:/dev/dri">Intel 核显 (/dev/dri)</button>
+            <button type="button" class="aspire-btn aspire-btn-sm btn-docker-arg-chip" data-arg="--shm-size 2g">共享内存 2G</button>
+          </div>
+        </div>
         <div class="aspire-field aspire-checkbox" style="margin-bottom:14px;">
           <label>
             <input type="checkbox" id="docker-modal-persistent">

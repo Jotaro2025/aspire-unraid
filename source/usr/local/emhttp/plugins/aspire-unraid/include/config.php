@@ -492,6 +492,17 @@ function aspire_sync_hub(array $projects, array $cfg): array {
                 $labelArgs[] = "\"--label\"";
                 $labelArgs[] = "\"net.unraid.docker.webui={$firstWebUi}\"";
             }
+            $extraArgsRaw = trim((string)($p['docker_args'] ?? ''));
+            if ($extraArgsRaw !== '') {
+                preg_match_all('/"([^"]*)"|\'([^\']*)\'|(\S+)/', $extraArgsRaw, $am);
+                foreach ($am[0] as $idx => $_) {
+                    $tok = $am[1][$idx] !== '' ? $am[1][$idx] : ($am[2][$idx] !== '' ? $am[2][$idx] : $am[3][$idx]);
+                    if ($tok !== '') {
+                        $et = str_replace(['\\', '"', "\r", "\n"], ['\\\\', '\\"', '', ''], $tok);
+                        $labelArgs[] = "\"{$et}\"";
+                    }
+                }
+            }
             $stmt .= "\n    .WithContainerRuntimeArgs(" . implode(', ', $labelArgs) . ")";
 
             // Port mappings (direct host bind when on Unraid LAN)
