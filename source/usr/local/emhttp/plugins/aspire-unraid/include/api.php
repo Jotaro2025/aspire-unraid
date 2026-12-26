@@ -289,6 +289,8 @@ switch ($action) {
             'name' => $name,
             'path' => $targetDir,
             'mode' => 'standalone',
+            'project_type' => ($template === 'aspire-starter' || $template === 'aspire-empty') ? 'aspire-csharp' : 'aspire-polyglot',
+            'project_type_label' => ($template === 'aspire-starter' || $template === 'aspire-empty') ? 'C# Aspire 聚合解决方案' : '多语言 Aspire 聚合项目',
             'apphost' => $res['apphost'] ?? '',
             'csproj' => '',
             'explicit_start' => false,
@@ -329,11 +331,21 @@ switch ($action) {
 
         $projects = aspire_load_projects();
         $port = aspire_allocate_port($projects, (int)$cfg['DEFAULT_DASHBOARD_PORT_BASE'] + 1);
+        $typeMap = [
+            'webapi'  => ['dotnet-web', '.NET Web / API / Blazor'],
+            'blazor'  => ['dotnet-web', '.NET Web / API / Blazor'],
+            'mvc'     => ['dotnet-web', '.NET Web / API / Blazor'],
+            'worker'  => ['dotnet-worker', '.NET Worker 后台服务'],
+            'console' => ['dotnet-console', '.NET 控制台应用'],
+        ];
+        [$pType, $pLabel] = $typeMap[$template] ?? ['dotnet-web', '.NET 项目'];
         $project = [
             'id' => uniqid('proj_', true),
             'name' => $name,
             'path' => $targetDir,
             'mode' => 'hub',
+            'project_type' => $pType,
+            'project_type_label' => $pLabel,
             'apphost' => '',
             'csproj' => $res['csproj'] ?? '',
             'explicit_start' => $explicitStart,
@@ -382,13 +394,14 @@ switch ($action) {
 
         $projects = aspire_load_projects();
         $port = aspire_allocate_port($projects, (int)$cfg['DEFAULT_DASHBOARD_PORT_BASE'] + 1);
-        $hasAppHost = !empty($res['apphost']);
-        $mode = $hasAppHost ? 'standalone' : 'hub';
+        $mode = $res['mode'] ?? (!empty($res['apphost']) ? 'standalone' : 'hub');
         $project = [
             'id' => uniqid('proj_', true),
             'name' => $res['name'] ?? basename($localPath),
             'path' => $localPath,
             'mode' => $mode,
+            'project_type' => $res['project_type'] ?? 'unknown',
+            'project_type_label' => $res['project_type_label'] ?? '通用项目',
             'apphost' => $res['apphost'] ?? '',
             'csproj' => $res['csproj'] ?? '',
             'explicit_start' => false,
@@ -425,13 +438,14 @@ switch ($action) {
 
         $projects = aspire_load_projects();
         $port = aspire_allocate_port($projects, (int)$cfg['DEFAULT_DASHBOARD_PORT_BASE'] + 1);
-        $hasAppHost = !empty($res['apphost']);
-        $mode = $hasAppHost ? 'standalone' : 'hub';
+        $mode = $res['mode'] ?? (!empty($res['apphost']) ? 'standalone' : 'hub');
         $project = [
             'id' => uniqid('proj_', true),
             'name' => $name ?: basename($localPath),
             'path' => $localPath,
             'mode' => $mode,
+            'project_type' => $res['project_type'] ?? 'unknown',
+            'project_type_label' => $res['project_type_label'] ?? '通用项目',
             'apphost' => $res['apphost'] ?? '',
             'csproj' => $res['csproj'] ?? '',
             'explicit_start' => false,
@@ -487,6 +501,37 @@ switch ($action) {
         aspire_save_projects($projects);
         aspire_sync_hub($projects, $cfg);
         json_response(['ok' => true]);
+    }
+
+    case 'redetect_project': {
+        $id = (string)($input['id'] ?? '');
+        $projects = aspire_load_projects();
+        $updated = null;
+        foreach ($projects as &$p) {
+            if ($p['id'] === $id) {
+                $res = aspire_run_script('project.sh', ['detect', $p['path'] ?? '']);
+                if (empty($res['ok'])) {
+                    json_response($res, 400);
+                }
+                $p['mode'] = $res['mode'] ?? $p['mode'];
+                $p['project_type'] = $res['project_type'] ?? 'unknown';
+                $p['project_type_label'] = $res['project_type_label'] ?? '通用项目';
+                $p['apphost'] = $res['apphost'] ?? '';
+                $p['csproj'] = $res['csproj'] ?? '';
+                if (!empty($res['sdk'])) {
+                    $p['sdk_version'] = $res['sdk'];
+                }
+                $updated = $p;
+                break;
+            }
+        }
+        unset($p);
+        if ($updated === null) {
+            json_response(['ok' => false, 'error' => 'Project not found.'], 404);
+        }
+        aspire_save_projects($projects);
+        aspire_sync_hub($projects, $cfg);
+        json_response(['ok' => true, 'project' => $updated]);
     }
 
     case 'pull_project':

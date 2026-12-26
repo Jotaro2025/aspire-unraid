@@ -286,6 +286,7 @@
                 <div class="aspire-project-meta">
                   <div class="aspire-project-title">
                     <strong>${escapeHtml(p.name)}</strong>
+                    ${p.project_type_label ? `<span class="aspire-badge stopped">${escapeHtml(p.project_type_label)}</span>` : ''}
                     <span class="aspire-badge hub">${p.explicit_start ? '按需手动启动' : '随 Hub 自动启动'}</span>
                   </div>
                   <div class="aspire-project-details">
@@ -296,6 +297,7 @@
                 </div>
                 <div class="aspire-project-actions">
                   <button type="button" class="aspire-btn btn-toggle-explicit">${p.explicit_start ? '改为随 Hub 自启' : '改为按需启动'}</button>
+                  <button type="button" class="aspire-btn btn-redetect">重新检测类型</button>
                   <button type="button" class="aspire-btn btn-build">构建</button>
                   ${p.git_branch ? `<button type="button" class="aspire-btn btn-pull">Git Pull</button>` : ''}
                   <button type="button" class="aspire-btn aspire-btn-danger btn-delete">移出并删除</button>
@@ -321,6 +323,7 @@
                 <div class="aspire-project-meta">
                   <div class="aspire-project-title">
                     <strong>${escapeHtml(p.name)}</strong>
+                    ${p.project_type_label ? `<span class="aspire-badge stopped">${escapeHtml(p.project_type_label)}</span>` : ''}
                     <span class="aspire-badge ${badgeClass}">${badgeText}</span>
                     ${p.running ? `<span class="aspire-muted">PID: ${p.pid}</span>` : ''}
                   </div>
@@ -359,6 +362,19 @@
             const el = item.querySelector(sel);
             if (el) el.addEventListener('click', fn);
           };
+
+          bind('.btn-redetect', async () => {
+            try {
+              const res = await apiCall('redetect_project', { id });
+              const p = res.project;
+              const cat = p.mode === 'hub' ? '一类 · 统一 Hub 聚合托管' : '二类 · 独立聚合项目';
+              showAlert(`检测完成：「${p.name}」识别为 ${p.project_type_label} → 已归入【${cat}】`, 'success');
+              loadProjects();
+              loadHubStatus();
+            } catch (e) {
+              showAlert('检测失败: ' + e.message, 'error');
+            }
+          });
 
           bind('.btn-toggle-explicit', async () => {
             const nextExplicit = !proj.explicit_start;
@@ -472,12 +488,15 @@
     const fd = new FormData(e.target);
     const payload = Object.fromEntries(fd.entries());
     try {
-      showAlert('正在执行 git clone 并探测 Aspire AppHost...', 'info');
+      showAlert('正在执行 git clone 并自动检测项目类型...', 'info');
       const res = await apiCall('clone_project', payload);
-      showAlert(`克隆成功！已注册项目 "${res.project.name}"`, 'success');
+      const p = res.project;
+      const cat = p.mode === 'hub' ? '一类 · 统一 Hub 聚合托管' : '二类 · 独立聚合项目';
+      showAlert(`克隆成功！「${p.name}」自动识别为【${p.project_type_label || p.project_type}】，已归入【${cat}】`, 'success');
       e.target.reset();
       clonePathManuallyEdited = false;
       loadProjects();
+      loadHubStatus();
       document.querySelector('.aspire-tab[data-tab="projects"]').click();
     } catch (err) {
       showAlert('克隆失败: ' + err.message, 'error');
@@ -515,9 +534,12 @@
     const fd = new FormData(e.target);
     try {
       const res = await apiCall('import_project', Object.fromEntries(fd.entries()));
-      showAlert(`已导入项目 "${res.project.name}"`, 'success');
+      const p = res.project;
+      const cat = p.mode === 'hub' ? '一类 · 统一 Hub 聚合托管' : '二类 · 独立聚合项目';
+      showAlert(`导入成功！「${p.name}」自动识别为【${p.project_type_label || p.project_type}】，已归入【${cat}】`, 'success');
       e.target.reset();
       loadProjects();
+      loadHubStatus();
       document.querySelector('.aspire-tab[data-tab="projects"]').click();
     } catch (err) {
       showAlert('导入失败: ' + err.message, 'error');

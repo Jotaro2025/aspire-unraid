@@ -219,10 +219,31 @@ function aspire_sync_hub(array $projects, array $cfg): array {
             continue;
         }
         $resName = aspire_sanitize_resource_name($p['name'] ?? 'project', $usedNames);
-        $escapedPath = str_replace(['\\', '"'], ['\\\\', '\\"'], $targetPath);
+        $projType = $p['project_type'] ?? '';
+        $projDir = $p['path'] ?? '';
+        $escapedTarget = str_replace(['\\', '"'], ['\\\\', '\\"'], $targetPath);
+        $escapedDir = str_replace(['\\', '"'], ['\\\\', '\\"'], $projDir);
         $explicit = !empty($p['explicit_start']);
 
-        $stmt = "builder.AddDotnetProject(\"{$resName}\", \"{$escapedPath}\")\n    .WithExternalHttpEndpoints()";
+        if ($projType === 'node') {
+            $script = 'start';
+            $pkgFile = rtrim($projDir, '/') . '/package.json';
+            if (is_file($pkgFile)) {
+                $pkg = json_decode((string)@file_get_contents($pkgFile), true);
+                if (!empty($pkg['scripts']['dev'])) {
+                    $script = 'dev';
+                }
+            }
+            $stmt = "builder.AddExecutable(\"{$resName}\", \"npm\", \"{$escapedDir}\", \"run\", \"{$script}\")";
+        } elseif ($projType === 'python') {
+            $entryPy = is_file(rtrim($projDir, '/') . '/app.py') ? 'app.py' : 'main.py';
+            $stmt = "builder.AddExecutable(\"{$resName}\", \"python3\", \"{$escapedDir}\", \"{$entryPy}\")";
+        } elseif ($projType === 'go') {
+            $stmt = "builder.AddExecutable(\"{$resName}\", \"go\", \"{$escapedDir}\", \"run\", \".\")";
+        } else {
+            $stmt = "builder.AddDotnetProject(\"{$resName}\", \"{$escapedTarget}\")\n    .WithExternalHttpEndpoints()";
+        }
+
         if ($explicit) {
             $stmt .= "\n    .WithExplicitStart()";
         }

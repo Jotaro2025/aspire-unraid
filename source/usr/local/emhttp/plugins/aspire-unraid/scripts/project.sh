@@ -28,20 +28,88 @@ detect_apphost() {
     local found=""
     # 1. Look for *AppHost*.csproj (standard Aspire AppHost convention)
     found="$(find "${dir}" -maxdepth 4 -type f -name '*AppHost*.csproj' 2>/dev/null | head -n 1 || true)"
-    # 2. Look for any .csproj referencing Aspire.AppHost.Sdk
+    # 2. Look for any .csproj referencing Aspire.AppHost.Sdk or Aspire.Hosting.AppHost
     if [ -z "${found}" ]; then
-        found="$(grep -rl --include='*.csproj' 'Aspire.AppHost.Sdk' "${dir}" 2>/dev/null | head -n 1 || true)"
+        found="$(grep -rlE --include='*.csproj' 'Aspire\.AppHost\.Sdk|Aspire\.Hosting\.AppHost' "${dir}" 2>/dev/null | head -n 1 || true)"
     fi
-    # 3. Look for Aspire single-file apphost.cs
+    # 3. Look for Aspire single-file apphost (C# / TS / Python / Go)
     if [ -z "${found}" ]; then
-        found="$(find "${dir}" -maxdepth 3 -type f -name 'apphost.cs' 2>/dev/null | head -n 1 || true)"
+        found="$(find "${dir}" -maxdepth 3 -type f \( -name 'apphost.cs' -o -name 'apphost.ts' -o -name 'apphost.py' -o -name 'apphost.go' \) 2>/dev/null | head -n 1 || true)"
     fi
     printf '%s' "${found}"
 }
 
 detect_dotnet_project() {
     local dir="$1"
-    find "${dir}" -maxdepth 3 -type f -name '*.csproj' ! -name '*Test*.csproj' ! -name '*Tests*.csproj' ! -name '*ServiceDefaults*.csproj' ! -name '*AppHost*.csproj' 2>/dev/null | head -n 1 || true
+    local found=""
+    # 1. Prefer ASP.NET Core Web / Blazor / WebAPI projects
+    found="$(grep -rl --include='*.csproj' 'Microsoft\.NET\.Sdk\.Web' "${dir}" 2>/dev/null | grep -viE 'Test|AppHost|ServiceDefaults' | head -n 1 || true)"
+    # 2. Next prefer Worker Service projects
+    if [ -z "${found}" ]; then
+        found="$(grep -rl --include='*.csproj' 'Microsoft\.NET\.Sdk\.Worker' "${dir}" 2>/dev/null | grep -viE 'Test|AppHost|ServiceDefaults' | head -n 1 || true)"
+    fi
+    # 3. Next prefer executable console apps (<OutputType>Exe</OutputType>)
+    if [ -z "${found}" ]; then
+        found="$(grep -rl --include='*.csproj' '<OutputType>Exe</OutputType>' "${dir}" 2>/dev/null | grep -viE 'Test|AppHost|ServiceDefaults' | head -n 1 || true)"
+    fi
+    # 4. Fallback to any non-test, non-AppHost .csproj
+    if [ -z "${found}" ]; then
+        found="$(find "${dir}" -maxdepth 3 -type f -name '*.csproj' ! -iname '*test*' ! -iname '*servicedefaults*' ! -iname '*apphost*' 2>/dev/null | head -n 1 || true)"
+    fi
+    printf '%s' "${found}"
+}
+
+# Sets global vars: DETECTED_MODE, DETECTED_TYPE, DETECTED_TYPE_LABEL, DETECTED_APPHOST, DETECTED_CSPROJ
+detect_project_profile() {
+    local dir="$1"
+    DETECTED_APPHOST="$(detect_apphost "${dir}")"
+    DETECTED_CSPROJ="$(detect_dotnet_project "${dir}")"
+    DETECTED_MODE="hub"
+    DETECTED_TYPE="unknown"
+    DETECTED_TYPE_LABEL="通用项目"
+
+    if [ -n "${DETECTED_APPHOST}" ]; then
+        DETECTED_MODE="standalone"
+        case "${DETECTED_APPHOST}" in
+            *.csproj|*.cs)
+                DETECTED_TYPE="aspire-csharp"
+                DETECTED_TYPE_LABEL="C# Aspire 聚合解决方案"
+                ;;
+            *)
+                DETECTED_TYPE="aspire-polyglot"
+                DETECTED_TYPE_LABEL="多语言 Aspire 聚合项目"
+                ;;
+        esac
+        return
+    fi
+
+    if [ -n "${DETECTED_CSPROJ}" ]; then
+        if grep -q 'Microsoft\.NET\.Sdk\.Web' "${DETECTED_CSPROJ}" 2>/dev/null; then
+            DETECTED_TYPE="dotnet-web"
+            DETECTED_TYPE_LABEL=".NET Web / API / Blazor"
+        elif grep -q 'Microsoft\.NET\.Sdk\.Worker' "${DETECTED_CSPROJ}" 2>/dev/null; then
+            DETECTED_TYPE="dotnet-worker"
+            DETECTED_TYPE_LABEL=".NET Worker 后台服务"
+        elif grep -q '<OutputType>Exe</OutputType>' "${DETECTED_CSPROJ}" 2>/dev/null; then
+            DETECTED_TYPE="dotnet-console"
+            DETECTED_TYPE_LABEL=".NET 控制台应用"
+        else
+            DETECTED_TYPE="dotnet-lib"
+            DETECTED_TYPE_LABEL=".NET 项目"
+        fi
+        return
+    fi
+
+    if [ -f "${dir}/package.json" ]; then
+        DETECTED_TYPE="node"
+        DETECTED_TYPE_LABEL="Node.js / TypeScript"
+    elif [ -f "${dir}/pyproject.toml" ] || [ -f "${dir}/requirements.txt" ] || [ -f "${dir}/main.py" ]; then
+        DETECTED_TYPE="python"
+        DETECTED_TYPE_LABEL="Python 应用"
+    elif [ -f "${dir}/go.mod" ]; then
+        DETECTED_TYPE="go"
+        DETECTED_TYPE_LABEL="Go 应用"
+    fi
 }
 
 detect_sdk_version() {
@@ -226,12 +294,11 @@ cmd_clone() {
         if [ -n "${git_token}" ] && [[ "${repo_url}" == https://* ]]; then
             git -C "${target_dir}" remote set-url origin "${repo_url}" >/dev/null 2>&1 || true
         fi
-        local apphost csproj detected_sdk current_branch
-        apphost="$(detect_apphost "${target_dir}")"
-        csproj="$(detect_dotnet_project "${target_dir}")"
+        detect_project_profile "${target_dir}"
+        local detected_sdk current_branch
         detected_sdk="$(detect_sdk_version "${target_dir}")"
         current_branch="$(git -C "${target_dir}" rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
-        echo "{\"ok\":true,\"name\":\"$(json_escape "${repo_name}")\",\"path\":\"$(json_escape "${target_dir}")\",\"apphost\":\"$(json_escape "${apphost}")\",\"csproj\":\"$(json_escape "${csproj}")\",\"sdk\":\"$(json_escape "${detected_sdk}")\",\"branch\":\"$(json_escape "${current_branch}")\",\"log\":\"$(json_escape "$(tail -n 40 "${log_file}")")\"}"
+        echo "{\"ok\":true,\"name\":\"$(json_escape "${repo_name}")\",\"path\":\"$(json_escape "${target_dir}")\",\"mode\":\"$(json_escape "${DETECTED_MODE}")\",\"project_type\":\"$(json_escape "${DETECTED_TYPE}")\",\"project_type_label\":\"$(json_escape "${DETECTED_TYPE_LABEL}")\",\"apphost\":\"$(json_escape "${DETECTED_APPHOST}")\",\"csproj\":\"$(json_escape "${DETECTED_CSPROJ}")\",\"sdk\":\"$(json_escape "${detected_sdk}")\",\"branch\":\"$(json_escape "${current_branch}")\",\"log\":\"$(json_escape "$(tail -n 40 "${log_file}")")\"}"
     else
         # Sanitize potential token from error log
         local safe_log
@@ -473,15 +540,14 @@ cmd_detect() {
         echo '{"ok":false,"error":"Directory does not exist."}'
         exit 1
     fi
-    local apphost csproj detected_sdk branch
-    apphost="$(detect_apphost "${target_dir}")"
-    csproj="$(detect_dotnet_project "${target_dir}")"
+    detect_project_profile "${target_dir}"
+    local detected_sdk branch
     detected_sdk="$(detect_sdk_version "${target_dir}")"
     branch=""
     if [ -d "${target_dir}/.git" ] && command -v git >/dev/null 2>&1; then
         branch="$(git -C "${target_dir}" rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
     fi
-    echo "{\"ok\":true,\"apphost\":\"$(json_escape "${apphost}")\",\"csproj\":\"$(json_escape "${csproj}")\",\"sdk\":\"$(json_escape "${detected_sdk}")\",\"branch\":\"$(json_escape "${branch}")\"}"
+    echo "{\"ok\":true,\"mode\":\"$(json_escape "${DETECTED_MODE}")\",\"project_type\":\"$(json_escape "${DETECTED_TYPE}")\",\"project_type_label\":\"$(json_escape "${DETECTED_TYPE_LABEL}")\",\"apphost\":\"$(json_escape "${DETECTED_APPHOST}")\",\"csproj\":\"$(json_escape "${DETECTED_CSPROJ}")\",\"sdk\":\"$(json_escape "${detected_sdk}")\",\"branch\":\"$(json_escape "${branch}")\"}"
 }
 
 case "${ACTION}" in
