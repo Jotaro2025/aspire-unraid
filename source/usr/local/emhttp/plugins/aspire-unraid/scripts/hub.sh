@@ -103,6 +103,22 @@ cmd_start() {
         echo "============================================================"
     } > "${HUB_LOG_FILE}"
 
+    # Pre-build any Hub .csproj targets inside env.sh (with DOTNET_ROOT, NUGET_PACKAGES & proxy)
+    # so Aspire DCP never hits missing bin/ outputs on freshly cloned projects.
+    while IFS= read -r csproj_path; do
+        [ -z "${csproj_path}" ] && continue
+        if [ -f "${csproj_path}" ]; then
+            local proj_dir
+            proj_dir="$(dirname "${csproj_path}")"
+            if [ ! -d "${proj_dir}/bin" ] || [ -z "$(find "${proj_dir}/bin" -maxdepth 3 -type f -name '*.dll' 2>/dev/null | head -n 1)" ]; then
+                echo "[$(date -Iseconds)] Pre-building ${csproj_path}..." >> "${HUB_LOG_FILE}"
+                dotnet build "${csproj_path}" >> "${HUB_LOG_FILE}" 2>&1 || true
+            fi
+        fi
+    done < <(grep -oE 'AddDotnetProject\("[^"]+",\s*"[^"]+\.csproj"' "${HUB_APPHOST}" 2>/dev/null | sed -E 's/.*"([^"]+\.csproj)"$/\1/' || true)
+
+    # Start in its own process group (setsid) so stop can cleanly kill the entire tree
+
     (
         cd "${HUB_DIR}" || exit 1
         exec setsid aspire run --apphost "${HUB_APPHOST}" --non-interactive >> "${HUB_LOG_FILE}" 2>&1
