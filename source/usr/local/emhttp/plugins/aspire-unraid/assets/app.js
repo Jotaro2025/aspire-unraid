@@ -67,6 +67,135 @@
     document.getElementById('aspire-modal').style.display = 'none';
   });
 
+  // Generic Custom Confirm Modal (replaces browser confirm())
+  let confirmResolver = null;
+  function showConfirmModal(title, message, okText = '确认') {
+    return new Promise((resolve) => {
+      confirmResolver = resolve;
+      document.getElementById('confirm-modal-title').textContent = title;
+      document.getElementById('confirm-modal-msg').textContent = message;
+      document.getElementById('btn-ok-confirm').textContent = okText;
+      document.getElementById('aspire-confirm-modal').style.display = 'flex';
+    });
+  }
+  function closeConfirmModal(result) {
+    document.getElementById('aspire-confirm-modal').style.display = 'none';
+    if (confirmResolver) {
+      const r = confirmResolver;
+      confirmResolver = null;
+      r(result);
+    }
+  }
+  document.getElementById('btn-close-confirm-modal').addEventListener('click', () => closeConfirmModal(false));
+  document.getElementById('btn-cancel-confirm').addEventListener('click', () => closeConfirmModal(false));
+  document.getElementById('btn-ok-confirm').addEventListener('click', () => closeConfirmModal(true));
+
+  // Custom Delete Project Modal
+  let deletingProject = null;
+  function openDeleteModal(proj) {
+    deletingProject = proj;
+    document.getElementById('delete-modal-title').textContent = `移除项目 — ${proj.name}`;
+    document.getElementById('delete-modal-desc').innerHTML =
+      `确认从插件列表中移除 <strong>${escapeHtml(proj.name)}</strong>？<br>源码路径：<code>${escapeHtml(proj.path)}</code>`;
+    document.getElementById('delete-modal-files').checked = false;
+    document.getElementById('aspire-delete-modal').style.display = 'flex';
+  }
+  function closeDeleteModal() {
+    document.getElementById('aspire-delete-modal').style.display = 'none';
+    deletingProject = null;
+  }
+  document.getElementById('btn-close-delete-modal').addEventListener('click', closeDeleteModal);
+  document.getElementById('btn-cancel-delete').addEventListener('click', closeDeleteModal);
+  document.getElementById('btn-confirm-delete').addEventListener('click', async () => {
+    if (!deletingProject) return;
+    const proj = deletingProject;
+    const deleteFiles = document.getElementById('delete-modal-files').checked;
+    closeDeleteModal();
+    try {
+      await apiCall('delete_project', { id: proj.id, delete_files: deleteFiles });
+      showAlert(`已移除项目 "${proj.name}"${deleteFiles ? '（已删除源码目录，数据目录已保留）' : '（源码与数据目录均已保留）'}`, 'success');
+      loadProjects();
+      loadHubStatus();
+    } catch (e) {
+      showAlert('移除失败: ' + e.message, 'error');
+    }
+  });
+
+  // Custom Edit Port & Fixed Key Modal
+  let editingKeyProject = null;
+  function openKeyModal(proj) {
+    editingKeyProject = proj;
+    document.getElementById('key-modal-title').textContent = `端口与固定密钥 — ${proj.name}`;
+    document.getElementById('key-modal-port').value = String(proj.dashboard_port || 18889);
+    document.getElementById('key-modal-token').value = proj.fixed_token || '';
+    document.getElementById('aspire-key-modal').style.display = 'flex';
+  }
+  function closeKeyModal() {
+    document.getElementById('aspire-key-modal').style.display = 'none';
+    editingKeyProject = null;
+  }
+  document.getElementById('btn-close-key-modal').addEventListener('click', closeKeyModal);
+  document.getElementById('btn-cancel-key').addEventListener('click', closeKeyModal);
+  document.getElementById('form-edit-key').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!editingKeyProject) return;
+    const proj = editingKeyProject;
+    const newPort = parseInt(document.getElementById('key-modal-port').value, 10) || 18889;
+    const newToken = document.getElementById('key-modal-token').value.trim();
+    closeKeyModal();
+    try {
+      await apiCall('update_project', { id: proj.id, dashboard_port: newPort, fixed_token: newToken });
+      showAlert(`已更新「${proj.name}」的端口与固定密钥（重启项目后生效）`, 'success');
+      loadProjects();
+    } catch (err) {
+      showAlert('更新失败: ' + err.message, 'error');
+    }
+  });
+
+  // Custom Git Branch Switcher Modal
+  let switchingBranchProject = null;
+  async function openBranchModal(proj) {
+    try {
+      const res = await apiCall('list_branches', { id: proj.id });
+      switchingBranchProject = proj;
+      document.getElementById('branch-modal-title').textContent = `切换分支 — ${proj.name}`;
+      document.getElementById('branch-modal-current').textContent = `当前分支：${res.current || '(未知)'}`;
+      const sel = document.getElementById('branch-modal-select');
+      const branches = (res.branches || '').split('\n').map((s) => s.trim()).filter(Boolean);
+      sel.innerHTML = branches.length
+        ? branches.map((b) => `<option value="${escapeHtml(b)}" ${b === res.current ? 'selected' : ''}>${escapeHtml(b)}</option>`).join('')
+        : '<option value="">(无本地分支)</option>';
+      document.getElementById('branch-modal-input').value = '';
+      document.getElementById('aspire-branch-modal').style.display = 'flex';
+    } catch (e) {
+      showAlert('获取分支列表失败: ' + e.message, 'error');
+    }
+  }
+  function closeBranchModal() {
+    document.getElementById('aspire-branch-modal').style.display = 'none';
+    switchingBranchProject = null;
+  }
+  document.getElementById('btn-close-branch-modal').addEventListener('click', closeBranchModal);
+  document.getElementById('btn-cancel-branch').addEventListener('click', closeBranchModal);
+  document.getElementById('form-switch-branch').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!switchingBranchProject) return;
+    const proj = switchingBranchProject;
+    const manual = document.getElementById('branch-modal-input').value.trim();
+    const selected = document.getElementById('branch-modal-select').value;
+    const targetBranch = manual || selected;
+    if (!targetBranch) return;
+    closeBranchModal();
+    try {
+      const co = await apiCall('checkout_branch', { id: proj.id, branch: targetBranch });
+      showAlert(`已切换「${proj.name}」到分支 ${co.branch} @ ${co.commit}`, 'success');
+      loadProjects();
+    } catch (err) {
+      showAlert('切换分支失败: ' + err.message, 'error');
+      if (err.log) openLogModal('Git Checkout 日志', err.log);
+    }
+  });
+
   // Per-project Environment Variables Modal Editor
   let editingEnvProjectId = null;
   function addEnvRow(k = '', v = '') {
@@ -206,7 +335,7 @@
         sdkContainer.querySelectorAll('.btn-uninstall-sdk').forEach((btn) => {
           btn.addEventListener('click', async () => {
             const ver = btn.dataset.version;
-            if (!confirm('确认卸载 .NET SDK ' + ver + ' ？')) return;
+            if (!(await showConfirmModal('卸载 .NET SDK', `确认通过 dotnetup 卸载 .NET SDK ${ver} 吗？`, '确认卸载'))) return;
             try {
               showAlert('正在卸载 SDK ' + ver + '...', 'info');
               await apiCall('uninstall_sdk', { version: ver });
@@ -366,7 +495,7 @@
                   <button type="button" class="aspire-btn btn-redetect">重新检测类型</button>
                   <button type="button" class="aspire-btn btn-build">构建</button>
                   ${p.git_branch ? `<button type="button" class="aspire-btn btn-pull">Git Pull</button><button type="button" class="aspire-btn btn-branch">切换分支</button>` : ''}
-                  <button type="button" class="aspire-btn aspire-btn-danger btn-delete">移出并删除</button>
+                  <button type="button" class="aspire-btn aspire-btn-danger btn-delete">移除</button>
                 </div>
               </div>
             `;
@@ -436,21 +565,7 @@
           };
 
           bind('.btn-env', () => openEnvModal(proj));
-
-          bind('.btn-branch', async () => {
-            try {
-              const res = await apiCall('list_branches', { id });
-              const listStr = (res.branches || '').split('\n').filter(Boolean).join(', ');
-              const targetBranch = prompt(`当前分支: ${res.current || '?'}\n可选本地分支: ${listStr || '(无)'}\n\n输入要切换的分支名:`, res.current || '');
-              if (!targetBranch || targetBranch.trim() === res.current) return;
-              const co = await apiCall('checkout_branch', { id, branch: targetBranch.trim() });
-              showAlert(`已切换「${proj.name}」到分支 ${co.branch} @ ${co.commit}`, 'success');
-              loadProjects();
-            } catch (e) {
-              showAlert('切换分支失败: ' + e.message, 'error');
-              if (e.log) openLogModal('Git Checkout 日志', e.log);
-            }
-          });
+          bind('.btn-branch', () => openBranchModal(proj));
 
           bind('.btn-redetect', async () => {
             try {
@@ -545,36 +660,8 @@
             }
           });
 
-          bind('.btn-edit-key', async () => {
-            const newPort = prompt('设置仪表盘端口:', String(proj.dashboard_port || 18889));
-            if (newPort === null) return;
-            const newToken = prompt('设置该项目独立固定密钥 (留空则继承全局固定密钥):', proj.fixed_token || '');
-            if (newToken === null) return;
-            try {
-              await apiCall('update_project', {
-                id,
-                dashboard_port: parseInt(newPort, 10) || 18889,
-                fixed_token: newToken.trim(),
-              });
-              showAlert('项目端口与密钥已更新（重启项目后生效）', 'success');
-              loadProjects();
-            } catch (e) {
-              showAlert('更新失败: ' + e.message, 'error');
-            }
-          });
-
-          bind('.btn-delete', async () => {
-            if (!confirm(`确定移除项目 "${proj.name}" ？`)) return;
-            const deleteFiles = confirm('是否同时删除磁盘上的项目源码目录？\n（独立的持久化数据目录 data/' + proj.name + ' 将始终保留以防误删数据）\n\n点击「确定」删除源码，点击「取消」仅从列表移除。');
-            try {
-              await apiCall('delete_project', { id, delete_files: deleteFiles });
-              showAlert(`已移除项目 ${proj.name}`, 'success');
-              loadProjects();
-              loadHubStatus();
-            } catch (e) {
-              showAlert('移除失败: ' + e.message, 'error');
-            }
-          });
+          bind('.btn-edit-key', () => openKeyModal(proj));
+          bind('.btn-delete', () => openDeleteModal(proj));
         });
       });
     } catch (e) {
@@ -757,7 +844,7 @@
 
   document.getElementById('btn-gen-ssh').addEventListener('click', async () => {
     const exists = document.getElementById('btn-gen-ssh').dataset.exists === '1';
-    if (exists && !confirm('已存在 SSH 密钥，确定覆盖重新生成吗？旧公钥将失效。')) return;
+    if (exists && !(await showConfirmModal('重新生成 SSH 密钥', '已存在插件专用 SSH 密钥，覆盖后旧公钥将立即失效。确认重新生成吗？', '确认覆盖'))) return;
     const comment = document.getElementById('git-ssh-comment').value.trim() || 'aspire-unraid';
     try {
       const res = await apiCall('generate_ssh_key', { comment, overwrite: exists });
@@ -785,7 +872,7 @@
   });
 
   document.getElementById('btn-clear-git-creds').addEventListener('click', async () => {
-    if (!confirm('确定清空插件保存的所有 Git HTTPS 凭据吗？')) return;
+    if (!(await showConfirmModal('清空 Git 凭据', '确定清空插件隔离目录中保存的所有 HTTPS 凭据吗？', '确认清空'))) return;
     try {
       await apiCall('clear_git_credentials');
       showAlert('已清空保存的 Git 凭据', 'success');

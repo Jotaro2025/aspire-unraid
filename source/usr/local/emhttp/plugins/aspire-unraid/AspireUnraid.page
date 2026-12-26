@@ -503,6 +503,96 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
       </div>
     </div>
   </div>
+
+  <!-- DELETE PROJECT MODAL -->
+  <div id="aspire-delete-modal" class="aspire-modal" style="display:none;">
+    <div class="aspire-modal-content" style="width:min(520px,95vw);">
+      <div class="aspire-modal-header">
+        <h4 id="delete-modal-title">移除项目</h4>
+        <button type="button" class="aspire-btn aspire-btn-sm" id="btn-close-delete-modal">关闭</button>
+      </div>
+      <div style="padding:16px;">
+        <p id="delete-modal-desc" style="margin:0 0 12px 0;font-size:13px;line-height:1.6;"></p>
+        <div class="aspire-field aspire-checkbox" style="margin-bottom:14px;">
+          <label>
+            <input type="checkbox" id="delete-modal-files">
+            同时删除磁盘上的源码目录（<code>projects/...</code>）
+          </label>
+        </div>
+        <p class="aspire-muted" style="margin:0 0 16px 0;">注：独立的持久化业务数据目录（<code>APP_DATA_DIR</code>）将始终保留，不会被删除。</p>
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-cancel-delete">取消</button>
+          <button type="button" class="aspire-btn aspire-btn-danger" id="btn-confirm-delete">确认移除</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- EDIT PORT & FIXED KEY MODAL -->
+  <div id="aspire-key-modal" class="aspire-modal" style="display:none;">
+    <div class="aspire-modal-content" style="width:min(520px,95vw);">
+      <div class="aspire-modal-header">
+        <h4 id="key-modal-title">端口与固定密钥设置</h4>
+        <button type="button" class="aspire-btn aspire-btn-sm" id="btn-close-key-modal">关闭</button>
+      </div>
+      <form id="form-edit-key" class="aspire-form" style="padding:16px;">
+        <div class="aspire-field">
+          <label>独立仪表盘端口</label>
+          <input type="number" id="key-modal-port" min="1024" max="60000" required>
+        </div>
+        <div class="aspire-field">
+          <label>独立固定密钥（留空则继承全局固定密钥）</label>
+          <input type="text" id="key-modal-token" placeholder="留空继承全局固定密钥">
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+          <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-cancel-key">取消</button>
+          <button type="submit" class="aspire-btn aspire-btn-primary">保存设置</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- GIT BRANCH SWITCHER MODAL -->
+  <div id="aspire-branch-modal" class="aspire-modal" style="display:none;">
+    <div class="aspire-modal-content" style="width:min(480px,95vw);">
+      <div class="aspire-modal-header">
+        <h4 id="branch-modal-title">切换 Git 分支</h4>
+        <button type="button" class="aspire-btn aspire-btn-sm" id="btn-close-branch-modal">关闭</button>
+      </div>
+      <form id="form-switch-branch" class="aspire-form" style="padding:16px;">
+        <p id="branch-modal-current" class="aspire-muted" style="margin:0 0 10px 0;"></p>
+        <div class="aspire-field">
+          <label>选择本地分支</label>
+          <select id="branch-modal-select"></select>
+        </div>
+        <div class="aspire-field">
+          <label>或手动输入分支名</label>
+          <input type="text" id="branch-modal-input" placeholder="留空则使用上方所选分支">
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+          <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-cancel-branch">取消</button>
+          <button type="submit" class="aspire-btn aspire-btn-primary">切换分支</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- GENERIC CONFIRM MODAL -->
+  <div id="aspire-confirm-modal" class="aspire-modal" style="display:none;">
+    <div class="aspire-modal-content" style="width:min(460px,95vw);">
+      <div class="aspire-modal-header">
+        <h4 id="confirm-modal-title">确认操作</h4>
+        <button type="button" class="aspire-btn aspire-btn-sm" id="btn-close-confirm-modal">关闭</button>
+      </div>
+      <div style="padding:16px;">
+        <p id="confirm-modal-msg" style="margin:0 0 16px 0;font-size:13px;line-height:1.6;"></p>
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-cancel-confirm">取消</button>
+          <button type="button" class="aspire-btn aspire-btn-danger" id="btn-ok-confirm">确认</button>
+        </div>
+      </div>
+    </div>
+  </div>
 </div>
 
 <script src="/plugins/aspire-unraid/assets/app.js?v=<?= $jsVer ?>"></script>
