@@ -8,7 +8,7 @@
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "5fac9e288f968a72afaf57d4bcca8857">
+<!ENTITY pkgMD5      "77a0385e4d54fc94a71c8c5fd90fd692">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>

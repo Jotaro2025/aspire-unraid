@@ -255,6 +255,15 @@ function aspire_sync_hub(array $projects, array $cfg): array {
         if ($explicit) {
             $stmt .= "\n    .WithExplicitStart()";
         }
+        if (!empty($p['env_vars']) && is_array($p['env_vars'])) {
+            foreach ($p['env_vars'] as $ek => $ev) {
+                $k = str_replace(['\\', '"', "\r", "\n"], ['\\\\', '\\"', '', ''], (string)$ek);
+                $v = str_replace(['\\', '"', "\r", "\n"], ['\\\\', '\\"', '', ''], (string)$ev);
+                if ($k !== '') {
+                    $stmt .= "\n    .WithEnvironment(\"{$k}\", \"{$v}\")";
+                }
+            }
+        }
         $stmt .= ";";
         $lines[] = $stmt;
         $lines[] = "";
@@ -314,4 +323,29 @@ function aspire_sync_hub(array $projects, array $cfg): array {
         'count' => count($hubProjects),
         'resources' => $hubProjects,
     ];
+}
+
+function aspire_write_project_env_file(string $projectId, array $envVars): void {
+    $safeId = preg_replace('/[^a-zA-Z0-9._-]/', '_', $projectId);
+    $file = ASPIRE_BOOT_DIR . '/env_' . $safeId . '.env';
+    if (empty($envVars)) {
+        if (is_file($file)) {
+            @unlink($file);
+        }
+        return;
+    }
+    if (!is_dir(ASPIRE_BOOT_DIR)) {
+        @mkdir(ASPIRE_BOOT_DIR, 0755, true);
+    }
+    $lines = [];
+    foreach ($envVars as $k => $v) {
+        $key = trim((string)$k);
+        if (!preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/', $key)) {
+            continue;
+        }
+        $val = str_replace(["'", "\r", "\n"], ["'\\''", '', ''], (string)$v);
+        $lines[] = "{$key}='{$val}'";
+    }
+    file_put_contents($file, implode("\n", $lines) . "\n", LOCK_EX);
+    @chmod($file, 0600);
 }

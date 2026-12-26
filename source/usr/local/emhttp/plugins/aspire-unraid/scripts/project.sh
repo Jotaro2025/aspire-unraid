@@ -402,6 +402,15 @@ cmd_start() {
         export DOTNET_DASHBOARD_FRONTEND_BROWSERTOKEN="${fixed_token}"
     fi
 
+    # Load per-project custom environment variables if saved
+    local proj_env_file="${BOOT_CFG_DIR}/env_${project_id}.env"
+    if [ -f "${proj_env_file}" ]; then
+        set -a
+        # shellcheck disable=SC1090
+        source "${proj_env_file}"
+        set +a
+    fi
+
     # Prefer `aspire run` if Aspire CLI is available, otherwise `dotnet run --project <apphost>`
     local run_cmd=()
     if command -v aspire >/dev/null 2>&1; then
@@ -496,6 +505,7 @@ cmd_status() {
     local pid=0
     local git_branch=""
     local git_commit=""
+    local git_dirty=0
 
     if [ -f "${pid_file}" ]; then
         local p
@@ -511,9 +521,10 @@ cmd_status() {
     if [ -n "${target_dir}" ] && [ -d "${target_dir}/.git" ] && command -v git >/dev/null 2>&1; then
         git_branch="$(git -C "${target_dir}" rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
         git_commit="$(git -C "${target_dir}" rev-parse --short HEAD 2>/dev/null || true)"
+        git_dirty="$(git -C "${target_dir}" status --porcelain 2>/dev/null | wc -l | tr -d ' ' || echo 0)"
     fi
 
-    echo "{\"ok\":true,\"running\":${running},\"pid\":${pid},\"branch\":\"$(json_escape "${git_branch}")\",\"commit\":\"$(json_escape "${git_commit}")\"}"
+    echo "{\"ok\":true,\"running\":${running},\"pid\":${pid},\"branch\":\"$(json_escape "${git_branch}")\",\"commit\":\"$(json_escape "${git_commit}")\",\"dirty\":${git_dirty:-0}}"
 }
 
 cmd_logs() {
@@ -550,11 +561,47 @@ cmd_detect() {
     echo "{\"ok\":true,\"mode\":\"$(json_escape "${DETECTED_MODE}")\",\"project_type\":\"$(json_escape "${DETECTED_TYPE}")\",\"project_type_label\":\"$(json_escape "${DETECTED_TYPE_LABEL}")\",\"apphost\":\"$(json_escape "${DETECTED_APPHOST}")\",\"csproj\":\"$(json_escape "${DETECTED_CSPROJ}")\",\"sdk\":\"$(json_escape "${detected_sdk}")\",\"branch\":\"$(json_escape "${branch}")\"}"
 }
 
+cmd_branches() {
+    local target_dir="${1:-}"
+    if [ ! -d "${target_dir}/.git" ]; then
+        echo '{"ok":false,"error":"Not a Git repository."}'
+        exit 1
+    fi
+    local current branches
+    current="$(git -C "${target_dir}" rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
+    branches="$(git -C "${target_dir}" branch --format='%(refname:short)' 2>/dev/null || true)"
+    echo "{\"ok\":true,\"current\":\"$(json_escape "${current}")\",\"branches\":\"$(json_escape "${branches}")\"}"
+}
+
+cmd_checkout() {
+    local target_dir="${1:-}"
+    local branch="${2:-}"
+    if [ ! -d "${target_dir}/.git" ]; then
+        echo '{"ok":false,"error":"Not a Git repository."}'
+        exit 1
+    fi
+    if [ -z "${branch}" ] || [[ ! "${branch}" =~ ^[a-zA-Z0-9._/-]+$ ]]; then
+        echo '{"ok":false,"error":"Invalid branch name."}'
+        exit 1
+    fi
+    local out
+    if out="$(GIT_TERMINAL_PROMPT=0 git -C "${target_dir}" checkout "${branch}" 2>&1)"; then
+        local commit
+        commit="$(git -C "${target_dir}" rev-parse --short HEAD 2>/dev/null || true)"
+        echo "{\"ok\":true,\"branch\":\"$(json_escape "${branch}")\",\"commit\":\"$(json_escape "${commit}")\",\"log\":\"$(json_escape "${out}")\"}"
+    else
+        echo "{\"ok\":false,\"error\":\"Git checkout failed\",\"log\":\"$(json_escape "${out}")\"}"
+        exit 1
+    fi
+}
+
 case "${ACTION}" in
     new)        cmd_new "$@" ;;
     new-dotnet) cmd_new_dotnet "$@" ;;
     clone)      cmd_clone "$@" ;;
-    pull)     cmd_pull "$@" ;;
+    pull)       cmd_pull "$@" ;;
+    branches)   cmd_branches "$@" ;;
+    checkout)   cmd_checkout "$@" ;;
     build)    cmd_build "$@" ;;
     start)    cmd_start "$@" ;;
     stop)     cmd_stop "$@" ;;

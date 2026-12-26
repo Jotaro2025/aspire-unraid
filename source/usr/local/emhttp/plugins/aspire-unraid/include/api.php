@@ -276,6 +276,8 @@ switch ($action) {
             $p['pid'] = $status['pid'] ?? 0;
             $p['git_branch'] = $status['branch'] ?? ($p['git_branch'] ?? '');
             $p['git_commit'] = $status['commit'] ?? '';
+            $p['git_dirty'] = (int)($status['dirty'] ?? 0);
+            $p['env_vars'] = isset($p['env_vars']) && is_array($p['env_vars']) ? $p['env_vars'] : [];
             $p['dashboard_ready'] = $dashboardReady;
             $p['effective_token'] = $token;
             $p['dashboard_url'] = "http://{$host}:{$port}";
@@ -561,6 +563,43 @@ switch ($action) {
         json_response(['ok' => true, 'project' => $updated]);
     }
 
+    case 'save_project_env': {
+        $id = (string)($input['id'] ?? '');
+        $envJson = (string)($input['env_json'] ?? '{}');
+        $decoded = json_decode($envJson, true);
+        if (!is_array($decoded)) {
+            json_response(['ok' => false, 'error' => 'Invalid env_json payload.'], 400);
+        }
+        $cleanEnv = [];
+        foreach ($decoded as $k => $v) {
+            $key = trim((string)$k);
+            if ($key === '') continue;
+            if (!preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/', $key)) {
+                json_response(['ok' => false, 'error' => "环境变量名不合法: {$key}（仅允许字母、数字、下划线，且不能以数字开头）"], 400);
+            }
+            $cleanEnv[$key] = (string)$v;
+        }
+        $projects = aspire_load_projects();
+        $found = false;
+        foreach ($projects as &$p) {
+            if ($p['id'] === $id) {
+                $p['env_vars'] = $cleanEnv;
+                $found = true;
+                break;
+            }
+        }
+        unset($p);
+        if (!$found) {
+            json_response(['ok' => false, 'error' => 'Project not found.'], 404);
+        }
+        aspire_save_projects($projects);
+        aspire_write_project_env_file($id, $cleanEnv);
+        aspire_sync_hub($projects, $cfg);
+        json_response(['ok' => true, 'count' => count($cleanEnv)]);
+    }
+
+    case 'list_branches':
+    case 'checkout_branch':
     case 'pull_project':
     case 'build_project':
     case 'start_project':
@@ -582,7 +621,14 @@ switch ($action) {
             json_response(['ok' => false, 'error' => 'Project not found.'], 404);
         }
 
-        if ($action === 'pull_project') {
+        if ($action === 'list_branches') {
+            $res = aspire_run_script('project.sh', ['branches', $target['path']]);
+            json_response($res);
+        } elseif ($action === 'checkout_branch') {
+            $branch = trim((string)($input['branch'] ?? ''));
+            $res = aspire_run_script('project.sh', ['checkout', $target['path'], $branch]);
+            json_response($res);
+        } elseif ($action === 'pull_project') {
             $res = aspire_run_script('project.sh', ['pull', $target['path']]);
             json_response($res);
         } elseif ($action === 'build_project') {

@@ -1,0 +1,54 @@
+Menu="Dashboard:0"
+Cond="version_compare(parse_ini_file('/etc/unraid-version')['version'],'6.11.9','>')"
+---
+<?PHP
+require_once '/usr/local/emhttp/plugins/aspire-unraid/include/config.php';
+
+$pluginname = 'aspire-unraid';
+$cfg = aspire_load_config();
+$host = aspire_get_unraid_host();
+$projects = aspire_load_projects();
+$hubStatus = aspire_run_script('hub.sh', ['status']);
+$tcStatus = aspire_run_script('toolchain.sh', ['status']);
+
+$hubRunning = !empty($hubStatus['running']);
+$hubPort = (int)($cfg['DEFAULT_DASHBOARD_PORT_BASE'] ?: 18888);
+$token = $cfg['DEFAULT_DASHBOARD_TOKEN'] ?? '';
+$isUnsecured = (($cfg['DASHBOARD_AUTH_MODE'] ?? 'BrowserToken') === 'Unsecured');
+$hubUrl = (!$isUnsecured && $token !== '')
+    ? "http://{$host}:{$hubPort}/login?t=" . rawurlencode($token)
+    : "http://{$host}:{$hubPort}";
+
+$hubCount = 0;
+$standaloneCount = 0;
+foreach ($projects as $p) {
+    if (($p['mode'] ?? 'standalone') === 'hub') {
+        $hubCount++;
+    } else {
+        $standaloneCount++;
+    }
+}
+
+$dotnetVer = htmlspecialchars($tcStatus['dotnet']['version'] ?? '未安装', ENT_QUOTES);
+$aspireVer = htmlspecialchars(preg_replace('/\+.*$/', '', (string)($tcStatus['aspire']['version'] ?? '未安装')), ENT_QUOTES);
+$hubStateHtml = $hubRunning
+    ? "<span style='color:#22c55e;font-weight:700;'>运行中 (:{$hubPort})</span>"
+    : "<span style='opacity:0.7;'>已停止</span>";
+$dashLinkHtml = $hubRunning
+    ? "<a href='" . htmlspecialchars($hubUrl, ENT_QUOTES) . "' target='_blank' rel='noopener' style='color:#ff8c2f;font-weight:600;margin-left:8px;'>打开仪表盘 ↗</a>"
+    : '';
+
+$mytiles[$pluginname]['column2'] =
+<<<EOT
+<tbody title="_(Aspire & .NET 管理)_">
+<tr><td><i class="fa fa-code f32"></i><div class="section">Aspire &amp; .NET<br><span>统一 Hub 与工具链状态</span></div>
+<a href="/Settings/AspireUnraid" title="打开 Aspire & .NET 管理页"><i class="fa fa-fw fa-cog control"></i></a>
+</td></tr>
+<tr><td>
+<span class="w26">统一 Hub</span><span class="w72">{$hubStateHtml}{$dashLinkHtml}</span><br>
+<span class="w26">托管项目</span><span class="w72">一类 Hub: <b>{$hubCount}</b> 个 · 二类独立: <b>{$standaloneCount}</b> 个</span><br>
+<span class="w26">工具链</span><span class="w72">.NET <code>{$dotnetVer}</code> · Aspire <code>{$aspireVer}</code></span>
+</td></tr>
+</tbody>
+EOT;
+?>

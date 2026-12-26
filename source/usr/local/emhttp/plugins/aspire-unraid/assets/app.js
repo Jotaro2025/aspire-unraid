@@ -67,6 +67,54 @@
     document.getElementById('aspire-modal').style.display = 'none';
   });
 
+  // Per-project Environment Variables Modal Editor
+  let editingEnvProjectId = null;
+  function addEnvRow(k = '', v = '') {
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;gap:8px;align-items:center;';
+    row.innerHTML = `
+      <input type="text" class="env-key" placeholder="KEY（如 ASPNETCORE_ENVIRONMENT）" value="${escapeHtml(k)}" style="flex:1;padding:6px 8px;border-radius:5px;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.06);color:inherit;">
+      <input type="text" class="env-val" placeholder="VALUE" value="${escapeHtml(v)}" style="flex:1.4;padding:6px 8px;border-radius:5px;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.06);color:inherit;">
+      <button type="button" class="aspire-btn aspire-btn-sm aspire-btn-danger btn-del-env-row">删</button>
+    `;
+    row.querySelector('.btn-del-env-row').addEventListener('click', () => row.remove());
+    document.getElementById('env-rows').appendChild(row);
+  }
+  function openEnvModal(proj) {
+    editingEnvProjectId = proj.id;
+    document.getElementById('env-modal-title').textContent = `环境变量 — ${proj.name}`;
+    const rowsEl = document.getElementById('env-rows');
+    rowsEl.innerHTML = '';
+    const entries = Object.entries(proj.env_vars || {});
+    if (entries.length === 0) {
+      addEnvRow();
+    } else {
+      entries.forEach(([k, v]) => addEnvRow(k, v));
+    }
+    document.getElementById('aspire-env-modal').style.display = 'flex';
+  }
+  document.getElementById('btn-close-env-modal').addEventListener('click', () => {
+    document.getElementById('aspire-env-modal').style.display = 'none';
+  });
+  document.getElementById('btn-add-env-row').addEventListener('click', () => addEnvRow());
+  document.getElementById('btn-save-env').addEventListener('click', async () => {
+    if (!editingEnvProjectId) return;
+    const envObj = {};
+    document.querySelectorAll('#env-rows > div').forEach((row) => {
+      const k = row.querySelector('.env-key').value.trim();
+      const v = row.querySelector('.env-val').value;
+      if (k) envObj[k] = v;
+    });
+    try {
+      const res = await apiCall('save_project_env', { id: editingEnvProjectId, env_json: JSON.stringify(envObj) });
+      document.getElementById('aspire-env-modal').style.display = 'none';
+      showAlert(`已保存 ${res.count} 条环境变量（Hub 项目请点「同步编排并重载」，独立项目重启后生效）`, 'success');
+      loadProjects();
+    } catch (e) {
+      showAlert('保存环境变量失败: ' + e.message, 'error');
+    }
+  });
+
   // Visual Studio-style Git Clone auto-path derivation
   const cloneUrlInput = document.getElementById('clone-url');
   const clonePathInput = document.getElementById('clone-path');
@@ -293,7 +341,9 @@
       } else {
         hubContainer.innerHTML = hubList
           .map((p) => {
-            const gitInfo = p.git_branch ? `Git: ${escapeHtml(p.git_branch)}${p.git_commit ? ' @ ' + escapeHtml(p.git_commit) : ''}` : '无 Git 信息';
+            const dirtyBadge = p.git_dirty > 0 ? ` · <span style="color:#eab308;">${p.git_dirty} 处未提交</span>` : '';
+            const gitInfo = p.git_branch ? `Git: ${escapeHtml(p.git_branch)}${p.git_commit ? ' @ ' + escapeHtml(p.git_commit) : ''}${dirtyBadge}` : '无 Git 信息';
+            const envCount = Object.keys(p.env_vars || {}).length;
             const entryFile = p.csproj || p.path;
             return `
               <div class="aspire-project-item" data-id="${escapeHtml(p.id)}">
@@ -306,14 +356,15 @@
                   <div class="aspire-project-details">
                     <div>路径: <code>${escapeHtml(p.path)}</code></div>
                     <div>入口项目: <code>${escapeHtml(entryFile)}</code></div>
-                    <div>${gitInfo} ${p.sdk_version ? '· SDK: ' + escapeHtml(p.sdk_version) : ''}</div>
+                    <div>${gitInfo} ${p.sdk_version ? '· SDK: ' + escapeHtml(p.sdk_version) : ''} ${envCount > 0 ? `· 环境变量: <b>${envCount}</b>` : ''}</div>
                   </div>
                 </div>
                 <div class="aspire-project-actions">
                   <button type="button" class="aspire-btn btn-toggle-explicit">${p.explicit_start ? '改为随 Hub 自启' : '改为按需启动'}</button>
+                  <button type="button" class="aspire-btn btn-env">环境变量${envCount > 0 ? ` (${envCount})` : ''}</button>
                   <button type="button" class="aspire-btn btn-redetect">重新检测类型</button>
                   <button type="button" class="aspire-btn btn-build">构建</button>
-                  ${p.git_branch ? `<button type="button" class="aspire-btn btn-pull">Git Pull</button>` : ''}
+                  ${p.git_branch ? `<button type="button" class="aspire-btn btn-pull">Git Pull</button><button type="button" class="aspire-btn btn-branch">切换分支</button>` : ''}
                   <button type="button" class="aspire-btn aspire-btn-danger btn-delete">移出并删除</button>
                 </div>
               </div>
@@ -330,7 +381,9 @@
           .map((p) => {
             const badgeClass = p.running ? (p.dashboard_ready ? 'running' : 'starting') : 'stopped';
             const badgeText = p.running ? (p.dashboard_ready ? '运行中 · 仪表盘就绪' : '启动中...') : '已停止';
-            const gitInfo = p.git_branch ? `Git: ${escapeHtml(p.git_branch)}${p.git_commit ? ' @ ' + escapeHtml(p.git_commit) : ''}` : '无 Git 信息';
+            const dirtyBadge = p.git_dirty > 0 ? ` · <span style="color:#eab308;">${p.git_dirty} 处未提交</span>` : '';
+            const gitInfo = p.git_branch ? `Git: ${escapeHtml(p.git_branch)}${p.git_commit ? ' @ ' + escapeHtml(p.git_commit) : ''}${dirtyBadge}` : '无 Git 信息';
+            const envCount = Object.keys(p.env_vars || {}).length;
             const tokenBadge = p.fixed_token ? '独立固定密钥' : '全局固定密钥';
             return `
               <div class="aspire-project-item" data-id="${escapeHtml(p.id)}">
@@ -344,7 +397,7 @@
                   <div class="aspire-project-details">
                     <div>路径: <code>${escapeHtml(p.path)}</code></div>
                     <div>AppHost: <code>${escapeHtml(p.apphost || '(自动探测)')}</code> · 端口: <code>${p.dashboard_port}</code> · 密钥: <code>${tokenBadge}</code></div>
-                    <div>${gitInfo} ${p.sdk_version ? '· SDK: ' + escapeHtml(p.sdk_version) : ''}</div>
+                    <div>${gitInfo} ${p.sdk_version ? '· SDK: ' + escapeHtml(p.sdk_version) : ''} ${envCount > 0 ? `· 环境变量: <b>${envCount}</b>` : ''}</div>
                   </div>
                 </div>
                 <div class="aspire-project-actions">
@@ -355,9 +408,10 @@
                       : `<button type="button" class="aspire-btn aspire-btn-primary btn-start">启动</button>`
                   }
                   <button type="button" class="aspire-btn btn-toggle-autostart">${p.auto_start ? '自启: 开' : '自启: 关'}</button>
+                  <button type="button" class="aspire-btn btn-env">环境变量${envCount > 0 ? ` (${envCount})` : ''}</button>
                   <button type="button" class="aspire-btn btn-redetect">重新检测类型</button>
                   <button type="button" class="aspire-btn btn-build">构建</button>
-                  ${p.git_branch ? `<button type="button" class="aspire-btn btn-pull">Git Pull</button>` : ''}
+                  ${p.git_branch ? `<button type="button" class="aspire-btn btn-pull">Git Pull</button><button type="button" class="aspire-btn btn-branch">切换分支</button>` : ''}
                   <button type="button" class="aspire-btn btn-logs">日志</button>
                   <button type="button" class="aspire-btn btn-edit-key">端口/密钥</button>
                   <button type="button" class="aspire-btn aspire-btn-danger btn-delete">移除</button>
@@ -378,6 +432,23 @@
             const el = item.querySelector(sel);
             if (el) el.addEventListener('click', fn);
           };
+
+          bind('.btn-env', () => openEnvModal(proj));
+
+          bind('.btn-branch', async () => {
+            try {
+              const res = await apiCall('list_branches', { id });
+              const listStr = (res.branches || '').split('\n').filter(Boolean).join(', ');
+              const targetBranch = prompt(`当前分支: ${res.current || '?'}\n可选本地分支: ${listStr || '(无)'}\n\n输入要切换的分支名:`, res.current || '');
+              if (!targetBranch || targetBranch.trim() === res.current) return;
+              const co = await apiCall('checkout_branch', { id, branch: targetBranch.trim() });
+              showAlert(`已切换「${proj.name}」到分支 ${co.branch} @ ${co.commit}`, 'success');
+              loadProjects();
+            } catch (e) {
+              showAlert('切换分支失败: ' + e.message, 'error');
+              if (e.log) openLogModal('Git Checkout 日志', e.log);
+            }
+          });
 
           bind('.btn-redetect', async () => {
             try {
