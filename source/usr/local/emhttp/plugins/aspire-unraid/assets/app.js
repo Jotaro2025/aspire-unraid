@@ -117,6 +117,9 @@
     document.getElementById('delete-modal-desc').innerHTML =
       `确认从插件列表中移除 <strong>${escapeHtml(proj.name)}</strong>？<br>源码路径：<code>${escapeHtml(proj.path)}</code>`;
     document.getElementById('delete-modal-files').checked = false;
+    document.getElementById('delete-modal-reload-hub').checked = false;
+    const isHubRunning = (proj.mode || 'standalone') === 'hub' && !!proj.hub_running;
+    document.getElementById('delete-modal-reload-wrap').style.display = isHubRunning ? 'block' : 'none';
     document.getElementById('aspire-delete-modal').style.display = 'flex';
   }
   function closeDeleteModal() {
@@ -129,12 +132,22 @@
     if (!deletingProject) return;
     const proj = deletingProject;
     const deleteFiles = document.getElementById('delete-modal-files').checked;
+    const reloadHub = document.getElementById('delete-modal-reload-hub').checked;
     closeDeleteModal();
     try {
-      await apiCall('delete_project', { id: proj.id, delete_files: deleteFiles });
-      showAlert(`已移除项目 "${proj.name}"${deleteFiles ? '（已删除源码目录，数据目录已保留）' : '（源码与数据目录均已保留）'}`, 'success');
+      const res = await apiCall('delete_project', { id: proj.id, delete_files: deleteFiles, reload_hub: reloadHub });
+      let extra = deleteFiles ? '（源码已删，数据目录保留）' : '（源码与数据目录保留）';
+      if (res.hub_stopped) {
+        extra += '，已自动停止空闲的统一 Hub';
+      } else if (res.hub_reloaded) {
+        extra += '，已重载统一 Hub';
+      } else if (res.reload_pending) {
+        extra += '，其他 Hub 项目未受中断（需要时可点「同步编排并重载」刷新仪表盘）';
+      }
+      showAlert(`已移除项目 "${proj.name}"${extra}`, 'success');
       loadProjects();
       loadHubStatus();
+      if (res.hub_reloaded) setTimeout(loadHubStatus, 5000);
     } catch (e) {
       showAlert('移除失败: ' + e.message, 'error');
     }
@@ -380,14 +393,18 @@
     try {
       const res = await apiCall('hub_status');
       const badge = document.getElementById('hub-badge');
+      const pendingBadge = document.getElementById('hub-pending-badge');
       const meta = document.getElementById('hub-meta');
       const btnDash = document.getElementById('btn-hub-dashboard');
       const btnStart = document.getElementById('btn-hub-start');
       const btnStop = document.getElementById('btn-hub-stop');
+      const btnRestart = document.getElementById('btn-hub-restart');
 
       if (res.running) {
         badge.className = 'aspire-badge ' + (res.dashboard_ready ? 'running' : 'starting');
         badge.textContent = res.dashboard_ready ? 'Hub 运行中 · 仪表盘就绪' : 'Hub 启动中...';
+        pendingBadge.style.display = res.reload_pending ? 'inline-block' : 'none';
+        btnRestart.className = res.reload_pending ? 'aspire-btn aspire-btn-primary' : 'aspire-btn aspire-btn-secondary';
         btnDash.href = res.dashboard_login_url;
         btnDash.style.display = 'inline-flex';
         btnStart.style.display = 'none';
@@ -395,6 +412,8 @@
       } else {
         badge.className = 'aspire-badge stopped';
         badge.textContent = 'Hub 已停止';
+        pendingBadge.style.display = 'none';
+        btnRestart.className = 'aspire-btn aspire-btn-secondary';
         btnDash.style.display = 'none';
         btnStart.style.display = 'inline-flex';
         btnStop.style.display = 'none';
@@ -703,13 +722,12 @@
       const res = await apiCall('clone_project', payload);
       const p = res.project;
       const cat = p.mode === 'hub' ? '一类 · 统一 Hub 聚合托管' : '二类 · 独立聚合项目';
-      const reloadHint = res.hub_reloaded ? '，并已自动重载统一 Hub 仪表盘！' : '';
+      const reloadHint = res.reload_pending ? '（其他 Hub 项目未中断，请按需点击「同步编排并重载」刷新仪表盘）' : '';
       showAlert(`克隆成功！「${p.name}」自动识别为【${p.project_type_label || p.project_type}】，已归入【${cat}】${reloadHint}`, 'success');
       e.target.reset();
       clonePathManuallyEdited = false;
       loadProjects();
       loadHubStatus();
-      if (res.hub_reloaded) setTimeout(loadHubStatus, 5000);
       document.querySelector('.aspire-tab[data-tab="projects"]').click();
     } catch (err) {
       showAlert('克隆失败: ' + err.message, 'error');

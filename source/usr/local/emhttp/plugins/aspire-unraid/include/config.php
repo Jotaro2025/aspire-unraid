@@ -347,6 +347,18 @@ function aspire_sync_hub(array $projects, array $cfg): array {
     ];
 }
 
+function aspire_is_hub_reload_pending(array $cfg): bool {
+    $pidFile = '/var/run/' . ASPIRE_PLUGIN_NAME . '/hub.pid';
+    if (!is_file($pidFile)) {
+        return false;
+    }
+    $pidMtime = (int)@filemtime($pidFile);
+    $hubDir = rtrim($cfg['APPDATA_DIR'], '/') . '/hub';
+    $csMtime = (int)@filemtime($hubDir . '/apphost.cs');
+    $runMtime = (int)@filemtime($hubDir . '/apphost.run.json');
+    return ($csMtime > $pidMtime) || ($runMtime > $pidMtime);
+}
+
 function aspire_reload_hub_if_running(array $cfg): bool {
     $st = aspire_run_script('hub.sh', ['status']);
     if (empty($st['running'])) {

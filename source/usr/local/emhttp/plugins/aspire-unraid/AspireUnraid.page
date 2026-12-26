@@ -49,7 +49,10 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
           <h3>一类 · 统一 Hub 聚合托管（独立小项目集合）</h3>
           <span id="hub-meta" class="aspire-muted">正在检测 Hub 状态...</span>
         </div>
-        <span id="hub-badge" class="aspire-badge stopped">检测中</span>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span id="hub-pending-badge" class="aspire-badge starting" style="display:none;">编排已变更 · 待重载生效</span>
+          <span id="hub-badge" class="aspire-badge stopped">检测中</span>
+        </div>
       </div>
       <div class="aspire-project-actions" id="hub-actions" style="margin-bottom:14px;">
         <a id="btn-hub-dashboard" href="#" target="_blank" rel="noopener" class="aspire-btn aspire-btn-success" style="display:none;">打开统一 Aspire 仪表盘 ↗</a>
@@ -602,10 +605,16 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
       </div>
       <div style="padding:16px;">
         <p id="delete-modal-desc" style="margin:0 0 12px 0;font-size:13px;line-height:1.6;"></p>
-        <div class="aspire-field aspire-checkbox" style="margin-bottom:14px;">
+        <div class="aspire-field aspire-checkbox" style="margin-bottom:10px;">
           <label>
             <input type="checkbox" id="delete-modal-files">
             同时删除磁盘上的源码目录（<code>projects/...</code>）
+          </label>
+        </div>
+        <div class="aspire-field aspire-checkbox" id="delete-modal-reload-wrap" style="margin-bottom:14px;display:none;">
+          <label>
+            <input type="checkbox" id="delete-modal-reload-hub">
+            立即重载统一 Hub 使仪表盘立即更新（会短暂重启其他运行中的 Hub 项目）
           </label>
         </div>
         <p class="aspire-muted" style="margin:0 0 16px 0;">注：独立的持久化业务数据目录（<code>APP_DATA_DIR</code>）将始终保留，不会被删除。</p>

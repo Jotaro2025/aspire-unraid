@@ -249,9 +249,11 @@ switch ($action) {
         $ready = $running ? aspire_probe_port($port) : false;
 
         $isUnsecured = (($cfg['DASHBOARD_AUTH_MODE'] ?? 'BrowserToken') === 'Unsecured');
+        $reloadPending = $running ? aspire_is_hub_reload_pending($cfg) : false;
         json_response([
             'ok' => true,
             'running' => $running,
+            'reload_pending' => $reloadPending,
             'pid' => $st['pid'] ?? 0,
             'hub_dir' => $st['hub_dir'] ?? (rtrim($cfg['APPDATA_DIR'], '/') . '/hub'),
             'apphost_exists' => !empty($st['apphost_exists']),
@@ -473,9 +475,8 @@ switch ($action) {
         $projects[] = $project;
         aspire_save_projects($projects);
         aspire_sync_hub($projects, $cfg);
-        $hubReloaded = aspire_reload_hub_if_running($cfg);
 
-        json_response(['ok' => true, 'project' => $project, 'hub_reloaded' => $hubReloaded, 'log' => $res['log'] ?? '']);
+        json_response(['ok' => true, 'project' => $project, 'reload_pending' => aspire_is_hub_reload_pending($cfg), 'log' => $res['log'] ?? '']);
     }
 
     case 'clone_project': {
@@ -529,13 +530,11 @@ switch ($action) {
         ];
         $projects[] = $project;
         aspire_save_projects($projects);
-        $hubReloaded = false;
         if ($mode === 'hub') {
             aspire_sync_hub($projects, $cfg);
-            $hubReloaded = aspire_reload_hub_if_running($cfg);
         }
 
-        json_response(['ok' => true, 'project' => $project, 'hub_reloaded' => $hubReloaded, 'log' => $res['log'] ?? '']);
+        json_response(['ok' => true, 'project' => $project, 'reload_pending' => ($mode === 'hub' && aspire_is_hub_reload_pending($cfg)), 'log' => $res['log'] ?? '']);
     }
 
     case 'import_project': {
@@ -575,13 +574,11 @@ switch ($action) {
         ];
         $projects[] = $project;
         aspire_save_projects($projects);
-        $hubReloaded = false;
         if ($mode === 'hub') {
             aspire_sync_hub($projects, $cfg);
-            $hubReloaded = aspire_reload_hub_if_running($cfg);
         }
 
-        json_response(['ok' => true, 'project' => $project, 'hub_reloaded' => $hubReloaded]);
+        json_response(['ok' => true, 'project' => $project, 'reload_pending' => ($mode === 'hub' && aspire_is_hub_reload_pending($cfg))]);
     }
 
     case 'update_project': {
@@ -618,8 +615,7 @@ switch ($action) {
         }
         aspire_save_projects($projects);
         aspire_sync_hub($projects, $cfg);
-        $hubReloaded = aspire_reload_hub_if_running($cfg);
-        json_response(['ok' => true, 'hub_reloaded' => $hubReloaded]);
+        json_response(['ok' => true, 'reload_pending' => aspire_is_hub_reload_pending($cfg)]);
     }
 
     case 'redetect_project': {
@@ -650,8 +646,7 @@ switch ($action) {
         }
         aspire_save_projects($projects);
         aspire_sync_hub($projects, $cfg);
-        $hubReloaded = aspire_reload_hub_if_running($cfg);
-        json_response(['ok' => true, 'project' => $updated, 'hub_reloaded' => $hubReloaded]);
+        json_response(['ok' => true, 'project' => $updated, 'reload_pending' => aspire_is_hub_reload_pending($cfg)]);
     }
 
     case 'save_project_env': {
@@ -686,8 +681,7 @@ switch ($action) {
         aspire_save_projects($projects);
         aspire_write_project_env_file($id, $cleanEnv);
         aspire_sync_hub($projects, $cfg);
-        $hubReloaded = aspire_reload_hub_if_running($cfg);
-        json_response(['ok' => true, 'count' => count($cleanEnv), 'hub_reloaded' => $hubReloaded]);
+        json_response(['ok' => true, 'count' => count($cleanEnv), 'reload_pending' => aspire_is_hub_reload_pending($cfg)]);
     }
 
     case 'list_branches':
@@ -751,17 +745,53 @@ switch ($action) {
             $res = aspire_run_script('project.sh', ['logs', $target['id'], $lines]);
             json_response($res);
         } elseif ($action === 'delete_project') {
-            aspire_run_script('project.sh', ['stop', $target['id']]);
+            $wasHub = (($target['mode'] ?? 'standalone') === 'hub');
             $deleteFiles = (!empty($input['delete_files']) && $input['delete_files'] !== 'false');
+            $reloadHub = (!empty($input['reload_hub']) && $input['reload_hub'] !== 'false');
+
+            // Count remaining Hub projects after removal
+            $remainingHub = 0;
+            foreach ($projects as $idx => $item) {
+                if ($idx !== $targetIndex && ($item['mode'] ?? 'standalone') === 'hub') {
+                    $remainingHub++;
+                }
+            }
+
+            if (!$wasHub) {
+                aspire_run_script('project.sh', ['stop', $target['id']]);
+            } elseif ($remainingHub === 0 || $reloadHub) {
+                // Stop Hub first when removing last Hub project or when user explicitly requested immediate reload
+                aspire_run_script('hub.sh', ['stop']);
+            }
+
             if ($deleteFiles && !empty($target['path']) && strpos($target['path'], '/mnt/') === 0 && is_dir($target['path'])) {
                 exec('rm -rf ' . escapeshellarg($target['path']));
             }
-            $wasHub = (($target['mode'] ?? 'standalone') === 'hub');
+
+            aspire_write_project_env_file($target['id'], []);
             array_splice($projects, $targetIndex, 1);
             aspire_save_projects($projects);
             aspire_sync_hub($projects, $cfg);
-            $hubReloaded = $wasHub ? aspire_reload_hub_if_running($cfg) : false;
-            json_response(['ok' => true, 'hub_reloaded' => $hubReloaded]);
+
+            $hubReloaded = false;
+            $hubStopped = ($wasHub && $remainingHub === 0);
+            if ($wasHub && $remainingHub > 0 && $reloadHub) {
+                $res = aspire_run_script('hub.sh', [
+                    'start',
+                    (string)($cfg['DEFAULT_DASHBOARD_PORT_BASE'] ?: '18888'),
+                    $cfg['DEFAULT_DASHBOARD_TOKEN'] ?? '',
+                    $cfg['DASHBOARD_BIND_HOST'] ?? '0.0.0.0',
+                    $cfg['ALLOW_UNSECURED_TRANSPORT'] ?? 'true',
+                ]);
+                $hubReloaded = !empty($res['ok']);
+            }
+
+            json_response([
+                'ok' => true,
+                'hub_stopped' => $hubStopped,
+                'hub_reloaded' => $hubReloaded,
+                'reload_pending' => (!$hubStopped && !$hubReloaded && $wasHub && aspire_is_hub_reload_pending($cfg)),
+            ]);
         }
         break;
     }
