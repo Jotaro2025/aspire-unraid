@@ -137,17 +137,33 @@ function aspire_run_script(string $script, array $args = []): array {
     foreach ($args as $arg) {
         $cmd .= ' ' . escapeshellarg((string)$arg);
     }
-    $output = [];
-    $exitCode = 0;
-    exec($cmd . ' 2>&1', $output, $exitCode);
-    $raw = trim(implode("\n", $output));
-    $decoded = json_decode($raw, true);
+    $descriptors = [
+        0 => ['pipe', 'r'],
+        1 => ['pipe', 'w'],
+        2 => ['pipe', 'w'],
+    ];
+    $proc = proc_open($cmd, $descriptors, $pipes);
+    if (!is_resource($proc)) {
+        return ['ok' => false, 'error' => 'Failed to start script process.'];
+    }
+    fclose($pipes[0]);
+    $stdout = trim((string)stream_get_contents($pipes[1]));
+    $stderr = trim((string)stream_get_contents($pipes[2]));
+    fclose($pipes[1]);
+    fclose($pipes[2]);
+    $exitCode = proc_close($proc);
+
+    $decoded = json_decode($stdout, true);
     if (is_array($decoded)) {
+        if ($stderr !== '' && empty($decoded['stderr'])) {
+            $decoded['stderr'] = $stderr;
+        }
         return $decoded;
     }
     return [
         'ok' => ($exitCode === 0),
-        'raw' => $raw,
-        'error' => ($exitCode !== 0) ? ($raw ?: "Script exited with code {$exitCode}") : null,
+        'raw' => $stdout,
+        'stderr' => $stderr,
+        'error' => ($exitCode !== 0) ? ($stderr ?: $stdout ?: "Script exited with code {$exitCode}") : null,
     ];
 }

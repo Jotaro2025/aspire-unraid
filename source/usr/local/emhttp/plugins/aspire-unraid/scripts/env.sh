@@ -68,9 +68,9 @@ fi
 export PATH="${DOTNETUP_BIN_DIR}:${DOTNET_INSTALL_DIR}:${ASPIRE_HOME_DIR}/bin:${DOTNET_CLI_HOME_DIR}/.dotnet/tools:${PATH}"
 
 ensure_directories() {
-    mkdir -p "${BOOT_CFG_DIR}" "${RUN_DIR}"
-    # Only create appdata directories when the Unraid array (/mnt/user) is mounted
-    if [ -d "/mnt/user" ]; then
+    mkdir -p "${BOOT_CFG_DIR}" "${RUN_DIR}" 2>/dev/null || true
+    # Only create appdata directories when the target parent (/mnt/...) is mounted
+    if [ -d "/mnt/user" ] || [ -d "$(dirname "${APPDATA_DIR}")" ]; then
         mkdir -p \
             "${APPDATA_DIR}" \
             "${PROJECTS_DIR}" \
@@ -86,10 +86,11 @@ ensure_directories() {
             "${LOGS_DIR}" \
             "${GIT_CONFIG_DIR}" \
             "${GIT_SSH_DIR}" \
-            "${PACKAGES_CACHE_DIR}"
+            "${PACKAGES_CACHE_DIR}" 2>/dev/null || return 1
         chmod 700 "${GIT_CONFIG_DIR}" "${GIT_SSH_DIR}" 2>/dev/null || true
         touch "${GIT_CONFIG_GLOBAL}" 2>/dev/null || true
     fi
+    return 0
 }
 
 is_array_started() {
