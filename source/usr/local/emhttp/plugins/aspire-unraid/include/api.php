@@ -878,14 +878,31 @@ switch ($action) {
             if (!empty($ins['ok']) && !empty($ins['config']) && is_array($ins['config'])) {
                 $inspected = true;
                 $ic = $ins['config'];
-                if (empty($dockerPorts) && !empty($ic['ExposedPorts']) && is_array($ic['ExposedPorts'])) {
+                if (empty($dockerPorts)) {
                     $detectedCPorts = [];
-                    foreach (array_keys($ic['ExposedPorts']) as $epKey) {
-                        if (preg_match('/^(\d+)/', (string)$epKey, $pm)) {
-                            $detectedCPorts[] = (int)$pm[1];
+                    if (!empty($ic['ExposedPorts']) && is_array($ic['ExposedPorts'])) {
+                        foreach (array_keys($ic['ExposedPorts']) as $epKey) {
+                            if (preg_match('/^(\d+)/', (string)$epKey, $pm)) {
+                                $detectedCPorts[] = (int)$pm[1];
+                            }
                         }
                     }
-                    $dockerPorts = aspire_build_default_docker_ports($detectedCPorts, $projects, $cfg);
+                    // Fallback: inspect ASPNETCORE_HTTP_PORTS / PORT in image Env (common in .NET 8+/Node/Go images)
+                    if (empty($detectedCPorts) && !empty($ic['Env']) && is_array($ic['Env'])) {
+                        foreach ($ic['Env'] as $envLine) {
+                            if (preg_match('/^(ASPNETCORE_HTTP_PORTS|ASPNETCORE_HTTPS_PORTS|PORT)=([0-9;,\s]+)$/i', (string)$envLine, $em)) {
+                                foreach (preg_split('/[;,\s]+/', $em[2]) as $pStr) {
+                                    $pNum = (int)$pStr;
+                                    if ($pNum >= 1 && $pNum <= 65535 && !in_array($pNum, $detectedCPorts, true)) {
+                                        $detectedCPorts[] = $pNum;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (!empty($detectedCPorts)) {
+                        $dockerPorts = aspire_build_default_docker_ports($detectedCPorts, $projects, $cfg);
+                    }
                 }
                 if (empty($dockerVolumes) && !empty($ic['Volumes']) && is_array($ic['Volumes'])) {
                     $dockerVolumes = aspire_build_default_docker_volumes(array_keys($ic['Volumes']), $dataDir);

@@ -8,7 +8,7 @@
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "8e6b1f080aba0e67201fe5f51f215727">
+<!ENTITY pkgMD5      "4d129fe91ef89bd48080680a26891853">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,10 @@
         icon="code">
 
 <CHANGES>
+###2026.12.27
+- Full Docker project support: Git + Dockerfile (AddDockerfile), prebuilt Docker images (AddContainer with one-click presets &amp; auto-inspect), and Docker Compose stacks (paste YAML, online editor, auto .env bootstrap, per-service status &amp; pull/rebuild).
+- Hub cross-service references (WithReference + WaitFor) verified on Aspire 17.0.2, live Docker CPU/Memory stats, Docker disk usage &amp; safe image/builder prune.
+- Added bulk .env paste parser, auto-scan PROJECTS_DIR for unregistered projects, quick type/running filter pills, container shell command copy, and JSON backup/restore.
 ###2026.12.26
 - Initial research release of Aspire &amp; .NET Toolchain Manager for Unraid.
 - Supports dotnetup SDK version management, Aspire CLI, and Git installation on persistent Unraid appdata storage.

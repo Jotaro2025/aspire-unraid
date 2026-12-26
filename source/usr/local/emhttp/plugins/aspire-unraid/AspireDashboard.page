@@ -21,17 +21,29 @@ $hubUrl = (!$isUnsecured && $token !== '')
     : "http://{$host}:{$hubPort}";
 
 $hubCount = 0;
+$dockerCount = 0;
 $standaloneCount = 0;
 $standaloneRunning = 0;
 foreach ($projects as $p) {
+    $pType = $p['project_type'] ?? '';
+    if (in_array($pType, ['docker-dockerfile', 'docker-image', 'docker-compose'], true)) {
+        $dockerCount++;
+    }
     if (($p['mode'] ?? 'standalone') === 'hub') {
         $hubCount++;
     } else {
         $standaloneCount++;
-        $spidFile = '/var/run/' . ASPIRE_PLUGIN_NAME . '/' . ($p['id'] ?? '') . '.pid';
-        $spid = is_file($spidFile) ? (int)trim((string)@file_get_contents($spidFile)) : 0;
-        if ($spid > 0 && is_dir("/proc/{$spid}")) {
-            $standaloneRunning++;
+        if ($pType === 'docker-compose') {
+            $compFile = '/var/run/' . ASPIRE_PLUGIN_NAME . '/' . ($p['id'] ?? '') . '.compose';
+            if (is_file($compFile)) {
+                $standaloneRunning++;
+            }
+        } else {
+            $spidFile = '/var/run/' . ASPIRE_PLUGIN_NAME . '/' . ($p['id'] ?? '') . '.pid';
+            $spid = is_file($spidFile) ? (int)trim((string)@file_get_contents($spidFile)) : 0;
+            if ($spid > 0 && is_dir("/proc/{$spid}")) {
+                $standaloneRunning++;
+            }
         }
     }
 }
@@ -44,16 +56,17 @@ $dashLinkHtml = $hubRunning
     ? "<a href='" . htmlspecialchars($hubUrl, ENT_QUOTES) . "' target='_blank' rel='noopener' style='color:#ff8c2f;font-weight:600;margin-left:8px;'>打开仪表盘 ↗</a>"
     : '';
 $appdataDir = htmlspecialchars($cfg['APPDATA_DIR'], ENT_QUOTES);
+$dockerSummary = $dockerCount > 0 ? "（含 Docker <b>{$dockerCount}</b>）" : '';
 
 $mytiles[$pluginname]['column2'] =
 <<<EOT
 <tbody title="_(Aspire & .NET 管理)_">
-<tr><td><i class="fa fa-code f32"></i><div class="section">Aspire &amp; .NET<br><span>统一 Hub 与项目托管</span></div>
+<tr><td><i class="fa fa-code f32"></i><div class="section">Aspire &amp; .NET<br><span>统一 Hub · Docker · Compose 托管</span></div>
 <a href="/Settings/AspireUnraid" title="打开 Aspire & .NET 管理页"><i class="fa fa-fw fa-cog control"></i></a>
 </td></tr>
 <tr><td>
 <span class="w26">统一 Hub</span><span class="w72">{$hubStateHtml}{$dashLinkHtml}</span><br>
-<span class="w26">托管项目</span><span class="w72">一类 Hub: <b>{$hubCount}</b> 个 · 二类独立: <b>{$standaloneRunning}/{$standaloneCount}</b> 运行中</span><br>
+<span class="w26">托管项目</span><span class="w72">一类 Hub: <b>{$hubCount}</b> 个 · 二类独立: <b>{$standaloneRunning}/{$standaloneCount}</b> 运行中{$dockerSummary}</span><br>
 <span class="w26">数据路径</span><span class="w72"><code>{$appdataDir}</code></span>
 </td></tr>
 </tbody>
