@@ -934,6 +934,11 @@ cmd_compose_start() {
         echo "============================================================"
     } > "${log_file}"
 
+    if [ "${rebuild}" = "true" ]; then
+        echo "[$(date -Iseconds)] Pulling latest images (ignoring locally built services)..." >> "${log_file}"
+        (cd "${target_dir}" && run_compose -p "${comp_proj}" -f "${compose_file}" pull --ignore-buildable) >> "${log_file}" 2>&1 || true
+    fi
+
     if (cd "${target_dir}" && run_compose "${args[@]}") >> "${log_file}" 2>&1; then
         printf '%s\n%s\n' "${target_dir}" "${compose_file}" > "${track_file}"
         echo "{\"ok\":true,\"project\":\"$(json_escape "${comp_proj}")\",\"log\":\"$(json_escape "$(tail -n 60 "${log_file}")")\"}"
@@ -1017,6 +1022,16 @@ cmd_docker_rm() {
     echo "{\"ok\":true,\"removed\":\"$(json_escape "${container_name}")\"}"
 }
 
+cmd_docker_stats() {
+    if ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then
+        echo '{"ok":true,"stats":""}'
+        exit 0
+    fi
+    local raw
+    raw="$(docker stats --no-stream --format '{{.Name}}|{{.CPUPerc}}|{{.MemUsage}}' 2>/dev/null || true)"
+    echo "{\"ok\":true,\"stats\":\"$(json_escape "${raw}")\"}"
+}
+
 cmd_compose_logs() {
     local project_id="${1:-}"
     local target_dir="${2:-}"
@@ -1086,6 +1101,7 @@ case "${ACTION}" in
     detect)         cmd_detect "$@" ;;
     inspect-image)  cmd_inspect_image "$@" ;;
     docker-rm)      cmd_docker_rm "$@" ;;
+    docker-stats)   cmd_docker_stats ;;
     compose-start)  cmd_compose_start "$@" ;;
     compose-stop)   cmd_compose_stop "$@" ;;
     compose-status) cmd_compose_status "$@" ;;

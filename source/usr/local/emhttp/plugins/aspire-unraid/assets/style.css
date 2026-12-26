@@ -317,6 +317,17 @@
   margin: 8px 0 4px 0;
 }
 
+.aspire-filter-pills {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+#aspire-app .aspire-filter-pills button.active {
+  background: #ff8c2f !important;
+  border-color: #ff8c2f !important;
+  color: #fff !important;
+}
+
 .aspire-hub-card {
   border-color: rgba(255, 140, 47, 0.45);
 }

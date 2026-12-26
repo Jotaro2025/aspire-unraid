@@ -400,6 +400,8 @@ function aspire_sync_hub(array $projects, array $cfg): array {
 
     $usedNames = [];
     $hubProjects = [];
+    $idToVar = [];
+    $pendingRefs = [];
     $lanIp = aspire_get_unraid_host();
     $escapedLanIp = str_replace(['\\', '"'], ['\\\\', '\\"'], $lanIp);
     foreach ($projects as $p) {
@@ -562,6 +564,13 @@ function aspire_sync_hub(array $projects, array $cfg): array {
             }
             $lines[] = $stmt;
             $lines[] = "";
+            $idToVar[$p['id']] = $varName;
+            if (!empty($p['hub_references']) && is_array($p['hub_references'])) {
+                $pendingRefs[$p['id']] = [
+                    'refs' => $p['hub_references'],
+                    'wait_for' => !array_key_exists('hub_wait_for', $p) || !empty($p['hub_wait_for']),
+                ];
+            }
             $hubProjects[] = ['id' => $p['id'], 'resource' => $resName, 'path' => $targetPath, 'type' => $projType];
             continue;
         }
@@ -660,7 +669,43 @@ function aspire_sync_hub(array $projects, array $cfg): array {
         }
         $lines[] = $stmt;
         $lines[] = "";
+        $idToVar[$p['id']] = $varName;
+        if (!empty($p['hub_references']) && is_array($p['hub_references'])) {
+            $pendingRefs[$p['id']] = [
+                'refs' => $p['hub_references'],
+                'wait_for' => !array_key_exists('hub_wait_for', $p) || !empty($p['hub_wait_for']),
+            ];
+        }
         $hubProjects[] = ['id' => $p['id'], 'resource' => $resName, 'path' => $targetPath, 'disable_proxy' => $disableProxy];
+    }
+
+    // Second pass: wire cross-service Aspire references (WithReference + optional WaitFor)
+    if (!empty($pendingRefs)) {
+        $lines[] = "// Cross-service Aspire references (service discovery, startup ordering & Dashboard topology)";
+        foreach ($pendingRefs as $srcId => $refCfg) {
+            if (!isset($idToVar[$srcId])) continue;
+            $srcVar = $idToVar[$srcId];
+            $refIds = is_array($refCfg['refs'] ?? null) ? $refCfg['refs'] : [];
+            $waitFor = !empty($refCfg['wait_for']);
+            $validTargets = [];
+            foreach ($refIds as $refId) {
+                $refId = (string)$refId;
+                if ($refId !== $srcId && isset($idToVar[$refId])) {
+                    $validTargets[] = $idToVar[$refId];
+                }
+            }
+            if (!empty($validTargets)) {
+                $chain = $srcVar;
+                foreach ($validTargets as $tv) {
+                    $chain .= ".WithReference({$tv})";
+                    if ($waitFor) {
+                        $chain .= ".WaitFor({$tv})";
+                    }
+                }
+                $lines[] = $chain . ";";
+            }
+        }
+        $lines[] = "";
     }
 
     $lines[] = "builder.Build().Run();";
@@ -769,4 +814,28 @@ function aspire_write_project_env_file(string $projectId, array $envVars): void 
     }
     file_put_contents($file, implode("\n", $lines) . "\n", LOCK_EX);
     @chmod($file, 0600);
+}
+
+function aspire_sync_compose_dotenv(string $projectDir, array $envVars): void {
+    if ($projectDir === '' || strpos($projectDir, '/mnt/') !== 0 || !is_dir($projectDir)) {
+        return;
+    }
+    $dotEnv = rtrim($projectDir, '/') . '/.env';
+    if (empty($envVars)) {
+        return;
+    }
+    $lines = ["# Auto-synced by aspire-unraid"];
+    foreach ($envVars as $k => $v) {
+        $key = trim((string)$k);
+        if (!preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/', $key)) {
+            continue;
+        }
+        $val = str_replace(["\r", "\n"], ['', ''], (string)$v);
+        if (preg_match('/[\s#"\'=]/', $val)) {
+            $val = '"' . str_replace(['\\', '"'], ['\\\\', '\\"'], $val) . '"';
+        }
+        $lines[] = "{$key}={$val}";
+    }
+    @file_put_contents($dotEnv, implode("\n", $lines) . "\n", LOCK_EX);
+    @chmod($dotEnv, 0600);
 }

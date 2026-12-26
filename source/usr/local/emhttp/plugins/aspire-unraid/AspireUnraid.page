@@ -90,7 +90,15 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
           <h4>已接入 Hub 的小项目</h4>
           <span id="hub-projects-summary" class="aspire-muted">加载中...</span>
         </div>
-        <input type="text" id="projects-search" class="aspire-search-input" placeholder="筛选项目名 / 类型 / 分支...">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div class="aspire-filter-pills" id="projects-filter-pills">
+            <button type="button" class="aspire-btn aspire-btn-sm active" data-filter="all">全部</button>
+            <button type="button" class="aspire-btn aspire-btn-sm" data-filter="dotnet">.NET</button>
+            <button type="button" class="aspire-btn aspire-btn-sm" data-filter="docker">Docker</button>
+            <button type="button" class="aspire-btn aspire-btn-sm" data-filter="running">运行中</button>
+          </div>
+          <input type="text" id="projects-search" class="aspire-search-input" placeholder="筛选项目名 / 镜像 / 类型 / 分支...">
+        </div>
       </div>
       <div id="hub-projects-list" class="aspire-project-list">
         <div class="aspire-empty">正在获取 Hub 项目列表...</div>
@@ -188,7 +196,8 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
               <optgroup label="一类 · Docker 容器（免 Unraid 模板，接入统一 Hub）">
                 <option value="docker-image" data-mode="docker-image">docker-image — 现成 Docker 镜像（自动探测端口与数据卷）</option>
               </optgroup>
-              <optgroup label="二类 · 独立聚合项目（自带 AppHost，通过 aspire new 创建）">
+              <optgroup label="二类 · 独立聚合项目（自带 AppHost / Docker Compose）">
+                <option value="docker-compose" data-mode="docker-compose">docker-compose — 直接粘贴 docker-compose.yml 创建多容器项目</option>
                 <option value="aspire-starter" data-mode="standalone">aspire-starter — C# 完整 Aspire 解决方案</option>
                 <option value="aspire-empty" data-mode="standalone">aspire-empty — C# 空 Aspire AppHost</option>
                 <option value="aspire-ts-starter" data-mode="standalone">aspire-ts-starter — TypeScript + React</option>
@@ -211,6 +220,11 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
               <button type="button" class="aspire-btn aspire-btn-sm btn-docker-preset" data-preset="openwebui">OpenWebUI</button>
             </div>
             <small class="aspire-hint">自动拉取并检查镜像 <code>EXPOSE</code> 端口与 <code>VOLUME</code> 卷，自动避开 Unraid 80/443 并挂载到 <code>APP_DATA_DIR</code>。</small>
+          </div>
+          <div class="aspire-field" id="new-compose-yaml-wrap" style="display:none;">
+            <label><code>docker-compose.yml</code> 内容 *</label>
+            <textarea id="new-compose-yaml" name="compose_yaml" class="aspire-textarea" rows="8" placeholder="services:&#10;  app:&#10;    image: nginx:alpine&#10;    ports:&#10;      - &quot;8080:80&quot;&#10;    volumes:&#10;      - ${APP_DATA_DIR}/html:/usr/share/nginx/html"></textarea>
+            <small class="aspire-hint">支持直接使用 <code>${APP_DATA_DIR}</code> 变量，创建后可在卡片中随时在线编辑或配置环境变量。</small>
           </div>
           <div class="aspire-field">
             <label id="new-name-label">项目名称 *</label>
@@ -268,8 +282,9 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
 
     <!-- Import Existing Directory -->
     <div class="aspire-card" style="margin-top:16px;">
-      <div class="aspire-card-header">
+      <div class="aspire-card-header" style="flex-wrap:wrap;gap:8px;">
         <h3>导入 Unraid 已有项目目录</h3>
+        <button type="button" class="aspire-btn aspire-btn-secondary aspire-btn-sm" id="btn-scan-projects-dir">扫描 PROJECTS_DIR 自动发现未登记项目</button>
       </div>
       <form id="form-import" class="aspire-form aspire-inline-form">
         <input type="text" name="local_path" placeholder="/mnt/user/appdata/aspire-unraid/projects/existing-app" required>
@@ -296,7 +311,11 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
         <h4>Git &amp; Docker</h4>
         <p id="tc-git-status" class="aspire-status-text">检测中...</p>
         <p id="tc-docker-status" class="aspire-muted" style="font-size:12px;"></p>
-        <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-install-git">安装 Git (Slackware)</button>
+        <p id="tc-docker-disk" class="aspire-muted" style="font-size:11.5px;margin-top:4px;"></p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+          <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-install-git">安装 Git (Slackware)</button>
+          <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-docker-prune" style="display:none;">清理悬空镜像与缓存</button>
+        </div>
       </div>
     </div>
 
@@ -619,8 +638,11 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
             Unraid 阵列启动时自动启动统一 Hub 及标记为「自启」的独立项目
           </label>
         </div>
-        <div class="aspire-actions">
+        <div class="aspire-actions" style="display:flex;gap:8px;flex-wrap:wrap;">
           <button type="submit" class="aspire-btn aspire-btn-primary">保存配置到 U 盘</button>
+          <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-export-backup">导出配置与项目清单 (JSON 备份)</button>
+          <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-import-backup">导入恢复备份 (JSON)</button>
+          <input type="file" id="input-import-backup" accept=".json,application/json" style="display:none;">
         </div>
       </form>
     </div>
@@ -650,8 +672,17 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
       </div>
       <div style="padding:14px 16px;overflow:auto;">
         <p class="aspire-muted" style="margin-top:0;">
-          一类 Hub 项目将自动生成 <code>.WithEnvironment(key, value)</code> 写入 <code>apphost.cs</code>；二类独立项目启动时自动注入环境变量。
+          一类 Hub 项目将自动生成 <code>.WithEnvironment(key, value)</code> 写入 <code>apphost.cs</code>；二类独立项目启动时自动注入环境变量（Compose 项目同步写入 <code>.env</code>）。
         </p>
+        <details class="aspire-details" id="env-bulk-details" style="margin-bottom:12px;">
+          <summary>批量粘贴 <code>.env</code> 文本（从 README / <code>.env.example</code> 一键解析）</summary>
+          <div style="margin-top:8px;display:flex;flex-direction:column;gap:8px;">
+            <textarea id="env-bulk-text" class="aspire-textarea" rows="5" placeholder="KEY1=value1&#10;KEY2=&quot;value with spaces&quot;&#10;# 注释行会自动忽略"></textarea>
+            <div>
+              <button type="button" class="aspire-btn aspire-btn-secondary aspire-btn-sm" id="btn-parse-env-bulk">解析并填入下方列表</button>
+            </div>
+          </div>
+        </details>
         <div id="env-rows" style="display:flex;flex-direction:column;gap:8px;"></div>
         <div style="display:flex;justify-content:space-between;margin-top:14px;">
           <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-add-env-row">+ 添加环境变量</button>
@@ -797,6 +828,50 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
         <div style="display:flex;justify-content:flex-end;gap:8px;">
           <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-cancel-docker-modal">取消</button>
           <button type="button" class="aspire-btn aspire-btn-primary" id="btn-save-docker-config">保存容器配置</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PROJECT FILE EDITOR MODAL (Dockerfile / docker-compose.yml) -->
+  <div id="aspire-file-editor-modal" class="aspire-modal" style="display:none;">
+    <div class="aspire-modal-content" style="width:min(860px,95vw);">
+      <div class="aspire-modal-header">
+        <h4 id="file-editor-title">编辑配置文件</h4>
+        <button type="button" class="aspire-btn aspire-btn-sm" id="btn-close-file-editor">关闭</button>
+      </div>
+      <div style="padding:14px 16px;display:flex;flex-direction:column;gap:10px;">
+        <div id="file-editor-path" class="aspire-muted" style="font-family:monospace;"></div>
+        <textarea id="file-editor-content" class="aspire-textarea" rows="18" spellcheck="false" style="min-height:320px;"></textarea>
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-cancel-file-editor">取消</button>
+          <button type="button" class="aspire-btn aspire-btn-primary" id="btn-save-file-editor">保存文件</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- HUB SERVICE REFERENCES MODAL (WithReference) -->
+  <div id="aspire-refs-modal" class="aspire-modal" style="display:none;">
+    <div class="aspire-modal-content" style="width:min(540px,95vw);">
+      <div class="aspire-modal-header">
+        <h4 id="refs-modal-title">Hub 服务依赖 (WithReference)</h4>
+        <button type="button" class="aspire-btn aspire-btn-sm" id="btn-close-refs-modal">关闭</button>
+      </div>
+      <div style="padding:16px;">
+        <p class="aspire-muted" style="margin-top:0;">
+          勾选该服务依赖的其他 Hub 资源后，将在 <code>apphost.cs</code> 自动生成 <code>.WithReference(...)</code>，自动注入服务发现环境变量并在 Aspire 仪表盘中绘制拓扑连线。
+        </p>
+        <div id="refs-checkbox-list" style="display:flex;flex-direction:column;gap:8px;max-height:280px;overflow:auto;margin-bottom:12px;"></div>
+        <div class="aspire-field aspire-checkbox" style="margin-bottom:14px;">
+          <label>
+            <input type="checkbox" id="refs-wait-for" checked>
+            启动前等待依赖资源就绪（自动生成 <code>.WaitFor(...)</code>，避免连接数据库/缓存时启动报错）
+          </label>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-cancel-refs">取消</button>
+          <button type="button" class="aspire-btn aspire-btn-primary" id="btn-save-refs">保存依赖关系</button>
         </div>
       </div>
     </div>

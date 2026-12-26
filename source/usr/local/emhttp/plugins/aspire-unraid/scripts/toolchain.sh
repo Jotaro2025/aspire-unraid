@@ -41,6 +41,7 @@ cmd_status() {
     local docker_installed="false"
     local docker_running="false"
     local docker_version=""
+    local docker_disk=""
     local compose_installed="false"
     local compose_version=""
 
@@ -69,6 +70,7 @@ cmd_status() {
         docker_version="$(docker --version 2>/dev/null | head -n 1 || true)"
         if docker info >/dev/null 2>&1; then
             docker_running="true"
+            docker_disk="$(docker system df --format '{{.Type}}: {{.Size}} (可回收 {{.Reclaimable}})' 2>/dev/null | paste -sd ' | ' - || true)"
         fi
         if docker compose version >/dev/null 2>&1; then
             compose_installed="true"
@@ -142,6 +144,7 @@ cmd_status() {
     "installed": ${docker_installed},
     "running": ${docker_running},
     "version": "$(json_escape "${docker_version}")",
+    "disk_usage": "$(json_escape "${docker_disk}")",
     "compose_installed": ${compose_installed},
     "compose_version": "$(json_escape "${compose_version}")"
   }
@@ -291,9 +294,25 @@ cmd_install_git() {
     fi
 }
 
+cmd_docker_prune() {
+    if ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then
+        echo '{"ok":false,"error":"Unraid Docker 服务未运行或不可用。"}'
+        exit 1
+    fi
+    local out1 out2
+    out1="$(docker image prune -f 2>&1 || true)"
+    out2="$(docker builder prune -f 2>&1 || true)"
+    local combined
+    combined="$(printf '=== docker image prune -f ===\n%s\n\n=== docker builder prune -f ===\n%s\n' "${out1}" "${out2}")"
+    echo "{\"ok\":true,\"log\":\"$(json_escape "${combined}")\"}"
+}
+
 case "${ACTION}" in
     status)
         cmd_status
+        ;;
+    docker-prune)
+        cmd_docker_prune
         ;;
     install-dotnetup)
         cmd_install_dotnetup
