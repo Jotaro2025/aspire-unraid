@@ -29,7 +29,30 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
   </div>
 
   <!-- Toast / Alert Bar -->
-  <div id="aspire-alert" class="aspire-alert" style="display:none;"></div>
+  <div id="aspire-alert" class="aspire-alert" style="display:none;">
+    <span id="aspire-alert-text"></span>
+    <button type="button" id="btn-close-alert" class="aspire-alert-close" title="关闭">×</button>
+  </div>
+
+  <!-- Compact Overview KPI Strip -->
+  <div class="aspire-kpi-strip">
+    <div class="aspire-kpi-item">
+      <span class="aspire-kpi-label">统一 Aspire Hub</span>
+      <strong id="kpi-hub" class="aspire-kpi-value">检测中...</strong>
+    </div>
+    <div class="aspire-kpi-item">
+      <span class="aspire-kpi-label">托管项目</span>
+      <strong id="kpi-projects" class="aspire-kpi-value">--</strong>
+    </div>
+    <div class="aspire-kpi-item">
+      <span class="aspire-kpi-label">工具链</span>
+      <strong id="kpi-toolchain" class="aspire-kpi-value">--</strong>
+    </div>
+    <div class="aspire-kpi-item">
+      <span class="aspire-kpi-label">持久化存储</span>
+      <strong id="kpi-storage" class="aspire-kpi-value">--</strong>
+    </div>
+  </div>
 
   <!-- Navigation Tabs -->
   <div class="aspire-tabs">
@@ -62,9 +85,12 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
         <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-hub-inspect">查看 apphost.cs</button>
         <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-hub-logs">Hub 日志</button>
       </div>
-      <div class="aspire-card-header" style="margin-top:4px;padding-top:10px;border-top:1px solid rgba(128,128,128,0.2);">
-        <h4>已接入 Hub 的小项目（可自由增删，共享上方唯一仪表盘）</h4>
-        <span id="hub-projects-summary" class="aspire-muted">加载中...</span>
+      <div class="aspire-card-header" style="margin-top:4px;padding-top:10px;border-top:1px solid rgba(128,128,128,0.2);gap:10px;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <h4>已接入 Hub 的小项目</h4>
+          <span id="hub-projects-summary" class="aspire-muted">加载中...</span>
+        </div>
+        <input type="text" id="projects-search" class="aspire-search-input" placeholder="筛选项目名 / 类型 / 分支...">
       </div>
       <div id="hub-projects-list" class="aspire-project-list">
         <div class="aspire-empty">正在获取 Hub 项目列表...</div>
@@ -570,7 +596,11 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
     <div class="aspire-modal-content">
       <div class="aspire-modal-header">
         <h4 id="modal-title">运行日志</h4>
-        <button type="button" class="aspire-btn aspire-btn-sm" id="btn-close-modal">关闭</button>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <button type="button" class="aspire-btn aspire-btn-sm" id="btn-refresh-modal-log" style="display:none;">刷新</button>
+          <button type="button" class="aspire-btn aspire-btn-sm" id="btn-copy-modal-log">复制日志</button>
+          <button type="button" class="aspire-btn aspire-btn-sm" id="btn-close-modal">关闭</button>
+        </div>
       </div>
       <pre id="modal-log-body" class="aspire-log-pre"></pre>
     </div>

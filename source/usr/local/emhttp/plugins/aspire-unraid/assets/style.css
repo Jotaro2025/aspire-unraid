@@ -31,10 +31,67 @@
   margin-bottom: 14px;
   font-size: 13px;
   border: 1px solid transparent;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
 }
 .aspire-alert.info { background: rgba(59, 130, 246, 0.14); border-color: rgba(59, 130, 246, 0.4); }
 .aspire-alert.success { background: rgba(34, 197, 94, 0.14); border-color: rgba(34, 197, 94, 0.4); }
 .aspire-alert.error { background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.45); }
+
+#aspire-app button.aspire-alert-close {
+  background: transparent !important;
+  border: none !important;
+  color: inherit !important;
+  font-size: 18px;
+  line-height: 1;
+  padding: 0 4px !important;
+  min-width: auto !important;
+  margin: 0 !important;
+  cursor: pointer;
+  opacity: 0.7;
+}
+#aspire-app button.aspire-alert-close:hover { opacity: 1; }
+
+.aspire-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.aspire-kpi-item {
+  border: 1px solid rgba(128, 128, 128, 0.22);
+  border-radius: 8px;
+  padding: 10px 14px;
+  background: rgba(128, 128, 128, 0.04);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.aspire-kpi-label {
+  font-size: 11.5px;
+  opacity: 0.68;
+  font-weight: 600;
+}
+.aspire-kpi-value {
+  font-size: 13.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.aspire-search-input {
+  width: 240px;
+  max-width: 100%;
+  padding: 6px 10px;
+  border-radius: 5px;
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  background: rgba(128, 128, 128, 0.07);
+  color: inherit;
+  font-size: 12.5px;
+}
 
 .aspire-tabs {
   display: flex;
@@ -214,24 +271,30 @@
 }
 
 .aspire-project-item {
-  border: 1px solid rgba(128, 128, 128, 0.25);
-  border-radius: 7px;
-  padding: 14px;
+  border: 1px solid rgba(128, 128, 128, 0.24);
+  border-radius: 8px;
+  padding: 14px 16px;
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 14px;
+  gap: 16px;
   flex-wrap: wrap;
+  background: rgba(128, 128, 128, 0.025);
+  transition: border-color 0.15s ease;
+}
+.aspire-project-item:hover {
+  border-color: rgba(255, 140, 47, 0.45);
 }
 
-.aspire-project-meta { flex: 1; min-width: 280px; }
+.aspire-project-meta { flex: 1; min-width: 300px; }
 .aspire-project-title {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
 }
-.aspire-project-title strong { font-size: 15px; }
+.aspire-project-title strong { font-size: 15.5px; }
 
 .aspire-badge {
   display: inline-block;
@@ -251,8 +314,21 @@
 
 .aspire-project-details {
   font-size: 12px;
-  opacity: 0.82;
-  line-height: 1.6;
+  opacity: 0.85;
+  line-height: 1.65;
+}
+.aspire-project-details code {
+  word-break: break-all;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(128, 128, 128, 0.12);
+}
+
+.aspire-project-actions-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
 }
 
 .aspire-project-actions {
@@ -260,6 +336,19 @@
   gap: 6px;
   flex-wrap: wrap;
   align-items: center;
+}
+
+.aspire-spinner {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: aspire-spin 0.65s linear infinite;
+}
+@keyframes aspire-spin {
+  to { transform: rotate(360deg); }
 }
 
 .aspire-sdk-list {
@@ -309,6 +398,12 @@
   max-height: 82vh;
   display: flex;
   flex-direction: column;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+}
+#aspire-app .aspire-modal select,
+#aspire-app .aspire-modal option {
+  background: #232329;
+  color: #e5e7eb;
 }
 .aspire-modal-header {
   display: flex;
