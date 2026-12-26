@@ -26,6 +26,15 @@ json_escape() {
 GH_LOGIN_LOG="${RUN_DIR}/gh-login.log"
 GH_LOGIN_PID="${RUN_DIR}/gh-login.pid"
 
+# Inherit proxy configured in isolated Git settings so gh and curl work behind proxy
+if command -v git >/dev/null 2>&1 && [ -f "${GIT_CONFIG_GLOBAL}" ]; then
+    _git_http_proxy="$(git config --file "${GIT_CONFIG_GLOBAL}" --get http.proxy 2>/dev/null || true)"
+    _git_https_proxy="$(git config --file "${GIT_CONFIG_GLOBAL}" --get https.proxy 2>/dev/null || true)"
+    [ -n "${_git_http_proxy}" ] && export HTTP_PROXY="${_git_http_proxy}" http_proxy="${_git_http_proxy}"
+    [ -n "${_git_https_proxy}" ] && export HTTPS_PROXY="${_git_https_proxy}" https_proxy="${_git_https_proxy}"
+    [ -z "${HTTPS_PROXY:-}" ] && [ -n "${HTTP_PROXY:-}" ] && export HTTPS_PROXY="${HTTP_PROXY}" https_proxy="${HTTP_PROXY}"
+fi
+
 cmd_status() {
     local installed="false"
     local version=""
@@ -47,7 +56,7 @@ cmd_status() {
 cmd_install() {
     ensure_directories
     local log_file="${LOGS_DIR}/install-gh.log"
-    {
+    (
         echo "[$(date -Iseconds)] Resolving latest GitHub CLI (gh) release for linux_amd64..."
         local tag
         tag="$(curl -fsSL https://api.github.com/repos/cli/cli/releases/latest | grep -oE '"tag_name"[[:space:]]*:[[:space:]]*"v[^"]+"' | head -n 1 | sed -E 's/.*"v([^"]+)"/\1/' || true)"
@@ -66,7 +75,7 @@ cmd_install() {
         chmod +x "${GH_BIN_DIR}/gh"
         rm -rf "${tmp_dir}"
         echo "[$(date -Iseconds)] gh v${tag} installed to ${GH_BIN_DIR}/gh"
-    } > "${log_file}" 2>&1
+    ) > "${log_file}" 2>&1 || true
 
     if command -v gh >/dev/null 2>&1; then
         local ver
