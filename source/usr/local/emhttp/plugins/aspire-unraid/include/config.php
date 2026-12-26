@@ -132,6 +132,20 @@ function aspire_get_unraid_host(): string {
             return $vars['IPADDR'];
         }
     }
+    $netIni = '/var/local/emhttp/network.ini';
+    if (is_file($netIni)) {
+        $net = @parse_ini_file($netIni, true);
+        if (!empty($net['eth0']['IPADDR:0'])) {
+            return $net['eth0']['IPADDR:0'];
+        }
+        if (!empty($net['br0']['IPADDR:0'])) {
+            return $net['br0']['IPADDR:0'];
+        }
+    }
+    $ip = trim((string)@shell_exec("ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if(\$i==\"src\") {print \$(i+1); exit}}'"));
+    if ($ip !== '' && filter_var($ip, FILTER_VALIDATE_IP)) {
+        return $ip;
+    }
     return '127.0.0.1';
 }
 
