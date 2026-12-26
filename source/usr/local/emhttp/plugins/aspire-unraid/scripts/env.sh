@@ -1,0 +1,97 @@
+#!/bin/bash
+# ==============================================================================
+# Aspire Unraid Plugin - Central Environment Loader
+# Ensures all heavy toolchains, SDKs, caches, and projects live on Unraid's
+# persistent appdata share (/mnt/user/appdata/aspire-unraid) rather than
+# RAM-based rootfs (/root) or the USB flash drive (/boot).
+# ==============================================================================
+
+PLUGIN_NAME="aspire-unraid"
+BOOT_CFG_DIR="/boot/config/plugins/${PLUGIN_NAME}"
+BOOT_CFG_FILE="${BOOT_CFG_DIR}/${PLUGIN_NAME}.cfg"
+PROJECTS_DB="${BOOT_CFG_DIR}/projects.json"
+RUN_DIR="/var/run/${PLUGIN_NAME}"
+
+# Default Unraid-compliant configuration values
+APPDATA_DIR="/mnt/user/appdata/${PLUGIN_NAME}"
+PROJECTS_DIR="/mnt/user/appdata/${PLUGIN_NAME}/projects"
+DEFAULT_DASHBOARD_TOKEN=""
+DEFAULT_DASHBOARD_PORT_BASE="18888"
+ALLOW_UNSECURED_TRANSPORT="true"
+DASHBOARD_BIND_HOST="0.0.0.0"
+AUTO_START_PROJECTS="false"
+
+# Load user configuration from USB flash drive (key="value" format)
+if [ -f "${BOOT_CFG_FILE}" ]; then
+    # shellcheck disable=SC1090
+    source "${BOOT_CFG_FILE}"
+fi
+
+# Derived persistent directories on Unraid array/cache
+TOOLCHAIN_DIR="${APPDATA_DIR}/toolchain"
+DOTNETUP_DATA_DIR="${TOOLCHAIN_DIR}/xdg_data"
+DOTNETUP_BIN_DIR="${TOOLCHAIN_DIR}/dotnetup_bin"
+DOTNET_INSTALL_DIR="${DOTNETUP_DATA_DIR}/dotnetup/dotnet"
+ASPIRE_HOME_DIR="${TOOLCHAIN_DIR}/aspire"
+NUGET_CACHE_DIR="${TOOLCHAIN_DIR}/nuget/packages"
+DOTNET_CLI_HOME_DIR="${TOOLCHAIN_DIR}/dotnet_home"
+LOGS_DIR="${APPDATA_DIR}/logs"
+GIT_CONFIG_DIR="${TOOLCHAIN_DIR}/git"
+GIT_SSH_DIR="${GIT_CONFIG_DIR}/ssh"
+GIT_CREDENTIALS_FILE="${GIT_CONFIG_DIR}/credentials"
+PACKAGES_CACHE_DIR="${TOOLCHAIN_DIR}/packages"
+
+# Export environment variables so dotnetup, dotnet, aspire, git, and nuget respect Unraid storage
+export XDG_DATA_HOME="${DOTNETUP_DATA_DIR}"
+export XDG_CONFIG_HOME="${TOOLCHAIN_DIR}/xdg_config"
+export XDG_CACHE_HOME="${TOOLCHAIN_DIR}/xdg_cache"
+export DOTNETUP_HOME="${DOTNETUP_BIN_DIR}"
+export DOTNET_ROOT="${DOTNET_INSTALL_DIR}"
+export DOTNET_CLI_HOME="${DOTNET_CLI_HOME_DIR}"
+export NUGET_PACKAGES="${NUGET_CACHE_DIR}"
+export ASPIRE_CLI_HOME="${ASPIRE_HOME_DIR}"
+export GIT_CONFIG_GLOBAL="${GIT_CONFIG_DIR}/gitconfig"
+export DOTNET_CLI_TELEMETRY_OPTOUT="1"
+export DOTNET_NOLOGO="1"
+
+# Use plugin-isolated SSH key if generated via WebGUI
+if [ -f "${GIT_SSH_DIR}/id_ed25519" ]; then
+    export GIT_SSH_COMMAND="ssh -i ${GIT_SSH_DIR}/id_ed25519 -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=${GIT_SSH_DIR}/known_hosts"
+fi
+
+# Fallback to globalization invariant mode if host Slackware/Unraid lacks libicu
+if ! ldconfig -p 2>/dev/null | grep -q 'libicuuc\.so'; then
+    export DOTNET_SYSTEM_GLOBALIZATION_INVARIANT="1"
+fi
+
+# Prepend plugin-managed toolchains to PATH
+export PATH="${DOTNETUP_BIN_DIR}:${DOTNET_INSTALL_DIR}:${ASPIRE_HOME_DIR}/bin:${DOTNET_CLI_HOME_DIR}/.dotnet/tools:${PATH}"
+
+ensure_directories() {
+    mkdir -p "${BOOT_CFG_DIR}" "${RUN_DIR}"
+    # Only create appdata directories when the Unraid array (/mnt/user) is mounted
+    if [ -d "/mnt/user" ]; then
+        mkdir -p \
+            "${APPDATA_DIR}" \
+            "${PROJECTS_DIR}" \
+            "${TOOLCHAIN_DIR}" \
+            "${DOTNETUP_DATA_DIR}" \
+            "${DOTNETUP_BIN_DIR}" \
+            "${DOTNET_INSTALL_DIR}" \
+            "${ASPIRE_HOME_DIR}/bin" \
+            "${NUGET_CACHE_DIR}" \
+            "${DOTNET_CLI_HOME_DIR}" \
+            "${XDG_CONFIG_HOME}" \
+            "${XDG_CACHE_HOME}" \
+            "${LOGS_DIR}" \
+            "${GIT_CONFIG_DIR}" \
+            "${GIT_SSH_DIR}" \
+            "${PACKAGES_CACHE_DIR}"
+        chmod 700 "${GIT_CONFIG_DIR}" "${GIT_SSH_DIR}" 2>/dev/null || true
+        touch "${GIT_CONFIG_GLOBAL}" 2>/dev/null || true
+    fi
+}
+
+is_array_started() {
+    [ -d "/mnt/user" ] && mountpoint -q /mnt/user 2>/dev/null || [ -d "/mnt/user/appdata" ]
+}

@@ -1,0 +1,28 @@
+#!/bin/bash
+# Unraid Event Hook: fired when the array has started (/mnt/user is mounted)
+SCRIPT_DIR="/usr/local/emhttp/plugins/aspire-unraid/scripts"
+# shellcheck source=../scripts/env.sh
+source "${SCRIPT_DIR}/env.sh"
+
+ensure_directories
+
+# Restore cached Slackware git package after Unraid reboot ONLY if host lacks git
+if ! command -v git >/dev/null 2>&1 && [ -d "${PACKAGES_CACHE_DIR}" ]; then
+    cached_git_pkg="$(ls -1 "${PACKAGES_CACHE_DIR}"/git-*.txz 2>/dev/null | sort -V | tail -n 1 || true)"
+    if [ -n "${cached_git_pkg}" ] && [ -f "${cached_git_pkg}" ]; then
+        upgradepkg --install-new "${cached_git_pkg}" >/dev/null 2>&1 || true
+    fi
+fi
+
+# Expose toolchain to interactive Unraid SSH/WebTerminal sessions
+cat > /etc/profile.d/aspire-unraid.sh <<'EOF'
+if [ -f /usr/local/emhttp/plugins/aspire-unraid/scripts/env.sh ]; then
+    source /usr/local/emhttp/plugins/aspire-unraid/scripts/env.sh
+fi
+EOF
+chmod +x /etc/profile.d/aspire-unraid.sh
+
+# Auto-start any projects flagged with auto_start=true
+if [ "${AUTO_START_PROJECTS}" = "true" ] && [ -f "${PROJECTS_DB}" ]; then
+    php /usr/local/emhttp/plugins/aspire-unraid/include/autostart.php >/dev/null 2>&1 &
+fi

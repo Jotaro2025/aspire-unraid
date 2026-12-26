@@ -1,0 +1,268 @@
+#!/bin/bash
+# ==============================================================================
+# Aspire Unraid Plugin - Toolchain Manager (dotnetup, Aspire CLI, Git)
+# ==============================================================================
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=env.sh
+source "${SCRIPT_DIR}/env.sh"
+
+ACTION="${1:-status}"
+shift || true
+
+json_escape() {
+    local s="${1:-}"
+    s="${s//\\/\\\\}"
+    s="${s//\"/\\\"}"
+    s="${s//$'\n'/\\n}"
+    s="${s//$'\r'/}"
+    s="${s//$'\t'/\\t}"
+    printf '%s' "$s"
+}
+
+check_array() {
+    if ! is_array_started; then
+        echo '{"ok":false,"error":"Unraid array (/mnt/user) is not mounted yet. Start the array before installing toolchains."}'
+        exit 1
+    fi
+    ensure_directories
+}
+
+cmd_status() {
+    local dotnetup_installed="false"
+    local dotnetup_version=""
+    local dotnet_version=""
+    local sdks_raw=""
+    local aspire_installed="false"
+    local aspire_version=""
+    local git_installed="false"
+    local git_version=""
+    local docker_installed="false"
+    local docker_version=""
+
+    if command -v dotnetup >/dev/null 2>&1; then
+        dotnetup_installed="true"
+        dotnetup_version="$(dotnetup --version 2>/dev/null | head -n 1 || true)"
+    fi
+
+    if command -v dotnet >/dev/null 2>&1; then
+        dotnet_version="$(dotnet --version 2>/dev/null | head -n 1 || true)"
+        sdks_raw="$(dotnet --list-sdks 2>/dev/null || true)"
+    fi
+
+    if command -v aspire >/dev/null 2>&1; then
+        aspire_installed="true"
+        aspire_version="$(aspire --version 2>/dev/null | head -n 1 || true)"
+    fi
+
+    if command -v git >/dev/null 2>&1; then
+        git_installed="true"
+        git_version="$(git --version 2>/dev/null | head -n 1 || true)"
+    fi
+
+    if command -v docker >/dev/null 2>&1; then
+        docker_installed="true"
+        docker_version="$(docker --version 2>/dev/null | head -n 1 || true)"
+    fi
+
+    local array_ready="false"
+    is_array_started && array_ready="true"
+
+    cat <<EOF
+{
+  "ok": true,
+  "array_ready": ${array_ready},
+  "paths": {
+    "appdata": "$(json_escape "${APPDATA_DIR}")",
+    "projects": "$(json_escape "${PROJECTS_DIR}")",
+    "dotnet_root": "$(json_escape "${DOTNET_INSTALL_DIR}")",
+    "aspire_home": "$(json_escape "${ASPIRE_HOME_DIR}")",
+    "nuget_cache": "$(json_escape "${NUGET_CACHE_DIR}")"
+  },
+  "dotnetup": {
+    "installed": ${dotnetup_installed},
+    "version": "$(json_escape "${dotnetup_version}")"
+  },
+  "dotnet": {
+    "version": "$(json_escape "${dotnet_version}")",
+    "sdks": "$(json_escape "${sdks_raw}")"
+  },
+  "aspire": {
+    "installed": ${aspire_installed},
+    "version": "$(json_escape "${aspire_version}")"
+  },
+  "git": {
+    "installed": ${git_installed},
+    "version": "$(json_escape "${git_version}")"
+  },
+  "docker": {
+    "installed": ${docker_installed},
+    "version": "$(json_escape "${docker_version}")"
+  }
+}
+EOF
+}
+
+cmd_install_dotnetup() {
+    check_array
+    local log_file="${LOGS_DIR}/install-dotnetup.log"
+    {
+        echo "[$(date -Iseconds)] Installing dotnetup into ${DOTNETUP_BIN_DIR} (XDG_DATA_HOME=${XDG_DATA_HOME})..."
+        # Use temporary HOME wrapper so official installer places ~/.dotnetup inside persistent appdata
+        local fake_home="${TOOLCHAIN_DIR}/fake_home"
+        mkdir -p "${fake_home}"
+        ln -sfn "${DOTNETUP_BIN_DIR}" "${fake_home}/.dotnetup"
+        HOME="${fake_home}" XDG_DATA_HOME="${DOTNETUP_DATA_DIR}" \
+            curl -fsSL https://aka.ms/dotnetup/get-dotnetup.sh | HOME="${fake_home}" XDG_DATA_HOME="${DOTNETUP_DATA_DIR}" bash
+
+        # Symlink binary into DOTNETUP_BIN_DIR if nested in bin/
+        if [ -x "${DOTNETUP_BIN_DIR}/bin/dotnetup" ] && [ ! -e "${DOTNETUP_BIN_DIR}/dotnetup" ]; then
+            ln -sfn "${DOTNETUP_BIN_DIR}/bin/dotnetup" "${DOTNETUP_BIN_DIR}/dotnetup"
+        fi
+        echo "[$(date -Iseconds)] dotnetup installation completed."
+    } > "${log_file}" 2>&1
+
+    if command -v dotnetup >/dev/null 2>&1 || [ -x "${DOTNETUP_BIN_DIR}/dotnetup" ]; then
+        local ver
+        ver="$("${DOTNETUP_BIN_DIR}/dotnetup" --version 2>/dev/null | head -n 1 || dotnetup --version 2>/dev/null | head -n 1 || true)"
+        echo "{\"ok\":true,\"version\":\"$(json_escape "${ver}")\",\"log\":\"$(json_escape "$(tail -n 40 "${log_file}")")\"}"
+    else
+        echo "{\"ok\":false,\"error\":\"dotnetup installation failed\",\"log\":\"$(json_escape "$(tail -n 60 "${log_file}")")\"}"
+        exit 1
+    fi
+}
+
+cmd_dotnetup_install_sdk() {
+    check_array
+    local channel="${1:-latest}"
+    # Validate channel/version string to prevent injection
+    if [[ ! "${channel}" =~ ^[a-zA-Z0-9._-]+$ ]]; then
+        echo '{"ok":false,"error":"Invalid SDK version or channel name."}'
+        exit 1
+    fi
+
+    if ! command -v dotnetup >/dev/null 2>&1; then
+        echo '{"ok":false,"error":"dotnetup is not installed. Please install dotnetup first."}'
+        exit 1
+    fi
+
+    local log_file="${LOGS_DIR}/dotnetup-sdk-${channel}.log"
+    if dotnetup install "${channel}" --install-path "${DOTNET_INSTALL_DIR}" > "${log_file}" 2>&1; then
+        local sdks
+        sdks="$(dotnet --list-sdks 2>/dev/null || true)"
+        echo "{\"ok\":true,\"channel\":\"$(json_escape "${channel}")\",\"sdks\":\"$(json_escape "${sdks}")\",\"log\":\"$(json_escape "$(tail -n 40 "${log_file}")")\"}"
+    else
+        echo "{\"ok\":false,\"error\":\"Failed to install .NET SDK '${channel}'\",\"log\":\"$(json_escape "$(tail -n 60 "${log_file}")")\"}"
+        exit 1
+    fi
+}
+
+cmd_dotnetup_uninstall_sdk() {
+    check_array
+    local version="${1:-}"
+    if [[ ! "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+[a-zA-Z0-9._-]*$ ]]; then
+        echo '{"ok":false,"error":"Invalid SDK version format."}'
+        exit 1
+    fi
+
+    local sdk_dir="${DOTNET_INSTALL_DIR}/sdk/${version}"
+    if [ -d "${sdk_dir}" ]; then
+        rm -rf "${sdk_dir}"
+        echo "{\"ok\":true,\"removed\":\"$(json_escape "${version}")\"}"
+    elif command -v dotnetup >/dev/null 2>&1 && dotnetup uninstall "${version}" >/dev/null 2>&1; then
+        echo "{\"ok\":true,\"removed\":\"$(json_escape "${version}")\"}"
+    else
+        echo "{\"ok\":false,\"error\":\"SDK version '${version}' not found.\"}"
+        exit 1
+    fi
+}
+
+cmd_install_aspire() {
+    check_array
+    local log_file="${LOGS_DIR}/install-aspire.log"
+    {
+        echo "[$(date -Iseconds)] Installing Aspire CLI into ${ASPIRE_HOME_DIR}/bin..."
+        local fake_home="${TOOLCHAIN_DIR}/fake_home"
+        mkdir -p "${fake_home}"
+        ln -sfn "${ASPIRE_HOME_DIR}" "${fake_home}/.aspire"
+        if HOME="${fake_home}" curl -sSL https://aspire.dev/install.sh | HOME="${fake_home}" bash; then
+            echo "[$(date -Iseconds)] Native Aspire CLI installed."
+        elif command -v dotnet >/dev/null 2>&1; then
+            echo "[$(date -Iseconds)] Falling back to dotnet global tool install..."
+            dotnet tool update -g Aspire.Cli --prerelease || dotnet tool install -g Aspire.Cli --prerelease
+        else
+            echo "[$(date -Iseconds)] Failed: neither native installer nor dotnet tool succeeded."
+            exit 1
+        fi
+    } > "${log_file}" 2>&1
+
+    if command -v aspire >/dev/null 2>&1; then
+        local ver
+        ver="$(aspire --version 2>/dev/null | head -n 1 || true)"
+        echo "{\"ok\":true,\"version\":\"$(json_escape "${ver}")\",\"log\":\"$(json_escape "$(tail -n 40 "${log_file}")")\"}"
+    else
+        echo "{\"ok\":false,\"error\":\"Aspire CLI installation failed\",\"log\":\"$(json_escape "$(tail -n 60 "${log_file}")")\"}"
+        exit 1
+    fi
+}
+
+cmd_install_git() {
+    check_array
+    if command -v git >/dev/null 2>&1; then
+        local ver
+        ver="$(git --version 2>/dev/null | head -n 1 || true)"
+        echo "{\"ok\":true,\"already_installed\":true,\"version\":\"$(json_escape "${ver}")\"}"
+        exit 0
+    fi
+
+    local log_file="${LOGS_DIR}/install-git.log"
+    local pkg_url="${1:-https://mirrors.slackware.com/slackware/slackware64-current/slackware64/d/}"
+    {
+        echo "[$(date -Iseconds)] Attempting to locate Slackware64 git package..."
+        local pkg_name
+        pkg_name="$(curl -fsSL "${pkg_url}" | grep -oE 'git-[0-9][^"]+\.txz' | sort -V | tail -n 1 || true)"
+        if [ -z "${pkg_name}" ]; then
+            echo "Could not auto-resolve Slackware git package from ${pkg_url}."
+            exit 1
+        fi
+        local pkg_dest="${PACKAGES_CACHE_DIR}/${pkg_name}"
+        echo "Downloading ${pkg_url}${pkg_name} -> ${pkg_dest}"
+        curl -fsSL "${pkg_url}${pkg_name}" -o "${pkg_dest}"
+        upgradepkg --install-new "${pkg_dest}"
+    } > "${log_file}" 2>&1
+
+    if command -v git >/dev/null 2>&1; then
+        local ver
+        ver="$(git --version 2>/dev/null | head -n 1 || true)"
+        echo "{\"ok\":true,\"version\":\"$(json_escape "${ver}")\",\"log\":\"$(json_escape "$(tail -n 40 "${log_file}")")\"}"
+    else
+        echo "{\"ok\":false,\"error\":\"Failed to install git automatically. You can install git via Unraid Community Applications / Slackware package.\",\"log\":\"$(json_escape "$(tail -n 60 "${log_file}")")\"}"
+        exit 1
+    fi
+}
+
+case "${ACTION}" in
+    status)
+        cmd_status
+        ;;
+    install-dotnetup)
+        cmd_install_dotnetup
+        ;;
+    install-sdk)
+        cmd_dotnetup_install_sdk "$@"
+        ;;
+    uninstall-sdk)
+        cmd_dotnetup_uninstall_sdk "$@"
+        ;;
+    install-aspire)
+        cmd_install_aspire
+        ;;
+    install-git)
+        cmd_install_git "$@"
+        ;;
+    *)
+        echo "{\"ok\":false,\"error\":\"Unknown toolchain action: $(json_escape "${ACTION}")\"}"
+        exit 1
+        ;;
+esac

@@ -1,0 +1,396 @@
+<?php
+/**
+ * Aspire Unraid Plugin - AJAX JSON API Endpoint
+ */
+header('Content-Type: application/json; charset=utf-8');
+
+require_once __DIR__ . '/config.php';
+
+function json_response(array $payload, int $status = 200): void {
+    http_response_code($status);
+    echo json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+// Parse JSON body or form POST/GET
+$input = $_POST;
+if (empty($input)) {
+    $rawBody = file_get_contents('php://input');
+    if ($rawBody) {
+        $decoded = json_decode($rawBody, true);
+        if (is_array($decoded)) {
+            $input = $decoded;
+        }
+    }
+}
+
+$action = $input['action'] ?? ($_GET['action'] ?? '');
+$cfg = aspire_load_config();
+$host = aspire_get_unraid_host();
+
+switch ($action) {
+    // -------------------------------------------------------------------------
+    // Toolchain Management (dotnetup, Aspire CLI, Git)
+    // -------------------------------------------------------------------------
+    case 'toolchain_status': {
+        $res = aspire_run_script('toolchain.sh', ['status']);
+        json_response($res);
+    }
+
+    case 'install_dotnetup': {
+        $res = aspire_run_script('toolchain.sh', ['install-dotnetup']);
+        json_response($res);
+    }
+
+    case 'install_sdk': {
+        $channel = trim((string)($input['channel'] ?? 'latest'));
+        $res = aspire_run_script('toolchain.sh', ['install-sdk', $channel]);
+        json_response($res);
+    }
+
+    case 'uninstall_sdk': {
+        $version = trim((string)($input['version'] ?? ''));
+        $res = aspire_run_script('toolchain.sh', ['uninstall-sdk', $version]);
+        json_response($res);
+    }
+
+    case 'install_aspire': {
+        $res = aspire_run_script('toolchain.sh', ['install-aspire']);
+        json_response($res);
+    }
+
+    case 'install_git': {
+        $res = aspire_run_script('toolchain.sh', ['install-git']);
+        json_response($res);
+    }
+
+    // -------------------------------------------------------------------------
+    // Isolated Git Configuration & SSH Key Management
+    // -------------------------------------------------------------------------
+    case 'get_git_config': {
+        $res = aspire_run_script('git_config.sh', ['get']);
+        json_response($res);
+    }
+
+    case 'save_git_config': {
+        $boolStr = fn($k, $default = 'false') => isset($input[$k])
+            ? (($input[$k] === true || $input[$k] === 'true' || $input[$k] === '1') ? 'true' : 'false')
+            : $default;
+
+        $res = aspire_run_script('git_config.sh', [
+            'set',
+            trim((string)($input['user_name'] ?? '')),
+            trim((string)($input['user_email'] ?? '')),
+            trim((string)($input['default_branch'] ?? 'main')) ?: 'main',
+            trim((string)($input['pull_rebase'] ?? 'false')),
+            trim((string)($input['autocrlf'] ?? 'input')),
+            trim((string)($input['http_proxy'] ?? '')),
+            trim((string)($input['https_proxy'] ?? '')),
+            $boolStr('ssl_verify', 'true'),
+            $boolStr('safe_directory_all', 'true'),
+            $boolStr('store_credentials', 'false'),
+        ]);
+        json_response($res);
+    }
+
+    case 'generate_ssh_key': {
+        $comment = trim((string)($input['comment'] ?? 'aspire-unraid')) ?: 'aspire-unraid';
+        $overwrite = (!empty($input['overwrite']) && $input['overwrite'] !== 'false') ? 'true' : 'false';
+        $res = aspire_run_script('git_config.sh', ['gen-ssh', $comment, $overwrite]);
+        json_response($res);
+    }
+
+    case 'clear_git_credentials': {
+        $res = aspire_run_script('git_config.sh', ['clear-creds']);
+        json_response($res);
+    }
+
+    // -------------------------------------------------------------------------
+    // Configuration & Fixed Aspire Dashboard Key Management
+    // -------------------------------------------------------------------------
+    case 'get_config': {
+        json_response([
+            'ok' => true,
+            'config' => $cfg,
+            'host' => $host,
+        ]);
+    }
+
+    case 'save_config': {
+        $newCfg = $cfg;
+        $appdataDir = rtrim(trim((string)($input['APPDATA_DIR'] ?? $cfg['APPDATA_DIR'])), '/');
+        $projectsDir = rtrim(trim((string)($input['PROJECTS_DIR'] ?? $cfg['PROJECTS_DIR'])), '/');
+
+        if ($err = aspire_validate_unraid_path($appdataDir)) {
+            json_response(['ok' => false, 'error' => "APPDATA_DIR: {$err}"], 400);
+        }
+        if ($err = aspire_validate_unraid_path($projectsDir)) {
+            json_response(['ok' => false, 'error' => "PROJECTS_DIR: {$err}"], 400);
+        }
+
+        $newCfg['APPDATA_DIR'] = $appdataDir;
+        $newCfg['PROJECTS_DIR'] = $projectsDir;
+        $newCfg['DEFAULT_DASHBOARD_TOKEN'] = trim((string)($input['DEFAULT_DASHBOARD_TOKEN'] ?? $cfg['DEFAULT_DASHBOARD_TOKEN']));
+        $newCfg['DEFAULT_DASHBOARD_PORT_BASE'] = (string)max(1024, (int)($input['DEFAULT_DASHBOARD_PORT_BASE'] ?? $cfg['DEFAULT_DASHBOARD_PORT_BASE']));
+        $newCfg['ALLOW_UNSECURED_TRANSPORT'] = (!empty($input['ALLOW_UNSECURED_TRANSPORT']) && $input['ALLOW_UNSECURED_TRANSPORT'] !== 'false') ? 'true' : 'false';
+        $newCfg['DASHBOARD_BIND_HOST'] = trim((string)($input['DASHBOARD_BIND_HOST'] ?? '0.0.0.0')) ?: '0.0.0.0';
+        $newCfg['AUTO_START_PROJECTS'] = (!empty($input['AUTO_START_PROJECTS']) && $input['AUTO_START_PROJECTS'] !== 'false') ? 'true' : 'false';
+
+        if (!aspire_save_config($newCfg)) {
+            json_response(['ok' => false, 'error' => 'Failed to write config file to /boot/config/plugins/aspire-unraid/.'], 500);
+        }
+        json_response(['ok' => true, 'config' => $newCfg]);
+    }
+
+    case 'generate_token': {
+        json_response(['ok' => true, 'token' => aspire_generate_token(24)]);
+    }
+
+    // -------------------------------------------------------------------------
+    // Project Management (List, New, VS-Style Git Clone, Import, Pull, Build, Start/Stop)
+    // -------------------------------------------------------------------------
+    case 'list_projects': {
+        $projects = aspire_load_projects();
+        $enriched = [];
+        foreach ($projects as $p) {
+            $status = aspire_run_script('project.sh', ['status', $p['id'], $p['path'] ?? '']);
+            $running = !empty($status['running']);
+            $port = (int)($p['dashboard_port'] ?? 18888);
+            $token = !empty($p['fixed_token']) ? $p['fixed_token'] : $cfg['DEFAULT_DASHBOARD_TOKEN'];
+            $dashboardReady = $running ? aspire_probe_port($port) : false;
+
+            $p['running'] = $running;
+            $p['pid'] = $status['pid'] ?? 0;
+            $p['git_branch'] = $status['branch'] ?? ($p['git_branch'] ?? '');
+            $p['git_commit'] = $status['commit'] ?? '';
+            $p['dashboard_ready'] = $dashboardReady;
+            $p['effective_token'] = $token;
+            $p['dashboard_url'] = "http://{$host}:{$port}";
+            $p['dashboard_login_url'] = $token !== ''
+                ? "http://{$host}:{$port}/login?t=" . rawurlencode($token)
+                : "http://{$host}:{$port}";
+            $enriched[] = $p;
+        }
+        json_response(['ok' => true, 'projects' => $enriched, 'host' => $host]);
+    }
+
+    case 'new_project': {
+        $name = trim((string)($input['name'] ?? ''));
+        $template = trim((string)($input['template'] ?? 'aspire-starter'));
+        $parentDir = rtrim(trim((string)($input['parent_dir'] ?? $cfg['PROJECTS_DIR'])), '/');
+        $sdkVersion = trim((string)($input['sdk_version'] ?? ''));
+        $initGit = (!isset($input['init_git']) || ($input['init_git'] !== 'false' && $input['init_git'] !== false)) ? 'true' : 'false';
+        $fixedToken = trim((string)($input['fixed_token'] ?? ''));
+
+        if ($name === '' || !preg_match('/^[a-zA-Z0-9._-]+$/', $name)) {
+            json_response(['ok' => false, 'error' => 'Invalid project name (use letters, numbers, ., _, -).'], 400);
+        }
+        if ($err = aspire_validate_unraid_path($parentDir)) {
+            json_response(['ok' => false, 'error' => $err], 400);
+        }
+
+        $targetDir = $parentDir . '/' . $name;
+        $res = aspire_run_script('project.sh', ['new', $name, $template, $targetDir, $sdkVersion, $initGit]);
+        if (empty($res['ok'])) {
+            json_response($res, 500);
+        }
+
+        $projects = aspire_load_projects();
+        $port = aspire_allocate_port($projects, (int)$cfg['DEFAULT_DASHBOARD_PORT_BASE']);
+        $project = [
+            'id' => uniqid('proj_', true),
+            'name' => $name,
+            'path' => $targetDir,
+            'apphost' => $res['apphost'] ?? '',
+            'repo_url' => '',
+            'git_branch' => $initGit === 'true' ? 'main' : '',
+            'sdk_version' => $sdkVersion,
+            'dashboard_port' => $port,
+            'fixed_token' => $fixedToken,
+            'auto_start' => false,
+            'created_at' => date('c'),
+        ];
+        $projects[] = $project;
+        aspire_save_projects($projects);
+
+        json_response(['ok' => true, 'project' => $project, 'log' => $res['log'] ?? '']);
+    }
+
+    case 'clone_project': {
+        // Visual Studio-style Git Clone: repo URL + local path + optional branch & PAT
+        $repoUrl = trim((string)($input['repo_url'] ?? ''));
+        $localPath = rtrim(trim((string)($input['local_path'] ?? '')), '/');
+        $branch = trim((string)($input['branch'] ?? ''));
+        $gitUser = trim((string)($input['git_user'] ?? ''));
+        $gitToken = trim((string)($input['git_token'] ?? ''));
+        $fixedToken = trim((string)($input['fixed_token'] ?? ''));
+
+        if ($repoUrl === '') {
+            json_response(['ok' => false, 'error' => 'Git repository URL is required.'], 400);
+        }
+
+        if ($localPath === '') {
+            $repoName = preg_replace('/\.git$/i', '', basename($repoUrl));
+            $repoName = preg_replace('/[^a-zA-Z0-9._-]/', '_', $repoName ?: 'aspire-repo');
+            $localPath = rtrim($cfg['PROJECTS_DIR'], '/') . '/' . $repoName;
+        }
+
+        if ($err = aspire_validate_unraid_path($localPath)) {
+            json_response(['ok' => false, 'error' => $err], 400);
+        }
+
+        $res = aspire_run_script('project.sh', ['clone', $repoUrl, $localPath, $branch, $gitUser, $gitToken]);
+        if (empty($res['ok'])) {
+            json_response($res, 500);
+        }
+
+        $projects = aspire_load_projects();
+        $port = aspire_allocate_port($projects, (int)$cfg['DEFAULT_DASHBOARD_PORT_BASE']);
+        $project = [
+            'id' => uniqid('proj_', true),
+            'name' => $res['name'] ?? basename($localPath),
+            'path' => $localPath,
+            'apphost' => $res['apphost'] ?? '',
+            'repo_url' => $repoUrl,
+            'git_branch' => $res['branch'] ?? $branch,
+            'sdk_version' => $res['sdk'] ?? '',
+            'dashboard_port' => $port,
+            'fixed_token' => $fixedToken,
+            'auto_start' => false,
+            'created_at' => date('c'),
+        ];
+        $projects[] = $project;
+        aspire_save_projects($projects);
+
+        json_response(['ok' => true, 'project' => $project, 'log' => $res['log'] ?? '']);
+    }
+
+    case 'import_project': {
+        $localPath = rtrim(trim((string)($input['local_path'] ?? '')), '/');
+        $name = trim((string)($input['name'] ?? basename($localPath)));
+        $fixedToken = trim((string)($input['fixed_token'] ?? ''));
+
+        if ($err = aspire_validate_unraid_path($localPath)) {
+            json_response(['ok' => false, 'error' => $err], 400);
+        }
+
+        $res = aspire_run_script('project.sh', ['detect', $localPath]);
+        if (empty($res['ok'])) {
+            json_response($res, 400);
+        }
+
+        $projects = aspire_load_projects();
+        $port = aspire_allocate_port($projects, (int)$cfg['DEFAULT_DASHBOARD_PORT_BASE']);
+        $project = [
+            'id' => uniqid('proj_', true),
+            'name' => $name ?: basename($localPath),
+            'path' => $localPath,
+            'apphost' => $res['apphost'] ?? '',
+            'repo_url' => '',
+            'git_branch' => $res['branch'] ?? '',
+            'sdk_version' => $res['sdk'] ?? '',
+            'dashboard_port' => $port,
+            'fixed_token' => $fixedToken,
+            'auto_start' => false,
+            'created_at' => date('c'),
+        ];
+        $projects[] = $project;
+        aspire_save_projects($projects);
+
+        json_response(['ok' => true, 'project' => $project]);
+    }
+
+    case 'update_project': {
+        $id = (string)($input['id'] ?? '');
+        $projects = aspire_load_projects();
+        $found = false;
+        foreach ($projects as &$p) {
+            if ($p['id'] === $id) {
+                if (isset($input['dashboard_port'])) {
+                    $p['dashboard_port'] = max(1024, (int)$input['dashboard_port']);
+                }
+                if (array_key_exists('fixed_token', $input)) {
+                    $p['fixed_token'] = trim((string)$input['fixed_token']);
+                }
+                if (isset($input['apphost'])) {
+                    $p['apphost'] = trim((string)$input['apphost']);
+                }
+                if (isset($input['auto_start'])) {
+                    $p['auto_start'] = ($input['auto_start'] === true || $input['auto_start'] === 'true' || $input['auto_start'] === '1');
+                }
+                $found = true;
+                break;
+            }
+        }
+        unset($p);
+        if (!$found) {
+            json_response(['ok' => false, 'error' => 'Project not found.'], 404);
+        }
+        aspire_save_projects($projects);
+        json_response(['ok' => true]);
+    }
+
+    case 'pull_project':
+    case 'build_project':
+    case 'start_project':
+    case 'stop_project':
+    case 'project_logs':
+    case 'delete_project': {
+        $id = (string)($input['id'] ?? ($_GET['id'] ?? ''));
+        $projects = aspire_load_projects();
+        $target = null;
+        $targetIndex = -1;
+        foreach ($projects as $idx => $p) {
+            if ($p['id'] === $id) {
+                $target = $p;
+                $targetIndex = $idx;
+                break;
+            }
+        }
+        if ($target === null) {
+            json_response(['ok' => false, 'error' => 'Project not found.'], 404);
+        }
+
+        if ($action === 'pull_project') {
+            $res = aspire_run_script('project.sh', ['pull', $target['path']]);
+            json_response($res);
+        } elseif ($action === 'build_project') {
+            $res = aspire_run_script('project.sh', ['build', $target['id'], $target['path'], $target['apphost'] ?? '']);
+            json_response($res);
+        } elseif ($action === 'start_project') {
+            $token = !empty($target['fixed_token']) ? $target['fixed_token'] : $cfg['DEFAULT_DASHBOARD_TOKEN'];
+            $port = (string)($target['dashboard_port'] ?? $cfg['DEFAULT_DASHBOARD_PORT_BASE']);
+            $res = aspire_run_script('project.sh', [
+                'start',
+                $target['id'],
+                $target['path'],
+                $target['apphost'] ?? '',
+                $port,
+                $token,
+                $cfg['DASHBOARD_BIND_HOST'],
+                $cfg['ALLOW_UNSECURED_TRANSPORT'],
+            ]);
+            json_response($res);
+        } elseif ($action === 'stop_project') {
+            $res = aspire_run_script('project.sh', ['stop', $target['id']]);
+            json_response($res);
+        } elseif ($action === 'project_logs') {
+            $lines = (string)min(500, max(20, (int)($input['lines'] ?? $_GET['lines'] ?? 150)));
+            $res = aspire_run_script('project.sh', ['logs', $target['id'], $lines]);
+            json_response($res);
+        } elseif ($action === 'delete_project') {
+            aspire_run_script('project.sh', ['stop', $target['id']]);
+            $deleteFiles = (!empty($input['delete_files']) && $input['delete_files'] !== 'false');
+            if ($deleteFiles && !empty($target['path']) && strpos($target['path'], '/mnt/') === 0 && is_dir($target['path'])) {
+                exec('rm -rf ' . escapeshellarg($target['path']));
+            }
+            array_splice($projects, $targetIndex, 1);
+            aspire_save_projects($projects);
+            json_response(['ok' => true]);
+        }
+        break;
+    }
+
+    default:
+        json_response(['ok' => false, 'error' => "Unknown action: {$action}"], 400);
+}

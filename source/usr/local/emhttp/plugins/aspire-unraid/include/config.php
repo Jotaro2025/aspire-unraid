@@ -1,0 +1,153 @@
+<?php
+/**
+ * Aspire Unraid Plugin - Configuration & Project Registry Helper
+ * Follows Unraid storage norms:
+ *   - Lightweight config & metadata on USB flash: /boot/config/plugins/aspire-unraid/
+ *   - Heavy toolchains, caches, logs & projects on array/cache: /mnt/user/appdata/aspire-unraid/
+ */
+
+define('ASPIRE_PLUGIN_NAME', 'aspire-unraid');
+define('ASPIRE_BOOT_DIR', '/boot/config/plugins/' . ASPIRE_PLUGIN_NAME);
+define('ASPIRE_CFG_FILE', ASPIRE_BOOT_DIR . '/' . ASPIRE_PLUGIN_NAME . '.cfg');
+define('ASPIRE_PROJECTS_FILE', ASPIRE_BOOT_DIR . '/projects.json');
+define('ASPIRE_SCRIPTS_DIR', '/usr/local/emhttp/plugins/' . ASPIRE_PLUGIN_NAME . '/scripts');
+
+function aspire_default_config(): array {
+    return [
+        'APPDATA_DIR'               => '/mnt/user/appdata/aspire-unraid',
+        'PROJECTS_DIR'              => '/mnt/user/appdata/aspire-unraid/projects',
+        'DEFAULT_DASHBOARD_TOKEN'   => '',
+        'DEFAULT_DASHBOARD_PORT_BASE' => '18888',
+        'ALLOW_UNSECURED_TRANSPORT' => 'true',
+        'DASHBOARD_BIND_HOST'       => '0.0.0.0',
+        'AUTO_START_PROJECTS'       => 'false',
+    ];
+}
+
+function aspire_generate_token(int $bytes = 24): string {
+    return bin2hex(random_bytes($bytes));
+}
+
+function aspire_load_config(): array {
+    $cfg = aspire_default_config();
+    if (is_file(ASPIRE_CFG_FILE)) {
+        $parsed = @parse_ini_file(ASPIRE_CFG_FILE, false, INI_SCANNER_RAW);
+        if (is_array($parsed)) {
+            foreach ($cfg as $k => $v) {
+                if (isset($parsed[$k])) {
+                    $cfg[$k] = trim((string)$parsed[$k], "\"' \t\r\n");
+                }
+            }
+        }
+    }
+    // Auto-initialize a secure fixed Dashboard token on first load
+    if ($cfg['DEFAULT_DASHBOARD_TOKEN'] === '') {
+        $cfg['DEFAULT_DASHBOARD_TOKEN'] = aspire_generate_token(24);
+        aspire_save_config($cfg);
+    }
+    return $cfg;
+}
+
+function aspire_save_config(array $cfg): bool {
+    if (!is_dir(ASPIRE_BOOT_DIR)) {
+        @mkdir(ASPIRE_BOOT_DIR, 0755, true);
+    }
+    $defaults = aspire_default_config();
+    $lines = [];
+    foreach ($defaults as $k => $defaultVal) {
+        $val = isset($cfg[$k]) ? (string)$cfg[$k] : $defaultVal;
+        $val = str_replace(['"', "\r", "\n", '$', '`'], '', $val);
+        $lines[] = $k . '="' . $val . '"';
+    }
+    return file_put_contents(ASPIRE_CFG_FILE, implode("\n", $lines) . "\n", LOCK_EX) !== false;
+}
+
+function aspire_validate_unraid_path(string $path): ?string {
+    $path = rtrim(trim($path), '/');
+    if ($path === '' || strpos($path, '..') !== false) {
+        return 'Path cannot be empty or contain "..".';
+    }
+    if (strpos($path, '/mnt/') !== 0) {
+        return 'Per Unraid guidelines, persistent data/project directories must reside under /mnt/ (e.g., /mnt/user/appdata/... or /mnt/cache/...).';
+    }
+    return null;
+}
+
+function aspire_load_projects(): array {
+    if (!is_file(ASPIRE_PROJECTS_FILE)) {
+        return [];
+    }
+    $raw = @file_get_contents(ASPIRE_PROJECTS_FILE);
+    $data = json_decode($raw ?: '[]', true);
+    return is_array($data) ? $data : [];
+}
+
+function aspire_save_projects(array $projects): bool {
+    if (!is_dir(ASPIRE_BOOT_DIR)) {
+        @mkdir(ASPIRE_BOOT_DIR, 0755, true);
+    }
+    $json = json_encode(array_values($projects), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    return file_put_contents(ASPIRE_PROJECTS_FILE, $json . "\n", LOCK_EX) !== false;
+}
+
+function aspire_allocate_port(array $projects, int $basePort = 18888): int {
+    $used = [];
+    foreach ($projects as $p) {
+        if (!empty($p['dashboard_port'])) {
+            $used[(int)$p['dashboard_port']] = true;
+        }
+    }
+    $port = max(1024, $basePort);
+    while (isset($used[$port])) {
+        $port++;
+    }
+    return $port;
+}
+
+function aspire_get_unraid_host(): string {
+    if (!empty($_SERVER['HTTP_HOST'])) {
+        $host = $_SERVER['HTTP_HOST'];
+        // Strip port if present (e.g. 192.168.1.10:8080 -> 192.168.1.10)
+        if (strpos($host, ':') !== false && strpos($host, '[') === false) {
+            $host = explode(':', $host)[0];
+        }
+        return $host;
+    }
+    $varIni = '/var/local/emhttp/var.ini';
+    if (is_file($varIni)) {
+        $vars = @parse_ini_file($varIni);
+        if (!empty($vars['IPADDR'])) {
+            return $vars['IPADDR'];
+        }
+    }
+    return '127.0.0.1';
+}
+
+function aspire_probe_port(int $port, float $timeout = 0.35): bool {
+    $fp = @fsockopen('127.0.0.1', $port, $errno, $errstr, $timeout);
+    if ($fp) {
+        fclose($fp);
+        return true;
+    }
+    return false;
+}
+
+function aspire_run_script(string $script, array $args = []): array {
+    $cmd = escapeshellcmd('/bin/bash') . ' ' . escapeshellarg(ASPIRE_SCRIPTS_DIR . '/' . $script);
+    foreach ($args as $arg) {
+        $cmd .= ' ' . escapeshellarg((string)$arg);
+    }
+    $output = [];
+    $exitCode = 0;
+    exec($cmd . ' 2>&1', $output, $exitCode);
+    $raw = trim(implode("\n", $output));
+    $decoded = json_decode($raw, true);
+    if (is_array($decoded)) {
+        return $decoded;
+    }
+    return [
+        'ok' => ($exitCode === 0),
+        'raw' => $raw,
+        'error' => ($exitCode !== 0) ? ($raw ?: "Script exited with code {$exitCode}") : null,
+    ];
+}

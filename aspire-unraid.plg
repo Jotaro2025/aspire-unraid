@@ -1,0 +1,93 @@
+<?xml version='1.0' standalone='yes'?>
+<!DOCTYPE PLUGIN [
+<!ENTITY name        "aspire-unraid">
+<!ENTITY author      "Jotaro2025">
+<!ENTITY version     "2026.12.26">
+<!ENTITY launch      "Settings/AspireUnraid">
+<!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
+<!ENTITY pluginURL   "&gitURL;/&name;.plg">
+<!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
+<!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
+<!ENTITY pkgMD5      "76174aa92ad339c4c2bdaefea45e7c9b">
+<!ENTITY bootDir     "/boot/config/plugins/&name;">
+<!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
+]>
+
+<PLUGIN name="&name;"
+        author="&author;"
+        version="&version;"
+        launch="&launch;"
+        pluginURL="&pluginURL;"
+        min="6.12.0"
+        icon="code">
+
+<CHANGES>
+###2026.12.26
+- Initial research release of Aspire &amp; .NET Toolchain Manager for Unraid.
+- Supports dotnetup SDK version management, Aspire CLI, and Git installation on persistent Unraid appdata storage.
+- Includes Dynamix WebGUI for creating Aspire projects, Visual Studio-style Git cloning, building, running, fixed Aspire Dashboard token management, and one-click Dashboard access.
+- Integrates Unraid array lifecycle hooks (started / stopping_svcs) for clean disk unmounting.
+</CHANGES>
+
+<!-- Ensure flash config directory exists -->
+<FILE Run="/bin/bash">
+<INLINE>
+mkdir -p &bootDir;
+</INLINE>
+</FILE>
+
+<!-- Download and install the plugin Slackware .txz package -->
+<FILE Name="&bootDir;/&pkgName;" Run="upgradepkg --install-new --reinstall">
+<URL>&pkgURL;</URL>
+<MD5>&pkgMD5;</MD5>
+</FILE>
+
+<!-- Post-install: normalize permissions, line endings, and initialize shell profile -->
+<FILE Run="/bin/bash">
+<INLINE>
+chmod +x &emhttpDir;/scripts/*.sh 2>/dev/null || true
+chmod +x &emhttpDir;/event/* 2>/dev/null || true
+
+# Strip any CRLF if packaged on Windows
+sed -i 's/\r$//' &emhttpDir;/scripts/*.sh &emhttpDir;/event/* 2>/dev/null || true
+
+# Install /etc/profile.d hook so SSH/WebTerminal inherits dotnetup, dotnet, aspire
+cat &lt;&lt;'EOF' &gt; /etc/profile.d/aspire-unraid.sh
+if [ -f /usr/local/emhttp/plugins/aspire-unraid/scripts/env.sh ]; then
+    source /usr/local/emhttp/plugins/aspire-unraid/scripts/env.sh
+fi
+EOF
+chmod +x /etc/profile.d/aspire-unraid.sh
+
+# Initialize appdata directories if array is already started
+if [ -d /mnt/user ]; then
+    /bin/bash -c "source &emhttpDir;/scripts/env.sh &amp;&amp; ensure_directories"
+fi
+
+echo ""
+echo "-----------------------------------------------------------"
+echo " &name; (&version;) has been installed."
+echo " Open Unraid WebGUI -> Settings -> Aspire &amp; .NET 管理"
+echo "-----------------------------------------------------------"
+echo ""
+</INLINE>
+</FILE>
+
+<!-- Uninstall / Remove Hook -->
+<FILE Run="/bin/bash" Method="remove">
+<INLINE>
+echo "Stopping all running Aspire projects..."
+if [ -x "&emhttpDir;/scripts/project.sh" ]; then
+    &emhttpDir;/scripts/project.sh stop-all || true
+fi
+
+removepkg &name;-&version;-x86_64-1 2>/dev/null || removepkg &name; 2>/dev/null || true
+rm -f /etc/profile.d/aspire-unraid.sh
+rm -rf &emhttpDir;
+rm -rf /var/run/&name;
+
+echo "Plugin &name; removed. Persistent data in /mnt/user/appdata/aspire-unraid was preserved."
+</INLINE>
+</FILE>
+
+</PLUGIN>
