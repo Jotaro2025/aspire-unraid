@@ -347,6 +347,22 @@ function aspire_sync_hub(array $projects, array $cfg): array {
     ];
 }
 
+function aspire_reload_hub_if_running(array $cfg): bool {
+    $st = aspire_run_script('hub.sh', ['status']);
+    if (empty($st['running'])) {
+        return false;
+    }
+    aspire_run_script('hub.sh', ['stop']);
+    $res = aspire_run_script('hub.sh', [
+        'start',
+        (string)($cfg['DEFAULT_DASHBOARD_PORT_BASE'] ?: '18888'),
+        $cfg['DEFAULT_DASHBOARD_TOKEN'] ?? '',
+        $cfg['DASHBOARD_BIND_HOST'] ?? '0.0.0.0',
+        $cfg['ALLOW_UNSECURED_TRANSPORT'] ?? 'true',
+    ]);
+    return !empty($res['ok']);
+}
+
 function aspire_write_project_env_file(string $projectId, array $envVars): void {
     $safeId = preg_replace('/[^a-zA-Z0-9._-]/', '_', $projectId);
     $file = ASPIRE_BOOT_DIR . '/env_' . $safeId . '.env';

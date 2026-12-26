@@ -513,6 +513,7 @@
                   </div>
                 </div>
                 <div class="aspire-project-actions">
+                  ${p.hub_running ? `<a href="${escapeHtml(p.hub_dashboard_login_url)}" target="_blank" rel="noopener" class="aspire-btn aspire-btn-success">仪表盘 ↗</a>` : ''}
                   <button type="button" class="aspire-btn btn-toggle-explicit">${p.explicit_start ? '改为随 Hub 自启' : '改为按需启动'}</button>
                   <button type="button" class="aspire-btn btn-env">环境变量${envCount > 0 ? ` (${envCount})` : ''}</button>
                   <button type="button" class="aspire-btn btn-redetect">重新检测类型</button>
@@ -702,11 +703,13 @@
       const res = await apiCall('clone_project', payload);
       const p = res.project;
       const cat = p.mode === 'hub' ? '一类 · 统一 Hub 聚合托管' : '二类 · 独立聚合项目';
-      showAlert(`克隆成功！「${p.name}」自动识别为【${p.project_type_label || p.project_type}】，已归入【${cat}】`, 'success');
+      const reloadHint = res.hub_reloaded ? '，并已自动重载统一 Hub 仪表盘！' : '';
+      showAlert(`克隆成功！「${p.name}」自动识别为【${p.project_type_label || p.project_type}】，已归入【${cat}】${reloadHint}`, 'success');
       e.target.reset();
       clonePathManuallyEdited = false;
       loadProjects();
       loadHubStatus();
+      if (res.hub_reloaded) setTimeout(loadHubStatus, 5000);
       document.querySelector('.aspire-tab[data-tab="projects"]').click();
     } catch (err) {
       showAlert('克隆失败: ' + err.message, 'error');

@@ -336,6 +336,15 @@ switch ($action) {
     // -------------------------------------------------------------------------
     case 'list_projects': {
         $projects = aspire_load_projects();
+        $hubSt = aspire_run_script('hub.sh', ['status']);
+        $hubRunning = !empty($hubSt['running']);
+        $hubPort = (int)($cfg['DEFAULT_DASHBOARD_PORT_BASE'] ?: 18888);
+        $hubToken = $cfg['DEFAULT_DASHBOARD_TOKEN'] ?? '';
+        $isUnsecured = (($cfg['DASHBOARD_AUTH_MODE'] ?? 'BrowserToken') === 'Unsecured');
+        $hubLoginUrl = (!$isUnsecured && $hubToken !== '')
+            ? "http://{$host}:{$hubPort}/login?t=" . rawurlencode($hubToken)
+            : "http://{$host}:{$hubPort}";
+
         $enriched = [];
         foreach ($projects as $p) {
             $status = aspire_run_script('project.sh', ['status', $p['id'], $p['path'] ?? '']);
@@ -351,6 +360,8 @@ switch ($action) {
             $p['git_dirty'] = (int)($status['dirty'] ?? 0);
             $p['env_vars'] = isset($p['env_vars']) && is_array($p['env_vars']) ? $p['env_vars'] : [];
             $p['data_dir'] = aspire_project_data_dir($p, $cfg);
+            $p['hub_running'] = $hubRunning;
+            $p['hub_dashboard_login_url'] = $hubLoginUrl;
             $p['dashboard_ready'] = $dashboardReady;
             $p['effective_token'] = $token;
             $p['dashboard_url'] = "http://{$host}:{$port}";
@@ -462,8 +473,9 @@ switch ($action) {
         $projects[] = $project;
         aspire_save_projects($projects);
         aspire_sync_hub($projects, $cfg);
+        $hubReloaded = aspire_reload_hub_if_running($cfg);
 
-        json_response(['ok' => true, 'project' => $project, 'log' => $res['log'] ?? '']);
+        json_response(['ok' => true, 'project' => $project, 'hub_reloaded' => $hubReloaded, 'log' => $res['log'] ?? '']);
     }
 
     case 'clone_project': {
@@ -517,11 +529,13 @@ switch ($action) {
         ];
         $projects[] = $project;
         aspire_save_projects($projects);
+        $hubReloaded = false;
         if ($mode === 'hub') {
             aspire_sync_hub($projects, $cfg);
+            $hubReloaded = aspire_reload_hub_if_running($cfg);
         }
 
-        json_response(['ok' => true, 'project' => $project, 'log' => $res['log'] ?? '']);
+        json_response(['ok' => true, 'project' => $project, 'hub_reloaded' => $hubReloaded, 'log' => $res['log'] ?? '']);
     }
 
     case 'import_project': {
@@ -561,11 +575,13 @@ switch ($action) {
         ];
         $projects[] = $project;
         aspire_save_projects($projects);
+        $hubReloaded = false;
         if ($mode === 'hub') {
             aspire_sync_hub($projects, $cfg);
+            $hubReloaded = aspire_reload_hub_if_running($cfg);
         }
 
-        json_response(['ok' => true, 'project' => $project]);
+        json_response(['ok' => true, 'project' => $project, 'hub_reloaded' => $hubReloaded]);
     }
 
     case 'update_project': {
@@ -602,7 +618,8 @@ switch ($action) {
         }
         aspire_save_projects($projects);
         aspire_sync_hub($projects, $cfg);
-        json_response(['ok' => true]);
+        $hubReloaded = aspire_reload_hub_if_running($cfg);
+        json_response(['ok' => true, 'hub_reloaded' => $hubReloaded]);
     }
 
     case 'redetect_project': {
@@ -633,7 +650,8 @@ switch ($action) {
         }
         aspire_save_projects($projects);
         aspire_sync_hub($projects, $cfg);
-        json_response(['ok' => true, 'project' => $updated]);
+        $hubReloaded = aspire_reload_hub_if_running($cfg);
+        json_response(['ok' => true, 'project' => $updated, 'hub_reloaded' => $hubReloaded]);
     }
 
     case 'save_project_env': {
@@ -668,7 +686,8 @@ switch ($action) {
         aspire_save_projects($projects);
         aspire_write_project_env_file($id, $cleanEnv);
         aspire_sync_hub($projects, $cfg);
-        json_response(['ok' => true, 'count' => count($cleanEnv)]);
+        $hubReloaded = aspire_reload_hub_if_running($cfg);
+        json_response(['ok' => true, 'count' => count($cleanEnv), 'hub_reloaded' => $hubReloaded]);
     }
 
     case 'list_branches':
@@ -737,10 +756,12 @@ switch ($action) {
             if ($deleteFiles && !empty($target['path']) && strpos($target['path'], '/mnt/') === 0 && is_dir($target['path'])) {
                 exec('rm -rf ' . escapeshellarg($target['path']));
             }
+            $wasHub = (($target['mode'] ?? 'standalone') === 'hub');
             array_splice($projects, $targetIndex, 1);
             aspire_save_projects($projects);
             aspire_sync_hub($projects, $cfg);
-            json_response(['ok' => true]);
+            $hubReloaded = $wasHub ? aspire_reload_hub_if_running($cfg) : false;
+            json_response(['ok' => true, 'hub_reloaded' => $hubReloaded]);
         }
         break;
     }
