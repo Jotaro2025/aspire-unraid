@@ -44,6 +44,7 @@ ASPIRE_HOME_DIR="${TOOLCHAIN_DIR}/aspire"
 NUGET_CACHE_DIR="${TOOLCHAIN_DIR}/nuget/packages"
 DOTNET_CLI_HOME_DIR="${TOOLCHAIN_DIR}/dotnet_home"
 LOGS_DIR="${APPDATA_DIR}/logs"
+DATA_DIR="${APPDATA_DIR}/data"
 HUB_DIR="${APPDATA_DIR}/hub"
 GIT_CONFIG_DIR="${TOOLCHAIN_DIR}/git"
 GIT_SSH_DIR="${GIT_CONFIG_DIR}/ssh"
@@ -105,6 +106,7 @@ ensure_directories() {
             "${XDG_CONFIG_HOME}" \
             "${XDG_CACHE_HOME}" \
             "${LOGS_DIR}" \
+            "${DATA_DIR}" \
             "${HUB_DIR}" \
             "${GIT_CONFIG_DIR}" \
             "${GIT_SSH_DIR}" \

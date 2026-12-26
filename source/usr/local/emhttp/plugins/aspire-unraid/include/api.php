@@ -278,6 +278,7 @@ switch ($action) {
             $p['git_commit'] = $status['commit'] ?? '';
             $p['git_dirty'] = (int)($status['dirty'] ?? 0);
             $p['env_vars'] = isset($p['env_vars']) && is_array($p['env_vars']) ? $p['env_vars'] : [];
+            $p['data_dir'] = aspire_project_data_dir($p, $cfg);
             $p['dashboard_ready'] = $dashboardReady;
             $p['effective_token'] = $token;
             $p['dashboard_url'] = "http://{$host}:{$port}";
@@ -638,6 +639,7 @@ switch ($action) {
         } elseif ($action === 'start_project') {
             $token = !empty($target['fixed_token']) ? $target['fixed_token'] : $cfg['DEFAULT_DASHBOARD_TOKEN'];
             $port = (string)($target['dashboard_port'] ?? $cfg['DEFAULT_DASHBOARD_PORT_BASE']);
+            $dataDir = aspire_project_data_dir($target, $cfg);
             $res = aspire_run_script('project.sh', [
                 'start',
                 $target['id'],
@@ -647,6 +649,7 @@ switch ($action) {
                 $token,
                 $cfg['DASHBOARD_BIND_HOST'],
                 $cfg['ALLOW_UNSECURED_TRANSPORT'],
+                $dataDir,
             ]);
             json_response($res);
         } elseif ($action === 'stop_project') {

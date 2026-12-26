@@ -176,6 +176,20 @@ function aspire_run_script(string $script, array $args = []): array {
     ];
 }
 
+function aspire_project_data_dir(array $project, array $cfg): string {
+    if (!empty($project['data_dir']) && strpos($project['data_dir'], '/mnt/') === 0) {
+        $dir = rtrim($project['data_dir'], '/');
+    } else {
+        $safeName = preg_replace('/[^a-zA-Z0-9._-]+/', '_', (string)($project['name'] ?? $project['id'] ?? 'app'));
+        $safeName = trim($safeName, '._-') ?: 'app';
+        $dir = rtrim($cfg['APPDATA_DIR'], '/') . '/data/' . $safeName;
+    }
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0755, true);
+    }
+    return $dir;
+}
+
 function aspire_sanitize_resource_name(string $name, array &$used): string {
     $clean = strtolower(preg_replace('/[^a-zA-Z0-9-]+/', '-', $name));
     $clean = trim($clean, '-');
@@ -255,6 +269,10 @@ function aspire_sync_hub(array $projects, array $cfg): array {
         if ($explicit) {
             $stmt .= "\n    .WithExplicitStart()";
         }
+        $dataDir = aspire_project_data_dir($p, $cfg);
+        $escapedDataDir = str_replace(['\\', '"'], ['\\\\', '\\"'], $dataDir);
+        $stmt .= "\n    .WithEnvironment(\"APP_DATA_DIR\", \"{$escapedDataDir}\")";
+        $stmt .= "\n    .WithEnvironment(\"ASPIRE_UNRAID_DATA_DIR\", \"{$escapedDataDir}\")";
         if (!empty($p['env_vars']) && is_array($p['env_vars'])) {
             foreach ($p['env_vars'] as $ek => $ev) {
                 $k = str_replace(['\\', '"', "\r", "\n"], ['\\\\', '\\"', '', ''], (string)$ek);

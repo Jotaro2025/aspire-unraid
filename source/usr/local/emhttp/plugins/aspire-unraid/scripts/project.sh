@@ -119,6 +119,29 @@ detect_sdk_version() {
     fi
 }
 
+write_default_gitignore() {
+    local dir="$1"
+    if [ ! -f "${dir}/.gitignore" ]; then
+        cat > "${dir}/.gitignore" <<'EOF'
+# .NET build outputs & IDE artifacts
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.cache
+
+# Runtime data & logs (store persistent data in APP_DATA_DIR instead)
+data/
+logs/
+*.db
+*.sqlite
+*.sqlite3
+*.log
+EOF
+    fi
+}
+
 cmd_new() {
     local name="${1:-}"
     local template="${2:-aspire-starter}"
@@ -168,7 +191,8 @@ EOF
 
     if aspire new "${template}" --name "${name}" --output "${target_dir}" --non-interactive > "${log_file}" 2>&1; then
         if [ "${init_git}" = "true" ] && command -v git >/dev/null 2>&1 && [ ! -d "${target_dir}/.git" ]; then
-            (cd "${target_dir}" && git init -b main >/dev/null 2>&1 || git init >/dev/null 2>&1) || true
+            write_default_gitignore "${target_dir}"
+            (cd "${target_dir}" && (git init -b main >/dev/null 2>&1 || git init >/dev/null 2>&1)) || true
         fi
         local apphost
         apphost="$(detect_apphost "${target_dir}")"
@@ -223,7 +247,8 @@ EOF
 
     if dotnet new "${template}" --name "${name}" --output "${target_dir}" > "${log_file}" 2>&1; then
         if [ "${init_git}" = "true" ] && command -v git >/dev/null 2>&1 && [ ! -d "${target_dir}/.git" ]; then
-            (cd "${target_dir}" && git init -b main >/dev/null 2>&1 || git init >/dev/null 2>&1) || true
+            write_default_gitignore "${target_dir}"
+            (cd "${target_dir}" && (git init -b main >/dev/null 2>&1 || git init >/dev/null 2>&1)) || true
         fi
         local csproj
         csproj="$(detect_dotnet_project "${target_dir}")"
@@ -364,8 +389,10 @@ cmd_start() {
     local fixed_token="${5:-}"
     local bind_host="${6:-${DASHBOARD_BIND_HOST}}"
     local allow_unsecured="${7:-${ALLOW_UNSECURED_TRANSPORT}}"
+    local proj_data_dir="${8:-${DATA_DIR}/${project_id}}"
 
     ensure_directories
+    mkdir -p "${proj_data_dir}" 2>/dev/null || true
 
     local pid_file="${RUN_DIR}/${project_id}.pid"
     local log_file="${LOGS_DIR}/run-${project_id}.log"
@@ -397,6 +424,8 @@ cmd_start() {
     export ASPIRE_ALLOW_UNSECURED_TRANSPORT="${allow_unsecured}"
     export ASPNETCORE_ENVIRONMENT="Development"
     export DOTNET_ENVIRONMENT="Development"
+    export APP_DATA_DIR="${proj_data_dir}"
+    export ASPIRE_UNRAID_DATA_DIR="${proj_data_dir}"
 
     if [ -n "${fixed_token}" ]; then
         export DOTNET_DASHBOARD_FRONTEND_BROWSERTOKEN="${fixed_token}"

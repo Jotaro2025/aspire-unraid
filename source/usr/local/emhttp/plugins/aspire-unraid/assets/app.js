@@ -354,7 +354,8 @@
                     <span class="aspire-badge hub">${p.explicit_start ? '按需手动启动' : '随 Hub 自动启动'}</span>
                   </div>
                   <div class="aspire-project-details">
-                    <div>路径: <code>${escapeHtml(p.path)}</code></div>
+                    <div>源码目录: <code>${escapeHtml(p.path)}</code></div>
+                    <div>数据目录 (<code>APP_DATA_DIR</code>): <code>${escapeHtml(p.data_dir || '')}</code></div>
                     <div>入口项目: <code>${escapeHtml(entryFile)}</code></div>
                     <div>${gitInfo} ${p.sdk_version ? '· SDK: ' + escapeHtml(p.sdk_version) : ''} ${envCount > 0 ? `· 环境变量: <b>${envCount}</b>` : ''}</div>
                   </div>
@@ -395,7 +396,8 @@
                     ${p.running ? `<span class="aspire-muted">PID: ${p.pid}</span>` : ''}
                   </div>
                   <div class="aspire-project-details">
-                    <div>路径: <code>${escapeHtml(p.path)}</code></div>
+                    <div>源码目录: <code>${escapeHtml(p.path)}</code></div>
+                    <div>数据目录 (<code>APP_DATA_DIR</code>): <code>${escapeHtml(p.data_dir || '')}</code></div>
                     <div>AppHost: <code>${escapeHtml(p.apphost || '(自动探测)')}</code> · 端口: <code>${p.dashboard_port}</code> · 密钥: <code>${tokenBadge}</code></div>
                     <div>${gitInfo} ${p.sdk_version ? '· SDK: ' + escapeHtml(p.sdk_version) : ''} ${envCount > 0 ? `· 环境变量: <b>${envCount}</b>` : ''}</div>
                   </div>
@@ -563,7 +565,7 @@
 
           bind('.btn-delete', async () => {
             if (!confirm(`确定移除项目 "${proj.name}" ？`)) return;
-            const deleteFiles = confirm('是否同时删除磁盘上的项目源代码目录？\n点击「确定」删除文件，点击「取消」仅从列表移除。');
+            const deleteFiles = confirm('是否同时删除磁盘上的项目源码目录？\n（独立的持久化数据目录 data/' + proj.name + ' 将始终保留以防误删数据）\n\n点击「确定」删除源码，点击「取消」仅从列表移除。');
             try {
               await apiCall('delete_project', { id, delete_files: deleteFiles });
               showAlert(`已移除项目 ${proj.name}`, 'success');
