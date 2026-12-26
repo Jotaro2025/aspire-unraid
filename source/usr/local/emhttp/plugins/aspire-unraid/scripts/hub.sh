@@ -85,8 +85,8 @@ cmd_start() {
     local resource_port=$((dashboard_port + 2000))
 
     export ASPNETCORE_URLS="http://${bind_host}:${dashboard_port}"
-    export DOTNET_DASHBOARD_OTLP_ENDPOINT_URL="http://${bind_host}:${otlp_port}"
-    export DOTNET_RESOURCE_SERVICE_ENDPOINT_URL="http://${bind_host}:${resource_port}"
+    export DOTNET_DASHBOARD_OTLP_ENDPOINT_URL="http://localhost:${otlp_port}"
+    export DOTNET_RESOURCE_SERVICE_ENDPOINT_URL="http://localhost:${resource_port}"
     export ASPIRE_ALLOW_UNSECURED_TRANSPORT="${allow_unsecured}"
     export ASPNETCORE_ENVIRONMENT="Development"
     export DOTNET_ENVIRONMENT="Development"
