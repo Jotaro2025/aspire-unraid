@@ -21,6 +21,25 @@
       .replace(/"/g, '&quot;');
   }
 
+  async function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    if (!ok) throw new Error('execCommand copy failed');
+    return true;
+  }
+
   async function apiCall(action, payload = {}) {
     const params = new URLSearchParams();
     params.set('action', action);
@@ -868,7 +887,7 @@
       return;
     }
     try {
-      await navigator.clipboard.writeText(val);
+      await copyText(val);
       showAlert('SSH 公钥已复制到剪贴板', 'success');
     } catch {
       showAlert('请手动复制文本框中的公钥', 'info');
@@ -1023,10 +1042,14 @@
   document.getElementById('btn-copy-gh-code').addEventListener('click', async () => {
     const code = document.getElementById('gh-device-code').textContent.trim();
     try {
-      await navigator.clipboard.writeText(code);
+      await copyText(code);
+      document.getElementById('btn-copy-gh-code').textContent = '已复制 ✓';
+      setTimeout(() => {
+        document.getElementById('btn-copy-gh-code').textContent = '复制';
+      }, 2000);
       showAlert('设备码已复制到剪贴板: ' + code, 'success');
     } catch {
-      showAlert('请手动复制设备码', 'info');
+      showAlert('请手动复制设备码: ' + code, 'info');
     }
   });
 
@@ -1090,7 +1113,7 @@
   document.getElementById('btn-copy-token').addEventListener('click', async () => {
     const val = document.getElementById('cfg-token').value;
     try {
-      await navigator.clipboard.writeText(val);
+      await copyText(val);
       showAlert('固定密钥已复制到剪贴板', 'success');
     } catch {
       showAlert('请手动复制密钥', 'info');
