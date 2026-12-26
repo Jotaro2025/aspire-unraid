@@ -243,6 +243,30 @@ function aspire_sync_hub(array $projects, array $cfg): array {
         file_put_contents($aspireCfgPath, json_encode(['appHost' => ['path' => 'apphost.cs']], JSON_PRETTY_PRINT) . "\n", LOCK_EX);
     }
 
+    // Generate apphost.run.json so Aspire 17 binds directly to our fixed LAN host & port
+    $port = (int)($cfg['DEFAULT_DASHBOARD_PORT_BASE'] ?: 18888);
+    $bindHost = trim((string)($cfg['DASHBOARD_BIND_HOST'] ?? '0.0.0.0')) ?: '0.0.0.0';
+    $allowUnsecured = (($cfg['ALLOW_UNSECURED_TRANSPORT'] ?? 'true') === 'true') ? 'true' : 'false';
+    $scheme = ($allowUnsecured === 'true') ? 'http' : 'https';
+    $runJson = [
+        'profiles' => [
+            'unraid-hub' => [
+                'commandName' => 'Project',
+                'dotnetRunMessages' => true,
+                'launchBrowser' => false,
+                'applicationUrl' => "{$scheme}://{$bindHost}:{$port}",
+                'environmentVariables' => [
+                    'ASPNETCORE_ENVIRONMENT' => 'Development',
+                    'DOTNET_ENVIRONMENT' => 'Development',
+                    'ASPIRE_ALLOW_UNSECURED_TRANSPORT' => $allowUnsecured,
+                    'DOTNET_DASHBOARD_OTLP_ENDPOINT_URL' => "{$scheme}://{$bindHost}:" . ($port + 1000),
+                    'DOTNET_RESOURCE_SERVICE_ENDPOINT_URL' => "{$scheme}://{$bindHost}:" . ($port + 2000),
+                ],
+            ],
+        ],
+    ];
+    file_put_contents($hubDir . '/apphost.run.json', json_encode($runJson, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n", LOCK_EX);
+
     return [
         'ok' => true,
         'apphost' => $apphostPath,
