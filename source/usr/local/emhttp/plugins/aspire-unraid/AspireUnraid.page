@@ -505,6 +505,38 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
           </div>
         </div>
 
+        <hr class="aspire-divider">
+        <h4 style="margin-bottom:10px;">全局网络代理设置（统一作用于 dotnetup / NuGet / Aspire CLI / gh / Git）</h4>
+
+        <div class="aspire-field aspire-checkbox">
+          <label>
+            <input type="checkbox" name="PROXY_ENABLED" id="cfg-proxy-enabled" <?= ($cfg['PROXY_ENABLED'] ?? 'false') === 'true' ? 'checked' : '' ?>>
+            启用全局网络代理（<code>HTTP_PROXY</code> / <code>HTTPS_PROXY</code> / <code>NO_PROXY</code>）
+          </label>
+        </div>
+
+        <div class="aspire-field-row">
+          <div class="aspire-field">
+            <label>HTTP 代理地址 (<code>HTTP_PROXY</code>)</label>
+            <input type="text" name="HTTP_PROXY_URL" id="cfg-http-proxy" value="<?= htmlspecialchars($cfg['HTTP_PROXY_URL'] ?? '', ENT_QUOTES) ?>" placeholder="http://192.168.15.x:7890">
+          </div>
+          <div class="aspire-field">
+            <label>HTTPS 代理地址 (<code>HTTPS_PROXY</code>，留空默认复用 HTTP 代理)</label>
+            <input type="text" name="HTTPS_PROXY_URL" id="cfg-https-proxy" value="<?= htmlspecialchars($cfg['HTTPS_PROXY_URL'] ?? '', ENT_QUOTES) ?>" placeholder="留空则与 HTTP 代理相同">
+          </div>
+        </div>
+
+        <div class="aspire-field">
+          <label>不走代理的地址列表 (<code>NO_PROXY</code>)</label>
+          <input type="text" name="NO_PROXY_LIST" id="cfg-no-proxy" value="<?= htmlspecialchars($cfg['NO_PROXY_LIST'] ?? 'localhost,127.0.0.1,::1,192.168.0.0/16,10.0.0.0/8,172.16.0.0/12,.local', ENT_QUOTES) ?>">
+          <small class="aspire-hint">务必保留 <code>localhost,127.0.0.1,::1</code> 及内网段，确保 Aspire 仪表盘与内部 OTLP 通信不经过代理。</small>
+        </div>
+
+        <div style="margin-bottom:12px;">
+          <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-test-proxy">测试代理连通性（GitHub &amp; NuGet）</button>
+          <span id="proxy-test-result" class="aspire-muted" style="margin-left:10px;"></span>
+        </div>
+
         <div class="aspire-field aspire-checkbox">
           <label>
             <input type="checkbox" name="ALLOW_UNSECURED_TRANSPORT" id="cfg-unsecured" <?= $cfg['ALLOW_UNSECURED_TRANSPORT'] === 'true' ? 'checked' : '' ?>>

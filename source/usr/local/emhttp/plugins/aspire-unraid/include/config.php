@@ -29,6 +29,10 @@ function aspire_default_config(): array {
         'ASPIRE_TELEMETRY_OPTOUT'     => 'true',
         'ASPIRE_LOCALE_OVERRIDE'      => '',
         'AUTO_START_PROJECTS'         => 'false',
+        'PROXY_ENABLED'               => 'false',
+        'HTTP_PROXY_URL'              => '',
+        'HTTPS_PROXY_URL'             => '',
+        'NO_PROXY_LIST'               => 'localhost,127.0.0.1,::1,192.168.0.0/16,10.0.0.0/8,172.16.0.0/12,.local',
     ];
 }
 

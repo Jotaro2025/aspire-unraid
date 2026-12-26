@@ -28,6 +28,10 @@ TELEMETRY_MAX_METRICS_COUNT="50000"
 ASPIRE_TELEMETRY_OPTOUT="true"
 ASPIRE_LOCALE_OVERRIDE=""
 AUTO_START_PROJECTS="false"
+PROXY_ENABLED="false"
+HTTP_PROXY_URL=""
+HTTPS_PROXY_URL=""
+NO_PROXY_LIST="localhost,127.0.0.1,::1,192.168.0.0/16,10.0.0.0/8,172.16.0.0/12,.local"
 
 # Load user configuration from USB flash drive (key="value" format)
 if [ -f "${BOOT_CFG_FILE}" ]; then
@@ -77,6 +81,13 @@ if [ "${DASHBOARD_AUTH_MODE}" = "Unsecured" ]; then
 fi
 if [ -n "${ASPIRE_LOCALE_OVERRIDE}" ]; then
     export ASPIRE_LOCALE_OVERRIDE="${ASPIRE_LOCALE_OVERRIDE}"
+fi
+if [ "${PROXY_ENABLED}" = "true" ]; then
+    _eff_http="${HTTP_PROXY_URL}"
+    _eff_https="${HTTPS_PROXY_URL:-${HTTP_PROXY_URL}}"
+    [ -n "${_eff_http}" ] && export HTTP_PROXY="${_eff_http}" http_proxy="${_eff_http}"
+    [ -n "${_eff_https}" ] && export HTTPS_PROXY="${_eff_https}" https_proxy="${_eff_https}"
+    [ -n "${NO_PROXY_LIST}" ] && export NO_PROXY="${NO_PROXY_LIST}" no_proxy="${NO_PROXY_LIST}"
 fi
 export DOTNET_NOLOGO="1"
 

@@ -282,6 +282,10 @@
     document.getElementById('cfg-unsecured').checked = currentConfig.ALLOW_UNSECURED_TRANSPORT === 'true';
     document.getElementById('cfg-telemetry-optout').checked = (currentConfig.ASPIRE_TELEMETRY_OPTOUT || 'true') === 'true';
     document.getElementById('cfg-autostart').checked = currentConfig.AUTO_START_PROJECTS === 'true';
+    document.getElementById('cfg-proxy-enabled').checked = currentConfig.PROXY_ENABLED === 'true';
+    document.getElementById('cfg-http-proxy').value = currentConfig.HTTP_PROXY_URL || '';
+    document.getElementById('cfg-https-proxy').value = currentConfig.HTTPS_PROXY_URL || '';
+    document.getElementById('cfg-no-proxy').value = currentConfig.NO_PROXY_LIST || 'localhost,127.0.0.1,::1,192.168.0.0/16,10.0.0.0/8,172.16.0.0/12,.local';
     document.getElementById('new-parent-dir').value = currentConfig.PROJECTS_DIR || '';
   }
 
@@ -1117,6 +1121,10 @@
       ALLOW_UNSECURED_TRANSPORT: document.getElementById('cfg-unsecured').checked,
       ASPIRE_TELEMETRY_OPTOUT: document.getElementById('cfg-telemetry-optout').checked,
       AUTO_START_PROJECTS: document.getElementById('cfg-autostart').checked,
+      PROXY_ENABLED: document.getElementById('cfg-proxy-enabled').checked,
+      HTTP_PROXY_URL: document.getElementById('cfg-http-proxy').value.trim(),
+      HTTPS_PROXY_URL: document.getElementById('cfg-https-proxy').value.trim(),
+      NO_PROXY_LIST: document.getElementById('cfg-no-proxy').value.trim(),
     };
     try {
       await apiCall('save_config', payload);
@@ -1127,6 +1135,22 @@
       loadProjects();
     } catch (err) {
       showAlert('保存失败: ' + err.message, 'error');
+    }
+  });
+
+  document.getElementById('btn-test-proxy').addEventListener('click', async () => {
+    const enabled = document.getElementById('cfg-proxy-enabled').checked;
+    const proxyUrl = enabled
+      ? (document.getElementById('cfg-https-proxy').value.trim() || document.getElementById('cfg-http-proxy').value.trim())
+      : '';
+    const outEl = document.getElementById('proxy-test-result');
+    outEl.textContent = '正在测试连通性...';
+    try {
+      const res = await apiCall('test_proxy', { proxy_url: proxyUrl });
+      const parts = Object.entries(res.results || {}).map(([k, v]) => `${k}: ${v}`);
+      outEl.textContent = parts.join(' | ');
+    } catch (e) {
+      outEl.textContent = '测试出错: ' + e.message;
     }
   });
 

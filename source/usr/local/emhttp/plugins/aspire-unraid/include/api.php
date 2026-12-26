@@ -199,6 +199,10 @@ switch ($action) {
         $newCfg['ASPIRE_TELEMETRY_OPTOUT'] = (!empty($input['ASPIRE_TELEMETRY_OPTOUT']) && $input['ASPIRE_TELEMETRY_OPTOUT'] !== 'false') ? 'true' : 'false';
         $newCfg['ASPIRE_LOCALE_OVERRIDE'] = trim((string)($input['ASPIRE_LOCALE_OVERRIDE'] ?? $cfg['ASPIRE_LOCALE_OVERRIDE']));
         $newCfg['AUTO_START_PROJECTS'] = (!empty($input['AUTO_START_PROJECTS']) && $input['AUTO_START_PROJECTS'] !== 'false') ? 'true' : 'false';
+        $newCfg['PROXY_ENABLED'] = (!empty($input['PROXY_ENABLED']) && $input['PROXY_ENABLED'] !== 'false') ? 'true' : 'false';
+        $newCfg['HTTP_PROXY_URL'] = trim((string)($input['HTTP_PROXY_URL'] ?? $cfg['HTTP_PROXY_URL']));
+        $newCfg['HTTPS_PROXY_URL'] = trim((string)($input['HTTPS_PROXY_URL'] ?? $cfg['HTTPS_PROXY_URL']));
+        $newCfg['NO_PROXY_LIST'] = trim((string)($input['NO_PROXY_LIST'] ?? $cfg['NO_PROXY_LIST'])) ?: 'localhost,127.0.0.1,::1,192.168.0.0/16,10.0.0.0/8,172.16.0.0/12,.local';
 
         if (!aspire_save_config($newCfg)) {
             json_response(['ok' => false, 'error' => 'Failed to write config file to /boot/config/plugins/aspire-unraid/.'], 500);
@@ -206,6 +210,21 @@ switch ($action) {
         // Re-sync Hub apphost.run.json so updated global Aspire settings apply on next restart
         aspire_sync_hub(aspire_load_projects(), $newCfg);
         json_response(['ok' => true, 'config' => $newCfg]);
+    }
+
+    case 'test_proxy': {
+        $proxyUrl = trim((string)($input['proxy_url'] ?? ''));
+        $proxyArg = $proxyUrl !== '' ? (' -x ' . escapeshellarg($proxyUrl)) : '';
+        $results = [];
+        foreach (['GitHub API' => 'https://api.github.com', 'NuGet' => 'https://api.nuget.org/v3/index.json'] as $label => $url) {
+            $cmd = 'curl -sS -o /dev/null -w "%{http_code} %{time_total}" --max-time 8' . $proxyArg . ' ' . escapeshellarg($url) . ' 2>&1';
+            $out = [];
+            $code = 0;
+            exec($cmd, $out, $code);
+            $raw = trim(implode(' ', $out));
+            $results[$label] = ($code === 0) ? "OK ({$raw}s)" : "失败 ({$raw})";
+        }
+        json_response(['ok' => true, 'results' => $results]);
     }
 
     case 'generate_token': {
