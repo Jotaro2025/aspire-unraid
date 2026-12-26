@@ -666,8 +666,12 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
     <div class="aspire-modal-content">
       <div class="aspire-modal-header">
         <h4 id="modal-title">运行日志</h4>
-        <div style="display:flex;gap:6px;align-items:center;">
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <label id="wrap-auto-refresh-log" style="display:none;align-items:center;gap:4px;font-size:12px;cursor:pointer;margin-right:4px;">
+            <input type="checkbox" id="chk-auto-refresh-log"> 自动刷新 (3s)
+          </label>
           <button type="button" class="aspire-btn aspire-btn-sm" id="btn-refresh-modal-log" style="display:none;">刷新</button>
+          <button type="button" class="aspire-btn aspire-btn-sm" id="btn-download-modal-log">下载</button>
           <button type="button" class="aspire-btn aspire-btn-sm" id="btn-copy-modal-log">复制日志</button>
           <button type="button" class="aspire-btn aspire-btn-sm" id="btn-close-modal">关闭</button>
         </div>

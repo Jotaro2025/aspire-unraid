@@ -8,6 +8,16 @@
   let alertTimer = null;
   let cachedProjects = [];
   let currentLogRefreshFn = null;
+  let logAutoRefreshTimer = null;
+
+  function stopLogAutoRefresh() {
+    if (logAutoRefreshTimer) {
+      clearInterval(logAutoRefreshTimer);
+      logAutoRefreshTimer = null;
+    }
+    const chk = document.getElementById('chk-auto-refresh-log');
+    if (chk) chk.checked = false;
+  }
 
   function showAlert(msg, type = 'info') {
     const el = document.getElementById('aspire-alert');
@@ -99,17 +109,60 @@
   }
 
   function openLogModal(title, content, refreshFn = null) {
+    stopLogAutoRefresh();
     currentLogRefreshFn = refreshFn;
     document.getElementById('modal-title').textContent = title;
     const pre = document.getElementById('modal-log-body');
     pre.textContent = content || '(无日志输出)';
     const refreshBtn = document.getElementById('btn-refresh-modal-log');
+    const autoWrap = document.getElementById('wrap-auto-refresh-log');
     if (refreshBtn) refreshBtn.style.display = refreshFn ? 'inline-flex' : 'none';
+    if (autoWrap) autoWrap.style.display = refreshFn ? 'inline-flex' : 'none';
     document.getElementById('aspire-modal').style.display = 'flex';
     requestAnimationFrame(() => {
       pre.scrollTop = pre.scrollHeight;
     });
   }
+
+  document.getElementById('chk-auto-refresh-log').addEventListener('change', (e) => {
+    if (logAutoRefreshTimer) {
+      clearInterval(logAutoRefreshTimer);
+      logAutoRefreshTimer = null;
+    }
+    if (e.target.checked && currentLogRefreshFn) {
+      logAutoRefreshTimer = setInterval(async () => {
+        if (!currentLogRefreshFn || document.getElementById('aspire-modal').style.display === 'none') {
+          stopLogAutoRefresh();
+          return;
+        }
+        try {
+          const nextLog = await currentLogRefreshFn();
+          if (typeof nextLog === 'string') {
+            const pre = document.getElementById('modal-log-body');
+            const atBottom = pre.scrollHeight - pre.scrollTop - pre.clientHeight < 40;
+            pre.textContent = nextLog || '(无日志输出)';
+            if (atBottom) pre.scrollTop = pre.scrollHeight;
+          }
+        } catch {
+          // ignore transient poll error
+        }
+      }, 3000);
+    }
+  });
+
+  document.getElementById('btn-download-modal-log').addEventListener('click', () => {
+    const title = (document.getElementById('modal-title').textContent || 'aspire-log').replace(/[^a-zA-Z0-9._\u4e00-\u9fa5-]+/g, '_');
+    const txt = document.getElementById('modal-log-body').textContent || '';
+    const blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${title}.log`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  });
 
   document.getElementById('btn-copy-modal-log').addEventListener('click', async () => {
     const txt = document.getElementById('modal-log-body').textContent || '';
@@ -144,6 +197,7 @@
   });
 
   document.getElementById('btn-close-modal').addEventListener('click', () => {
+    stopLogAutoRefresh();
     document.getElementById('aspire-modal').style.display = 'none';
   });
 
@@ -154,7 +208,10 @@
       if (m.style.display !== 'none') {
         if (m.id === 'aspire-confirm-modal') closeConfirmModal(false);
         else if (m.id === 'aspire-gh-modal') stopGhPoll();
-        else m.style.display = 'none';
+        else {
+          if (m.id === 'aspire-modal') stopLogAutoRefresh();
+          m.style.display = 'none';
+        }
       }
     });
   });
@@ -163,7 +220,10 @@
       if (e.target !== m) return;
       if (m.id === 'aspire-confirm-modal') closeConfirmModal(false);
       else if (m.id === 'aspire-gh-modal') stopGhPoll();
-      else m.style.display = 'none';
+      else {
+        if (m.id === 'aspire-modal') stopLogAutoRefresh();
+        m.style.display = 'none';
+      }
     });
   });
 
