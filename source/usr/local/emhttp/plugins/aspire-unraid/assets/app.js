@@ -2016,6 +2016,19 @@
     }
   });
 
+  const copyPlgBtn = document.getElementById('btn-copy-plg-url');
+  if (copyPlgBtn) {
+    copyPlgBtn.addEventListener('click', async () => {
+      const val = document.getElementById('about-plg-url').value.trim();
+      try {
+        await copyText(val);
+        showAlert('插件 .plg 安装地址已复制到剪贴板', 'success');
+      } catch {
+        showAlert('请手动复制 .plg 地址', 'info');
+      }
+    });
+  }
+
   document.getElementById('btn-refresh-all').addEventListener('click', () => {
     loadConfig();
     loadToolchain();

@@ -7,6 +7,7 @@ Tag="code"
 require_once '/usr/local/emhttp/plugins/aspire-unraid/include/config.php';
 $cfg = aspire_load_config();
 $host = aspire_get_unraid_host();
+$pluginVer = aspire_get_plugin_version();
 $csrf = isset($var['csrf_token']) ? $var['csrf_token'] : '';
 $cssVer = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/style.css') ?: time();
 $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?: time();
@@ -17,9 +18,12 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
   <!-- Header Banner -->
   <div class="aspire-header">
     <div>
-      <h2>Aspire &amp; .NET Toolchain Manager for Unraid</h2>
+      <h2 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        Aspire &amp; .NET Toolchain Manager for Unraid
+        <span class="aspire-badge hub" style="font-size:11.5px;">v<?= htmlspecialchars($pluginVer, ENT_QUOTES) ?></span>
+      </h2>
       <p class="aspire-subtitle">
-        基于 <code>dotnetup</code> + <code>Aspire CLI</code> + <code>Git</code> 的科研级 Unraid 插件 · 持久化目录遵循 Unraid <code>/mnt/user/appdata</code> 规范
+        基于 <code>dotnetup</code> + <code>Aspire CLI</code> + <code>Git</code> + <code>Docker</code> 的科研级 Unraid 插件 · 持久化目录遵循 Unraid <code>/mnt/user/appdata</code> 规范
       </p>
     </div>
     <div class="aspire-header-actions" style="display:flex;align-items:center;gap:10px;">
@@ -61,6 +65,7 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
     <button type="button" class="aspire-tab" data-tab="toolchain">环境与 .NET 版本 (dotnetup)</button>
     <button type="button" class="aspire-tab" data-tab="git">Git 设置与 SSH 密钥</button>
     <button type="button" class="aspire-tab" data-tab="settings">Unraid 目录与 Aspire 全局设置</button>
+    <button type="button" class="aspire-tab" data-tab="about">关于与仓库</button>
   </div>
 
   <!-- TAB 1: PROJECTS & DASHBOARD -->
@@ -658,6 +663,75 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
           <input type="file" id="input-import-backup" accept=".json,application/json" style="display:none;">
         </div>
       </form>
+    </div>
+  </section>
+
+  <!-- TAB 6: ABOUT & REPOSITORIES -->
+  <section id="tab-about" class="aspire-tab-panel">
+    <div class="aspire-grid-2">
+      <div class="aspire-card">
+        <div class="aspire-card-header">
+          <h3>关于插件 (<code>aspire-unraid</code>)</h3>
+          <span class="aspire-badge hub">v<?= htmlspecialchars($pluginVer, ENT_QUOTES) ?></span>
+        </div>
+        <div class="aspire-project-details" style="font-size:13px;line-height:2;">
+          <div><strong>插件名称：</strong>Aspire &amp; .NET Toolchain Manager for Unraid</div>
+          <div><strong>当前版本：</strong><code><?= htmlspecialchars($pluginVer, ENT_QUOTES) ?></code></div>
+          <div><strong>作者：</strong><a href="https://github.com/Jotaro2025" target="_blank" rel="noopener">Jotaro2025 ↗</a></div>
+          <div><strong>PHP 运行时：</strong><code>PHP <?= htmlspecialchars(PHP_VERSION, ENT_QUOTES) ?></code> · 宿主机 <code><?= htmlspecialchars($host, ENT_QUOTES) ?></code></div>
+          <div><strong>插件仓库：</strong><a href="<?= htmlspecialchars(ASPIRE_PLUGIN_REPO, ENT_QUOTES) ?>" target="_blank" rel="noopener"><?= htmlspecialchars(ASPIRE_PLUGIN_REPO, ENT_QUOTES) ?> ↗</a></div>
+          <div><strong>问题反馈：</strong><a href="<?= htmlspecialchars(ASPIRE_PLUGIN_REPO, ENT_QUOTES) ?>/issues" target="_blank" rel="noopener">GitHub Issues ↗</a></div>
+        </div>
+        <div class="aspire-field" style="margin-top:12px;">
+          <label>Unraid 插件安装 URL (<code>.plg</code>)</label>
+          <div class="aspire-token-row">
+            <input type="text" id="about-plg-url" value="<?= htmlspecialchars(ASPIRE_PLUGIN_PLG_URL, ENT_QUOTES) ?>" readonly>
+            <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-copy-plg-url">复制</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="aspire-card">
+        <div class="aspire-card-header">
+          <h3>核心上游项目与官方文档</h3>
+        </div>
+        <div class="aspire-sdk-list">
+          <div class="aspire-sdk-item">
+            <div><strong>Aspire (微软分布式编排框架)</strong><br><span class="aspire-muted">AppHost · Dashboard · 容器与多语言编排</span></div>
+            <div style="display:flex;gap:6px;">
+              <a href="https://github.com/microsoft/aspire" target="_blank" rel="noopener" class="aspire-btn aspire-btn-sm">GitHub ↗</a>
+              <a href="https://aspire.dev" target="_blank" rel="noopener" class="aspire-btn aspire-btn-sm">官网 ↗</a>
+            </div>
+          </div>
+          <div class="aspire-sdk-item">
+            <div><strong>.NET &amp; dotnetup</strong><br><span class="aspire-muted">.NET 10 SDK · 多版本管理工具</span></div>
+            <div style="display:flex;gap:6px;">
+              <a href="https://github.com/dotnet/sdk" target="_blank" rel="noopener" class="aspire-btn aspire-btn-sm">dotnet/sdk ↗</a>
+              <a href="https://learn.microsoft.com/dotnet/" target="_blank" rel="noopener" class="aspire-btn aspire-btn-sm">文档 ↗</a>
+            </div>
+          </div>
+          <div class="aspire-sdk-item">
+            <div><strong>Docker &amp; Docker Compose</strong><br><span class="aspire-muted">Dockerfile · 容器镜像 · 多容器编排</span></div>
+            <div style="display:flex;gap:6px;">
+              <a href="https://github.com/docker/compose" target="_blank" rel="noopener" class="aspire-btn aspire-btn-sm">Compose ↗</a>
+              <a href="https://docs.docker.com/" target="_blank" rel="noopener" class="aspire-btn aspire-btn-sm">文档 ↗</a>
+            </div>
+          </div>
+          <div class="aspire-sdk-item">
+            <div><strong>GitHub CLI (<code>gh</code>)</strong><br><span class="aspire-muted">OAuth 设备码登录与私人仓库免密克隆</span></div>
+            <div style="display:flex;gap:6px;">
+              <a href="https://github.com/cli/cli" target="_blank" rel="noopener" class="aspire-btn aspire-btn-sm">GitHub ↗</a>
+              <a href="https://cli.github.com/manual/" target="_blank" rel="noopener" class="aspire-btn aspire-btn-sm">手册 ↗</a>
+            </div>
+          </div>
+          <div class="aspire-sdk-item">
+            <div><strong>Unraid OS</strong><br><span class="aspire-muted">Dynamix WebGUI · 插件与阵列生命周期规范</span></div>
+            <div style="display:flex;gap:6px;">
+              <a href="https://docs.unraid.net/" target="_blank" rel="noopener" class="aspire-btn aspire-btn-sm">官方文档 ↗</a>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   </section>
 

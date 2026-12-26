@@ -7,10 +7,23 @@
  */
 
 define('ASPIRE_PLUGIN_NAME', 'aspire-unraid');
+define('ASPIRE_PLUGIN_REPO', 'https://github.com/Jotaro2025/aspire-unraid');
+define('ASPIRE_PLUGIN_PLG_URL', 'https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main/aspire-unraid.plg');
 define('ASPIRE_BOOT_DIR', '/boot/config/plugins/' . ASPIRE_PLUGIN_NAME);
 define('ASPIRE_CFG_FILE', ASPIRE_BOOT_DIR . '/' . ASPIRE_PLUGIN_NAME . '.cfg');
 define('ASPIRE_PROJECTS_FILE', ASPIRE_BOOT_DIR . '/projects.json');
 define('ASPIRE_SCRIPTS_DIR', '/usr/local/emhttp/plugins/' . ASPIRE_PLUGIN_NAME . '/scripts');
+
+function aspire_get_plugin_version(): string {
+    $plgFile = '/boot/config/plugins/' . ASPIRE_PLUGIN_NAME . '.plg';
+    if (is_file($plgFile)) {
+        $raw = (string)@file_get_contents($plgFile, false, null, 0, 2048);
+        if (preg_match('/<!ENTITY\s+version\s+"([^"]+)"/', $raw, $m)) {
+            return $m[1];
+        }
+    }
+    return '2026.12.27';
+}
 
 function aspire_default_config(): array {
     return [
