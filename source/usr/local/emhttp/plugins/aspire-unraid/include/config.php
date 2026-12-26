@@ -16,7 +16,7 @@ function aspire_default_config(): array {
     return [
         'APPDATA_DIR'                 => '/mnt/user/appdata/aspire-unraid',
         'PROJECTS_DIR'                => '/mnt/user/appdata/aspire-unraid/projects',
-        'DEFAULT_DASHBOARD_TOKEN'     => '',
+        'DEFAULT_DASHBOARD_TOKEN'     => 'aspire-unraid',
         'DEFAULT_DASHBOARD_PORT_BASE' => '18888',
         'ALLOW_UNSECURED_TRANSPORT'   => 'true',
         'DASHBOARD_BIND_HOST'         => '0.0.0.0',
@@ -48,9 +48,9 @@ function aspire_load_config(): array {
             }
         }
     }
-    // Auto-initialize a secure fixed Dashboard token on first load
+    // Fall back to readable default fixed Dashboard token if empty
     if ($cfg['DEFAULT_DASHBOARD_TOKEN'] === '') {
-        $cfg['DEFAULT_DASHBOARD_TOKEN'] = aspire_generate_token(24);
+        $cfg['DEFAULT_DASHBOARD_TOKEN'] = 'aspire-unraid';
         aspire_save_config($cfg);
     }
     return $cfg;

@@ -15,7 +15,7 @@ RUN_DIR="/var/run/${PLUGIN_NAME}"
 # Default Unraid-compliant configuration values
 APPDATA_DIR="/mnt/user/appdata/${PLUGIN_NAME}"
 PROJECTS_DIR="/mnt/user/appdata/${PLUGIN_NAME}/projects"
-DEFAULT_DASHBOARD_TOKEN=""
+DEFAULT_DASHBOARD_TOKEN="aspire-unraid"
 DEFAULT_DASHBOARD_PORT_BASE="18888"
 ALLOW_UNSECURED_TRANSPORT="true"
 DASHBOARD_BIND_HOST="0.0.0.0"
