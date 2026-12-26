@@ -79,12 +79,27 @@ cmd_status() {
         has_libicu="true"
     fi
 
+    local appdata_writable="false"
+    local disk_avail=""
+    local disk_use_pct=""
+    if [ -d "${APPDATA_DIR}" ] && [ -w "${APPDATA_DIR}" ]; then
+        appdata_writable="true"
+        disk_avail="$(df -h "${APPDATA_DIR}" 2>/dev/null | awk 'NR==2{print $4}' || true)"
+        disk_use_pct="$(df -h "${APPDATA_DIR}" 2>/dev/null | awk 'NR==2{print $5}' || true)"
+    elif [ -d "$(dirname "${APPDATA_DIR}")" ]; then
+        disk_avail="$(df -h "$(dirname "${APPDATA_DIR}")" 2>/dev/null | awk 'NR==2{print $4}' || true)"
+        disk_use_pct="$(df -h "$(dirname "${APPDATA_DIR}")" 2>/dev/null | awk 'NR==2{print $5}' || true)"
+    fi
+
     cat <<EOF
 {
   "ok": true,
   "array_ready": ${array_ready},
   "host": {
-    "has_libicu": ${has_libicu}
+    "has_libicu": ${has_libicu},
+    "appdata_writable": ${appdata_writable},
+    "disk_avail": "$(json_escape "${disk_avail}")",
+    "disk_use_pct": "$(json_escape "${disk_use_pct}")"
   },
   "paths": {
     "appdata": "$(json_escape "${APPDATA_DIR}")",

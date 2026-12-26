@@ -22,7 +22,8 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
         基于 <code>dotnetup</code> + <code>Aspire CLI</code> + <code>Git</code> 的科研级 Unraid 插件 · 持久化目录遵循 Unraid <code>/mnt/user/appdata</code> 规范
       </p>
     </div>
-    <div class="aspire-header-actions">
+    <div class="aspire-header-actions" style="display:flex;align-items:center;gap:10px;">
+      <span id="header-disk-badge" class="aspire-badge stopped">存储检测中...</span>
       <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-refresh-all">刷新状态</button>
     </div>
   </div>
@@ -55,6 +56,7 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
         <button type="button" class="aspire-btn aspire-btn-primary" id="btn-hub-start">启动统一 Hub</button>
         <button type="button" class="aspire-btn aspire-btn-danger" id="btn-hub-stop" style="display:none;">停止 Hub</button>
         <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-hub-restart">同步编排并重载</button>
+        <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-hub-inspect">查看 apphost.cs</button>
         <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-hub-logs">Hub 日志</button>
       </div>
       <div class="aspire-card-header" style="margin-top:4px;padding-top:10px;border-top:1px solid rgba(128,128,128,0.2);">

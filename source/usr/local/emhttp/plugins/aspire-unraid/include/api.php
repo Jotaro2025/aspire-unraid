@@ -245,6 +245,20 @@ switch ($action) {
         json_response($res);
     }
 
+    case 'hub_inspect': {
+        $hubDir = rtrim($cfg['APPDATA_DIR'], '/') . '/hub';
+        $apphostFile = $hubDir . '/apphost.cs';
+        $runJsonFile = $hubDir . '/apphost.run.json';
+        $apphostContent = is_file($apphostFile) ? (string)@file_get_contents($apphostFile) : '(apphost.cs 尚未生成，请点击「同步编排并重载」)';
+        $runJsonContent = is_file($runJsonFile) ? (string)@file_get_contents($runJsonFile) : '(apphost.run.json 尚未生成)';
+        json_response([
+            'ok' => true,
+            'apphost_path' => $apphostFile,
+            'apphost_cs' => $apphostContent,
+            'apphost_run_json' => $runJsonContent,
+        ]);
+    }
+
     // -------------------------------------------------------------------------
     // Project Management (List, New, VS-Style Git Clone, Import, Pull, Build, Start/Stop)
     // -------------------------------------------------------------------------

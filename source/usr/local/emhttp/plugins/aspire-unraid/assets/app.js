@@ -128,6 +128,17 @@
         : 'Docker 未检测到（Aspire 容器资源需要 Unraid Docker 服务）') + ' · ' + icuText;
       document.getElementById('tc-dotnet-root').textContent = 'DOTNET_ROOT: ' + (res.paths.dotnet_root || '');
 
+      const diskBadge = document.getElementById('header-disk-badge');
+      if (diskBadge && res.host) {
+        if (res.host.appdata_writable) {
+          diskBadge.className = 'aspire-badge running';
+          diskBadge.textContent = `持久化目录可写 · 可用 ${res.host.disk_avail || '?'} (${res.host.disk_use_pct || '?'})`;
+        } else {
+          diskBadge.className = 'aspire-badge starting';
+          diskBadge.textContent = `存储警告：${res.paths.appdata} 不可写或空间不足`;
+        }
+      }
+
       const sdkContainer = document.getElementById('installed-sdks-list');
       const lines = (res.dotnet.sdks || '').split('\n').map((s) => s.trim()).filter(Boolean);
       if (lines.length === 0) {
@@ -228,6 +239,16 @@
     } catch (e) {
       showAlert('重载 Hub 失败: ' + e.message, 'error');
       if (e.log) openLogModal('Hub 重载日志', e.log);
+    }
+  });
+
+  document.getElementById('btn-hub-inspect').addEventListener('click', async () => {
+    try {
+      const res = await apiCall('hub_inspect');
+      const combined = `// === ${res.apphost_path} ===\n${res.apphost_cs}\n\n// === apphost.run.json ===\n${res.apphost_run_json}`;
+      openLogModal('统一 Hub 编排文件预览 (apphost.cs & apphost.run.json)', combined);
+    } catch (e) {
+      showAlert('读取 Hub 编排文件失败: ' + e.message, 'error');
     }
   });
 
@@ -333,11 +354,13 @@
                          <button type="button" class="aspire-btn aspire-btn-danger btn-stop">停止</button>`
                       : `<button type="button" class="aspire-btn aspire-btn-primary btn-start">启动</button>`
                   }
+                  <button type="button" class="aspire-btn btn-toggle-autostart">${p.auto_start ? '自启: 开' : '自启: 关'}</button>
+                  <button type="button" class="aspire-btn btn-redetect">重新检测类型</button>
                   <button type="button" class="aspire-btn btn-build">构建</button>
                   ${p.git_branch ? `<button type="button" class="aspire-btn btn-pull">Git Pull</button>` : ''}
                   <button type="button" class="aspire-btn btn-logs">日志</button>
                   <button type="button" class="aspire-btn btn-edit-key">端口/密钥</button>
-                  <button type="button" class="aspire-btn btn-delete">移除</button>
+                  <button type="button" class="aspire-btn aspire-btn-danger btn-delete">移除</button>
                 </div>
               </div>
             `;
@@ -366,6 +389,17 @@
               loadHubStatus();
             } catch (e) {
               showAlert('检测失败: ' + e.message, 'error');
+            }
+          });
+
+          bind('.btn-toggle-autostart', async () => {
+            const nextAuto = !proj.auto_start;
+            try {
+              await apiCall('update_project', { id, auto_start: nextAuto });
+              showAlert(`已${nextAuto ? '开启' : '关闭'}「${proj.name}」的阵列启动自启`, 'success');
+              loadProjects();
+            } catch (e) {
+              showAlert('更新自启状态失败: ' + e.message, 'error');
             }
           });
 
