@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.27.71">
+<!ENTITY version     "2026.12.27.72">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "b941deb2e12f43bb4f8b6b7b0a4e14e0">
+<!ENTITY pkgMD5      "3fac0a57664057f7291c76811fadf84d">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,8 @@
         icon="code">
 
 <CHANGES>
+###2026.12.27.72
+- Upgraded Unraid Home Dashboard widget (`AspireDashboard.page`) with zero-overhead pure-PHP Hub uptime from `/proc/PID`, storage usage percentage, and direct "前往启动" quick link when Hub is stopped.
 ###2026.12.27.71
 - Enhanced Host Port Map (`port_map`) with live host listening process lookup (`ss -tlnpH`) showing process name/PID badges and highlighting conflicting host port rows.
 ###2026.12.27.70

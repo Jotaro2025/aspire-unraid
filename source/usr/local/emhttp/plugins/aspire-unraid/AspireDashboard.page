@@ -13,6 +13,19 @@ $projects = aspire_load_projects();
 $hubPidFile = '/var/run/' . ASPIRE_PLUGIN_NAME . '/hub.pid';
 $hubPid = is_file($hubPidFile) ? (int)trim((string)@file_get_contents($hubPidFile)) : 0;
 $hubRunning = ($hubPid > 0 && is_dir("/proc/{$hubPid}"));
+$hubUptimeStr = '';
+if ($hubRunning) {
+    $startTs = @filemtime("/proc/{$hubPid}");
+    if ($startTs !== false && $startTs > 0) {
+        $sec = max(0, time() - $startTs);
+        $d = intdiv($sec, 86400);
+        $h = intdiv($sec % 86400, 3600);
+        $m = intdiv($sec % 3600, 60);
+        if ($d > 0) $hubUptimeStr = " · {$d}d {$h}h";
+        elseif ($h > 0) $hubUptimeStr = " · {$h}h {$m}m";
+        else $hubUptimeStr = " · {$m}m";
+    }
+}
 $hubPort = (int)($cfg['DEFAULT_DASHBOARD_PORT_BASE'] ?: 18888);
 $token = $cfg['DEFAULT_DASHBOARD_TOKEN'] ?? '';
 $isUnsecured = (($cfg['DASHBOARD_AUTH_MODE'] ?? 'BrowserToken') === 'Unsecured');
@@ -68,22 +81,24 @@ foreach ($projects as $p) {
 $freeStr = '';
 if (is_dir($cfg['APPDATA_DIR'])) {
     $freeBytes = @disk_free_space($cfg['APPDATA_DIR']);
+    $totalBytes = @disk_total_space($cfg['APPDATA_DIR']);
     if ($freeBytes !== false) {
         $gb = round($freeBytes / 1073741824, 1);
+        $pctStr = ($totalBytes && $totalBytes > 0) ? (' / 已用 ' . round((($totalBytes - $freeBytes) / $totalBytes) * 100, 0) . '%') : '';
         $lowStyle = ($gb < 10.0) ? " style='color:#ef4444;font-weight:700;'" : (($gb < 30.0) ? " style='color:#eab308;font-weight:600;'" : '');
         $lowTag = ($gb < 10.0) ? ' ⚠ 空间不足' : '';
-        $freeStr = " <span{$lowStyle}>（可用 {$gb} GB{$lowTag}）</span>";
+        $freeStr = " <span{$lowStyle}>（可用 {$gb} GB{$pctStr}{$lowTag}）</span>";
     }
 }
 $pluginVer = htmlspecialchars(aspire_get_plugin_version(), ENT_QUOTES);
 
 $reloadPending = $hubRunning ? aspire_is_hub_reload_pending($cfg) : false;
 $hubStateHtml = $hubRunning
-    ? "<span style='color:#22c55e;font-weight:700;'>运行中 (:{$hubPort})</span>" . ($reloadPending ? " <span style='color:#eab308;font-size:11px;'>[待重载]</span>" : '')
+    ? "<span style='color:#22c55e;font-weight:700;'>运行中 (:{$hubPort}{$hubUptimeStr})</span>" . ($reloadPending ? " <span style='color:#eab308;font-size:11px;'>[待重载]</span>" : '')
     : "<span style='opacity:0.7;'>已停止</span>";
 $dashLinkHtml = $hubRunning
     ? "<a href='" . htmlspecialchars($hubUrl, ENT_QUOTES) . "' target='_blank' rel='noopener' style='color:#ff8c2f;font-weight:600;margin-left:8px;'>打开仪表盘 ↗</a>"
-    : '';
+    : "<a href='/Settings/AspireUnraid' style='color:#ff8c2f;font-weight:600;margin-left:8px;'>前往启动 ↗</a>";
 $appdataDir = htmlspecialchars($cfg['APPDATA_DIR'], ENT_QUOTES);
 $dockerSummary = $dockerCount > 0 ? "（含 Docker <b>{$dockerCount}</b>）" : '';
 $runningLinksRow = !empty($runningQuickLinks)
