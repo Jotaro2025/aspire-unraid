@@ -1284,6 +1284,7 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
       <div class="aspire-modal-header">
         <h4>统一 Aspire Hub 服务依赖拓扑图</h4>
         <div style="display:flex;gap:6px;">
+          <button type="button" class="aspire-btn aspire-btn-sm aspire-btn-secondary" id="btn-download-topology-svg" title="下载当前拓扑图的矢量 SVG 文件">下载 SVG</button>
           <button type="button" class="aspire-btn aspire-btn-sm aspire-btn-secondary" id="btn-hub-mermaid" title="调用 Aspire 17 官方命令导出 Mermaid 图表代码">导出官方 Mermaid</button>
           <button type="button" class="aspire-btn aspire-btn-sm" id="btn-close-topology-modal">关闭</button>
         </div>

@@ -1554,6 +1554,24 @@
     }
   });
 
+  document.getElementById('btn-download-topology-svg')?.addEventListener('click', () => {
+    const svg = document.querySelector('#aspire-topology-modal svg');
+    if (!svg) {
+      showAlert('当前无可导出的拓扑图 SVG', 'info');
+      return;
+    }
+    const clone = svg.cloneNode(true);
+    if (!clone.getAttribute('xmlns')) clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    const src = '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(clone);
+    const blob = new Blob([src], { type: 'image/svg+xml;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `aspire-hub-topology-${new Date().toISOString().slice(0, 10)}.svg`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    showAlert('已导出拓扑图 SVG 文件', 'success');
+  });
+
   document.getElementById('btn-hub-restart-unhealthy')?.addEventListener('click', (e) => {
     withBusy(e.currentTarget, '检查重启中...', async () => {
       try {

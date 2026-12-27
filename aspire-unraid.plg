@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.27.82">
+<!ENTITY version     "2026.12.27.83">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "e40439ed1e7232effa75c8138c2b0b9d">
+<!ENTITY pkgMD5      "a07d3c88a02add9542e091da0de33066">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,8 @@
         icon="code">
 
 <CHANGES>
+###2026.12.27.83
+- Added one-click "下载 SVG" export button inside the Unified Aspire Hub Dependency Topology modal to save the live architecture diagram as a standalone `.svg` file.
 ###2026.12.27.82
 - Enhanced Local Docker Image Manager with total/dangling image summary counter and Size-descending / Name A-Z sorting.
 ###2026.12.27.81
