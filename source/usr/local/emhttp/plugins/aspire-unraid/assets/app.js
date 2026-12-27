@@ -833,7 +833,8 @@
     try {
       const res = await apiCall('inspect_project_file', { id: proj.id, kind });
       editingFileCtx = { id: proj.id, name: proj.name, kind };
-      document.getElementById('file-editor-title').textContent = `编辑 ${kind === 'compose' ? 'docker-compose.yml' : 'Dockerfile'} — ${proj.name}`;
+      const label = kind === 'compose' ? 'docker-compose.yml' : (kind === 'dotenv' ? '.env' : 'Dockerfile');
+      document.getElementById('file-editor-title').textContent = `编辑 ${label} — ${proj.name}`;
       document.getElementById('file-editor-path').textContent = res.path || '';
       document.getElementById('file-editor-content').value = res.content || '';
       const valBtn = document.getElementById('btn-validate-compose-file');
@@ -879,7 +880,8 @@
       }
       await apiCall('save_project_file', { id, kind, content });
       closeFileEditorModal();
-      showAlert(`已保存「${name}」的 ${kind === 'compose' ? 'Compose 配置（点击「重建更新」生效）' : 'Dockerfile（点击「重建镜像」生效）'}`, 'success');
+      const hint = kind === 'compose' ? 'Compose 配置（点击「重建更新」生效）' : (kind === 'dotenv' ? '.env 文件（重启 Compose 后生效）' : 'Dockerfile（点击「重建镜像」生效）');
+      showAlert(`已保存「${name}」的 ${hint}`, 'success');
     } catch (e) {
       showAlert('保存文件失败: ' + e.message, 'error');
     }
@@ -2458,7 +2460,7 @@ server {
                   <button type="button" class="aspire-btn btn-logs">日志</button>
                 </div>
                 <div class="aspire-project-actions">
-                  ${isCompose && p.compose_file ? `<button type="button" class="aspire-btn aspire-btn-sm btn-inspect-file" data-kind="compose">编辑 Compose</button>` : ''}
+                  ${isCompose && p.compose_file ? `<button type="button" class="aspire-btn aspire-btn-sm btn-inspect-file" data-kind="compose">编辑 Compose</button><button type="button" class="aspire-btn aspire-btn-sm btn-inspect-file" data-kind="dotenv">编辑 .env</button><button type="button" class="aspire-btn aspire-btn-sm btn-compose-pull" title="不中断当前服务，预先拉取最新镜像">预拉镜像</button>` : ''}
                   ${isCompose ? `<button type="button" class="aspire-btn aspire-btn-sm btn-compose-shell" title="复制 docker compose 终端管理命令">终端命令</button>` : ''}
                   ${isCompose && p.dockerfile ? `<button type="button" class="aspire-btn aspire-btn-sm btn-switch-rt" data-rt="docker">改用 Dockerfile</button>` : ''}
                   ${p.git_branch ? `<button type="button" class="aspire-btn aspire-btn-sm btn-branch">分支</button><button type="button" class="aspire-btn aspire-btn-sm btn-git-log">历史</button><button type="button" class="aspire-btn aspire-btn-sm btn-git-check" title="检查远端是否有新提交">查更新</button>` : ''}
@@ -2626,6 +2628,19 @@ server {
             showAlert(`容器终端命令：${cmd}`, 'info');
           }
         });
+        bind('.btn-compose-pull', (_, btn) =>
+          withBusy(btn, '拉取中...', async () => {
+            try {
+              showAlert(`正在不中断服务预拉取「${proj.name}」最新镜像...`, 'info');
+              const res = await apiCall('compose_pull', { id });
+              showAlert(`「${proj.name}」镜像预拉取完成，按需点「重建更新」应用新镜像`, 'success');
+              if (res.log) openLogModal(`${proj.name} docker compose pull 输出`, res.log);
+            } catch (e) {
+              showAlert('预拉取镜像失败: ' + e.message, 'error');
+              if (e.log) openLogModal(`${proj.name} pull 错误`, e.log);
+            }
+          })
+        );
         bind('.btn-compose-shell', async () => {
           const safeId = String(proj.id || '').toLowerCase().replace(/[^a-z0-9_-]+/g, '_');
           const cmd = `cd "${proj.path}" && docker compose -p aspire_${safeId} -f "${proj.compose_file}" ps`;

@@ -1092,6 +1092,24 @@ cmd_git_check_updates() {
     echo "{\"ok\":true,\"ahead\":${ahead:-0},\"behind\":${behind:-0},\"upstream\":\"$(json_escape "${upstream}")\"}"
 }
 
+cmd_compose_pull() {
+    local project_id="${1:-}"
+    local target_dir="${2:-}"
+    local compose_file="${3:-}"
+    if [ ! -f "${compose_file}" ] || ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then
+        echo '{"ok":false,"error":"Docker 或 Compose 文件不可用。"}'
+        exit 1
+    fi
+    local comp_proj out
+    comp_proj="$(compose_project_name "${project_id}")"
+    if out="$(cd "${target_dir}" && run_compose -p "${comp_proj}" -f "${compose_file}" pull --ignore-buildable 2>&1)"; then
+        echo "{\"ok\":true,\"log\":\"$(json_escape "${out}")\"}"
+    else
+        echo "{\"ok\":false,\"error\":\"docker compose pull 失败\",\"log\":\"$(json_escape "${out}")\"}"
+        exit 1
+    fi
+}
+
 cmd_compose_validate() {
     local target_dir="${1:-}"
     local compose_file="${2:-}"
@@ -1409,6 +1427,7 @@ case "${ACTION}" in
     compose-service-logs)    cmd_compose_service_logs "$@" ;;
     compose-service-restart) cmd_compose_service_restart "$@" ;;
     compose-validate)        cmd_compose_validate "$@" ;;
+    compose-pull)            cmd_compose_pull "$@" ;;
     git-check-updates)       cmd_git_check_updates "$@" ;;
     git-status-detail)       cmd_git_status_detail "$@" ;;
     git-stash)               cmd_git_stash "$@" ;;

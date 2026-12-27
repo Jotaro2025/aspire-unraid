@@ -1619,6 +1619,15 @@ switch ($action) {
         if ($target === null) {
             json_response(['ok' => false, 'error' => 'Project not found.'], 404);
         }
+        if ($kind === 'dotenv') {
+            $dir = rtrim((string)($target['path'] ?? ''), '/');
+            if ($dir === '' || strpos($dir, '/mnt/') !== 0 || !is_dir($dir)) {
+                json_response(['ok' => false, 'error' => '项目目录无效。'], 400);
+            }
+            $filePath = $dir . '/.env';
+            $content = is_file($filePath) ? (string)@file_get_contents($filePath, false, null, 0, 131072) : "# .env for {$target['name']}\n";
+            json_response(['ok' => true, 'path' => $filePath, 'content' => $content]);
+        }
         $filePath = ($kind === 'compose') ? (string)($target['compose_file'] ?? '') : (string)($target['dockerfile'] ?? '');
         if ($filePath === '' || strpos($filePath, '/mnt/') !== 0 || !is_file($filePath)) {
             json_response(['ok' => false, 'error' => '未找到对应的配置文件。'], 404);
@@ -1641,6 +1650,19 @@ switch ($action) {
         }
         if ($target === null) {
             json_response(['ok' => false, 'error' => 'Project not found.'], 404);
+        }
+        if ($kind === 'dotenv') {
+            $dir = rtrim((string)($target['path'] ?? ''), '/');
+            if ($dir === '' || strpos($dir, '/mnt/') !== 0 || !is_dir($dir)) {
+                json_response(['ok' => false, 'error' => '项目目录无效。'], 400);
+            }
+            $filePath = $dir . '/.env';
+            $normalized = str_replace("\r\n", "\n", $content);
+            if (file_put_contents($filePath, rtrim($normalized) . "\n", LOCK_EX) === false) {
+                json_response(['ok' => false, 'error' => "保存失败: {$filePath}"], 500);
+            }
+            @chmod($filePath, 0600);
+            json_response(['ok' => true, 'path' => $filePath]);
         }
         $filePath = ($kind === 'compose') ? (string)($target['compose_file'] ?? '') : (string)($target['dockerfile'] ?? '');
         if ($filePath === '' || strpos($filePath, '/mnt/') !== 0 || !is_file($filePath)) {

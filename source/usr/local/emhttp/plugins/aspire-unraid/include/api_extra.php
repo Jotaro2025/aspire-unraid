@@ -156,6 +156,7 @@ function aspire_handle_extra_action(string $action, array $input, array $cfg, st
 
         case 'compose_service_logs':
         case 'compose_service_restart':
+        case 'compose_pull':
         case 'git_check_updates': {
             $id = (string)($input['id'] ?? '');
             $projects = aspire_load_projects();
@@ -171,6 +172,10 @@ function aspire_handle_extra_action(string $action, array $input, array $cfg, st
             }
             if ($action === 'git_check_updates') {
                 $res = aspire_run_script('project.sh', ['git-check-updates', $target['path'] ?? '']);
+                json_response($res, !empty($res['ok']) ? 200 : 500);
+            }
+            if ($action === 'compose_pull') {
+                $res = aspire_run_script('project.sh', ['compose-pull', $target['id'], $target['path'] ?? '', $target['compose_file'] ?? '']);
                 json_response($res, !empty($res['ok']) ? 200 : 500);
             }
             $svc = trim((string)($input['service'] ?? ''));
