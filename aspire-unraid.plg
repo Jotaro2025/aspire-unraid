@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.27.50">
+<!ENTITY version     "2026.12.27.51">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "f38adb85f2ab42c9adcf2b028bb6c4e5">
+<!ENTITY pkgMD5      "48995967e9e7c0f7dacf172a6695ea6d">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,8 @@
         icon="code">
 
 <CHANGES>
+###2026.12.27.51
+- Fixed XML syntax in `aspire-unraid.plg` changelog (escaped `&lt;code&gt;` and `&lt;service&gt;` tags that caused Unraid `plugin install` XML parse failure) and added automated `.plg` XML validation to `build.ps1` and CI.
 ###2026.12.27.50
 - Milestone v2026.12.27.50 release: click-to-copy path chips, configurable visibility-aware auto-refresh, Git release tags checkout, Hub Dashboard URL copy, single-project redacted JSON export, Aspire 17 PG 18.6 + Redis 8.10 Compose presets, clipboard Git URL paste, log viewer line-wrap toggle, and `/mnt` dir picker in Global Settings.
 - Full automated DOM/API/JS/Bash consistency audit passed with zero errors.
@@ -42,7 +44,7 @@
 ###2026.12.27.42
 - Added configurable auto-refresh interval selector (15s / 30s / 60s / Off, persisted in localStorage) with automatic pause when the browser tab is hidden.
 ###2026.12.27.41
-- Added click-to-copy on all project card path/image/port `<code>` chips for effortless clipboard copying.
+- Added click-to-copy on all project card path/image/port `&lt;code&gt;` chips for effortless clipboard copying.
 ###2026.12.27.40
 - Milestone v2026.12.27.40 consolidation: live status pulse dots, Compose single-service exec command copy, unsaved form change indicators, Markdown environment summary copy, port-number project search, and full DOM/API/JS/Bash consistency audit.
 ###2026.12.27.39
@@ -51,7 +53,7 @@
 - Added unsaved-change ("• 未保存") indicator on Settings and Git Config submit buttons to prevent accidental tab switches without saving.
 - Added one-click Markdown environment summary table copier in the About tab.
 ###2026.12.27.37
-- Added one-click "Copy Exec Shell Command" (`docker compose exec <service> sh`) inside the Compose Single-Service Action modal.
+- Added one-click "Copy Exec Shell Command" (`docker compose exec &lt;service&gt; sh`) inside the Compose Single-Service Action modal.
 ###2026.12.27.36
 - Added subtle live green pulse indicator dot to running status badges for immediate visual scanning across Hub, projects, and services.
 ###2026.12.27.35

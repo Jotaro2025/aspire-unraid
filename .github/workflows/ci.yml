@@ -27,6 +27,7 @@ jobs:
           done
           shellcheck -S error build.sh source/usr/local/emhttp/plugins/aspire-unraid/scripts/*.sh source/usr/local/emhttp/plugins/aspire-unraid/event/*
 
-      - name: Check JavaScript syntax
+      - name: Check JavaScript syntax & .plg XML
         run: |
           node --check source/usr/local/emhttp/plugins/aspire-unraid/assets/app.js
+          php -r '$x = simplexml_load_file("aspire-unraid.plg"); if ($x === false) { fwrite(STDERR, "Invalid XML in aspire-unraid.plg\n"); exit(1); } echo "PLG XML OK\n";'

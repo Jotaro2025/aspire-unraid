@@ -55,5 +55,15 @@ $PlgText = [regex]::Replace($PlgText, '(<!ENTITY version\s+")[^"]+(")', "`${1}$V
 $PlgText = [regex]::Replace($PlgText, '(<!ENTITY pkgMD5\s+")[^"]+(")', "`${1}$Md5`${2}")
 [System.IO.File]::WriteAllText($PlgPath, $PlgText.Replace("`r`n", "`n"), (New-Object System.Text.UTF8Encoding($false)))
 
+# Strict XML validation of .plg so Unraid plugin manager never fails to parse it
+$xmlSettings = New-Object System.Xml.XmlReaderSettings
+$xmlSettings.DtdProcessing = [System.Xml.DtdProcessing]::Parse
+$reader = [System.Xml.XmlReader]::Create($PlgPath, $xmlSettings)
+try {
+    while ($reader.Read()) {}
+} finally {
+    $reader.Close()
+}
+
 Remove-Item -Recurse -Force $StageDir
-Write-Host "Updated $PluginName.plg with version=$Version and pkgMD5=$Md5"
+Write-Host "Updated $PluginName.plg with version=$Version and pkgMD5=$Md5 (XML validated)"
