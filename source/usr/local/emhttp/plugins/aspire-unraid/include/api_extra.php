@@ -882,6 +882,18 @@ function aspire_handle_extra_action(string $action, array $input, array $cfg, st
             json_response(['ok' => true, 'output' => implode("\n", $sanitized) ?: '(未读取到环境变量)']);
         }
 
+        case 'dotnet_info': {
+            $cmd = 'bash -c ' . escapeshellarg('source /usr/local/emhttp/plugins/aspire-unraid/scripts/env.sh && command -v dotnet >/dev/null 2>&1 && dotnet --info 2>&1');
+            $out = [];
+            $code = 0;
+            exec($cmd, $out, $code);
+            $text = implode("\n", $out);
+            if ($code !== 0 || trim($text) === '') {
+                json_response(['ok' => false, 'error' => '未检测到可用的 dotnet 命令，请先安装 .NET SDK。', 'log' => $text], 404);
+            }
+            json_response(['ok' => true, 'output' => $text]);
+        }
+
         case 'backup_project_data':
         case 'restore_project_data':
         case 'list_project_backups':

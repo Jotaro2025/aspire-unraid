@@ -388,7 +388,10 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
       <div class="aspire-card">
         <h4>dotnetup (.NET 版本管理)</h4>
         <p id="tc-dotnetup-status" class="aspire-status-text">检测中...</p>
-        <button type="button" class="aspire-btn aspire-btn-primary" id="btn-install-dotnetup">安装 / 更新 dotnetup</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="aspire-btn aspire-btn-primary" id="btn-install-dotnetup">安装 / 更新 dotnetup</button>
+          <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-dotnet-info" title="查看完整 .NET SDK、Runtime、RID 与工作负载环境详情">dotnet --info</button>
+        </div>
       </div>
       <div class="aspire-card">
         <h4>Aspire CLI (17.0+)</h4>

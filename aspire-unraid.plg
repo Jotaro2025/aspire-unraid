@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.27.83">
+<!ENTITY version     "2026.12.27.84">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "a07d3c88a02add9542e091da0de33066">
+<!ENTITY pkgMD5      "27742ae0f063b2369b2cfb2cab7df245">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,8 @@
         icon="code">
 
 <CHANGES>
+###2026.12.27.84
+- Added "dotnet --info" (`dotnet_info`) button in the Toolchain tab to inspect installed .NET SDKs, runtimes, host RID, and workloads in one click.
 ###2026.12.27.83
 - Added one-click "下载 SVG" export button inside the Unified Aspire Hub Dependency Topology modal to save the live architecture diagram as a standalone `.svg` file.
 ###2026.12.27.82

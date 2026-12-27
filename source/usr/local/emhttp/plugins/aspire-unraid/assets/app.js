@@ -2147,6 +2147,16 @@ server {
       }
     });
   });
+  document.getElementById('btn-dotnet-info')?.addEventListener('click', (e) => {
+    withBusy(e.currentTarget, '查询中...', async () => {
+      try {
+        const res = await apiCall('dotnet_info');
+        openLogModal('.NET SDK & Runtime 详情 (dotnet --info)', res.output || '');
+      } catch (err) {
+        showAlert('执行 dotnet --info 失败: ' + err.message, 'error');
+      }
+    });
+  });
 
   // Clickable KPI Strip Quick Navigation
   document.getElementById('kpi-card-hub')?.addEventListener('click', () => {
