@@ -329,6 +329,175 @@ function aspire_handle_extra_action(string $action, array $input, array $cfg, st
             json_response(['ok' => true, 'file' => basename($foundFile), 'env' => $parsed]);
         }
 
+        case 'git_log': {
+            $id = (string)($input['id'] ?? '');
+            $limit = (string)min(50, max(5, (int)($input['limit'] ?? 20)));
+            $projects = aspire_load_projects();
+            $target = null;
+            foreach ($projects as $p) {
+                if ($p['id'] === $id) { $target = $p; break; }
+            }
+            if ($target === null) {
+                json_response(['ok' => false, 'error' => 'Project not found.'], 404);
+            }
+            $res = aspire_run_script('project.sh', ['git-log', $target['path'] ?? '', $limit]);
+            $commits = [];
+            foreach (explode("\n", trim((string)($res['log'] ?? ''))) as $line) {
+                if ($line === '') continue;
+                $parts = explode('|', $line, 4);
+                if (count($parts) >= 4) {
+                    $commits[] = [
+                        'hash' => $parts[0],
+                        'ago' => $parts[1],
+                        'author' => $parts[2],
+                        'subject' => $parts[3],
+                    ];
+                }
+            }
+            json_response(['ok' => !empty($res['ok']), 'commits' => $commits, 'error' => $res['error'] ?? null]);
+        }
+
+        case 'image_meta': {
+            $id = (string)($input['id'] ?? '');
+            $projects = aspire_load_projects();
+            $target = null;
+            foreach ($projects as $p) {
+                if ($p['id'] === $id) { $target = $p; break; }
+            }
+            if ($target === null || empty($target['docker_image'])) {
+                json_response(['ok' => false, 'error' => '未找到对应的 Docker 镜像项目。'], 404);
+            }
+            $ref = $target['docker_image'] . ':' . ($target['docker_tag'] ?: 'latest');
+            $res = aspire_run_script('project.sh', ['image-meta', $ref]);
+            json_response($res, !empty($res['ok']) ? 200 : 404);
+        }
+
+        case 'port_map': {
+            $projects = aspire_load_projects();
+            $hubPort = (int)($cfg['DEFAULT_DASHBOARD_PORT_BASE'] ?? 18888);
+            $rows = [];
+            $portCounts = [];
+
+            $addRow = function (int $port, string $owner, string $category, string $scheme, string $target, string $url = '') use (&$rows, &$portCounts) {
+                if ($port < 1 || $port > 65535) return;
+                $portCounts[$port] = ($portCounts[$port] ?? 0) + 1;
+                $rows[] = [
+                    'port' => $port,
+                    'owner' => $owner,
+                    'category' => $category,
+                    'scheme' => $scheme,
+                    'target' => $target,
+                    'url' => $url,
+                    'listening' => aspire_probe_port($port, 0.06),
+                ];
+            };
+
+            $addRow($hubPort, '统一 Aspire Hub', 'Hub 仪表盘', 'http', 'Dashboard UI', "http://{$host}:{$hubPort}");
+            $addRow($hubPort + 1000, '统一 Aspire Hub', 'Hub 内部 OTLP', 'tcp', 'OTLP Receiver');
+            $addRow($hubPort + 2000, '统一 Aspire Hub', 'Hub 内部 Resource', 'tcp', 'Resource Service');
+
+            $bcRes = aspire_run_script('project.sh', ['batch-compose-status']);
+            $composePortsByKey = [];
+            foreach (explode("\n", trim((string)($bcRes['rows'] ?? ''))) as $bLine) {
+                if ($bLine === '') continue;
+                $bParts = explode('|', $bLine, 4);
+                if (count($bParts) < 4 || $bParts[2] !== 'running') continue;
+                if (preg_match_all('/(?:0\.0\.0\.0|\[::\]|::|127\.0\.0\.1):(\d+)->(\d+)/', $bParts[3], $pm, PREG_SET_ORDER)) {
+                    foreach ($pm as $m) {
+                        $composePortsByKey[$bParts[0]][(int)$m[1]] = $bParts[1] . ':' . $m[2];
+                    }
+                }
+            }
+
+            foreach ($projects as $p) {
+                $pName = (string)($p['name'] ?? 'App');
+                $pType = (string)($p['project_type'] ?? '');
+                if (($p['mode'] ?? 'standalone') === 'hub') {
+                    foreach (($p['docker_ports'] ?? []) as $dp) {
+                        $hp = (int)($dp['host'] ?? 0);
+                        $cp = (int)($dp['container'] ?? 0);
+                        $sch = (string)($dp['scheme'] ?? 'http');
+                        $u = ($sch === 'http' || $sch === 'https') ? "{$sch}://{$host}:{$hp}" : '';
+                        $addRow($hp, $pName, 'Hub Docker 映射', $sch, "容器 :{$cp}", $u);
+                    }
+                } elseif ($pType === 'docker-compose') {
+                    $compKey = 'aspire_' . preg_replace('/[^a-z0-9_-]+/', '_', strtolower((string)$p['id']));
+                    foreach (($composePortsByKey[$compKey] ?? []) as $hp => $svcTarget) {
+                        $sch = ($hp === 443 || $hp === 8443) ? 'https' : 'http';
+                        $addRow((int)$hp, $pName, 'Compose 运行端口', $sch, $svcTarget, "{$sch}://{$host}:{$hp}");
+                    }
+                } else {
+                    $sp = (int)($p['dashboard_port'] ?? 0);
+                    $addRow($sp, $pName, '独立 Aspire 仪表盘', 'http', 'Dashboard UI', "http://{$host}:{$sp}");
+                }
+            }
+
+            usort($rows, fn($a, $b) => $a['port'] <=> $b['port']);
+            foreach ($rows as &$r) {
+                $r['conflict'] = ($portCounts[$r['port']] ?? 0) > 1;
+            }
+            unset($r);
+            json_response(['ok' => true, 'ports' => $rows]);
+        }
+
+        case 'duplicate_project': {
+            $id = (string)($input['id'] ?? '');
+            $projects = aspire_load_projects();
+            $src = null;
+            foreach ($projects as $p) {
+                if ($p['id'] === $id) { $src = $p; break; }
+            }
+            if ($src === null) {
+                json_response(['ok' => false, 'error' => 'Project not found.'], 404);
+            }
+            if (($src['mode'] ?? 'standalone') !== 'hub') {
+                json_response(['ok' => false, 'error' => '目前仅支持对一类 Hub 项目快速克隆实例配置。'], 400);
+            }
+
+            $existingNames = array_flip(array_map(fn($x) => strtolower((string)($x['name'] ?? '')), $projects));
+            $baseName = (string)($src['name'] ?? 'app');
+            $newName = $baseName . '-copy';
+            $idx = 2;
+            while (isset($existingNames[strtolower($newName)])) {
+                $newName = $baseName . '-copy-' . $idx;
+                $idx++;
+            }
+
+            $clone = $src;
+            $clone['id'] = uniqid('proj_', true);
+            $clone['name'] = $newName;
+            $clone['dashboard_port'] = aspire_allocate_port($projects, (int)$cfg['DEFAULT_DASHBOARD_PORT_BASE'] + 1);
+            $clone['created_at'] = date('c');
+            $clone['data_dir'] = '';
+            $newDataDir = aspire_project_data_dir($clone, $cfg);
+
+            // Auto-allocate non-conflicting host ports for cloned Docker container
+            if (!empty($clone['docker_ports']) && is_array($clone['docker_ports'])) {
+                $extraUsed = [];
+                foreach ($clone['docker_ports'] as &$dp) {
+                    $cPort = (int)($dp['container'] ?? 0);
+                    $pref = (int)($dp['host'] ?? $cPort);
+                    if ($cPort > 0) {
+                        $dp['host'] = aspire_allocate_container_port($projects, $pref + 1, $cfg, $extraUsed);
+                    }
+                }
+                unset($dp);
+            }
+            // Re-point container volumes to the new isolated APP_DATA_DIR
+            if (!empty($clone['docker_volumes']) && is_array($clone['docker_volumes'])) {
+                $cPaths = array_values(array_filter(array_map(fn($v) => (string)($v['container'] ?? ''), $clone['docker_volumes'])));
+                $clone['docker_volumes'] = aspire_build_default_docker_volumes($cPaths, $newDataDir);
+            }
+
+            $projects[] = $clone;
+            aspire_save_projects($projects);
+            if (!empty($clone['env_vars']) && is_array($clone['env_vars'])) {
+                aspire_write_project_env_file((string)$clone['id'], $clone['env_vars']);
+            }
+            aspire_sync_hub($projects, $cfg);
+            json_response(['ok' => true, 'project' => $clone, 'reload_pending' => aspire_is_hub_reload_pending($cfg)]);
+        }
+
         default:
             return false;
     }

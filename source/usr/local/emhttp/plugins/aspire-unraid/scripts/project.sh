@@ -1092,6 +1092,39 @@ cmd_git_check_updates() {
     echo "{\"ok\":true,\"ahead\":${ahead:-0},\"behind\":${behind:-0},\"upstream\":\"$(json_escape "${upstream}")\"}"
 }
 
+cmd_git_log() {
+    local target_dir="${1:-}"
+    local limit="${2:-20}"
+    if [ ! -d "${target_dir}/.git" ]; then
+        echo '{"ok":false,"error":"Not a Git repository."}'
+        exit 1
+    fi
+    if [[ ! "${limit}" =~ ^[0-9]+$ ]] || [ "${limit}" -lt 1 ] || [ "${limit}" -gt 100 ]; then
+        limit=20
+    fi
+    local raw
+    raw="$(git -C "${target_dir}" log -n "${limit}" --pretty=format:'%h|%cr|%an|%s' 2>/dev/null || true)"
+    echo "{\"ok\":true,\"log\":\"$(json_escape "${raw}")\"}"
+}
+
+cmd_image_meta() {
+    local image_ref="${1:-}"
+    if [ -z "${image_ref}" ]; then
+        echo '{"ok":false,"error":"Docker 镜像名称不能为空。"}'
+        exit 1
+    fi
+    if ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then
+        echo '{"ok":false,"error":"Unraid Docker 服务未运行或不可用。"}'
+        exit 1
+    fi
+    local raw
+    if ! raw="$(docker image inspect --format 'Image: {{index .RepoTags 0}}\nID: {{.Id}}\nCreated: {{.Created}}\nArch/OS: {{.Architecture}}/{{.Os}}\nSize: {{.Size}} bytes\nEntrypoint: {{json .Config.Entrypoint}}\nCmd: {{json .Config.Cmd}}\nExposedPorts: {{json .Config.ExposedPorts}}\nVolumes: {{json .Config.Volumes}}\nDigest: {{index .RepoDigests 0}}' "${image_ref}" 2>&1)"; then
+        echo "{\"ok\":false,\"error\":\"本地未找到镜像 ${image_ref}（请先拉取或启动一次）\",\"log\":\"$(json_escape "${raw}")\"}"
+        exit 1
+    fi
+    echo "{\"ok\":true,\"meta\":\"$(json_escape "${raw}")\"}"
+}
+
 cmd_docker_rm() {
     local container_name="${1:-}"
     if [ -z "${container_name}" ] || [[ ! "${container_name}" =~ ^[a-zA-Z0-9._-]+$ ]]; then
@@ -1203,6 +1236,8 @@ case "${ACTION}" in
     compose-service-logs)    cmd_compose_service_logs "$@" ;;
     compose-service-restart) cmd_compose_service_restart "$@" ;;
     git-check-updates)       cmd_git_check_updates "$@" ;;
+    git-log)                 cmd_git_log "$@" ;;
+    image-meta)              cmd_image_meta "$@" ;;
     *)
         echo "{\"ok\":false,\"error\":\"Unknown project action: $(json_escape "${ACTION}")\"}"
         exit 1

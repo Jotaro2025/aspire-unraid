@@ -482,12 +482,14 @@
 
   // Per-project Environment Variables Modal Editor
   let editingEnvProjectId = null;
+  let editingEnvProjectName = '';
+  let envValuesMasked = false;
   function addEnvRow(k = '', v = '') {
     const row = document.createElement('div');
     row.style.cssText = 'display:flex;gap:8px;align-items:center;';
     row.innerHTML = `
       <input type="text" class="env-key" placeholder="KEY（如 ASPNETCORE_ENVIRONMENT）" value="${escapeHtml(k)}" style="flex:1;padding:6px 8px;border-radius:5px;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.06);color:inherit;">
-      <input type="text" class="env-val" placeholder="VALUE" value="${escapeHtml(v)}" style="flex:1.4;padding:6px 8px;border-radius:5px;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.06);color:inherit;">
+      <input type="${envValuesMasked ? 'password' : 'text'}" class="env-val" placeholder="VALUE" value="${escapeHtml(v)}" style="flex:1.4;padding:6px 8px;border-radius:5px;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.06);color:inherit;">
       <button type="button" class="aspire-btn aspire-btn-sm aspire-btn-danger btn-del-env-row">删</button>
     `;
     row.querySelector('.btn-del-env-row').addEventListener('click', () => row.remove());
@@ -495,6 +497,8 @@
   }
   function openEnvModal(proj) {
     editingEnvProjectId = proj.id;
+    editingEnvProjectName = proj.name || 'project';
+    envValuesMasked = false;
     document.getElementById('env-modal-title').textContent = `环境变量 — ${proj.name}`;
     const importExBtn = document.getElementById('btn-import-env-example');
     if (importExBtn) importExBtn.style.display = proj.path ? 'inline-flex' : 'none';
@@ -507,6 +511,42 @@
       entries.forEach(([k, v]) => addEnvRow(k, v));
     }
     document.getElementById('aspire-env-modal').style.display = 'flex';
+  }
+  const toggleEnvMaskBtn = document.getElementById('btn-toggle-env-mask');
+  if (toggleEnvMaskBtn) {
+    toggleEnvMaskBtn.addEventListener('click', () => {
+      envValuesMasked = !envValuesMasked;
+      document.querySelectorAll('#env-rows .env-val').forEach((inp) => {
+        inp.type = envValuesMasked ? 'password' : 'text';
+      });
+    });
+  }
+  const exportEnvFileBtn = document.getElementById('btn-export-env-file');
+  if (exportEnvFileBtn) {
+    exportEnvFileBtn.addEventListener('click', () => {
+      const lines = [];
+      document.querySelectorAll('#env-rows > div').forEach((row) => {
+        const k = row.querySelector('.env-key').value.trim();
+        const v = row.querySelector('.env-val').value;
+        if (!k) return;
+        const safeV = /[\s#"'=]/.test(v) ? `"${v.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"` : v;
+        lines.push(`${k}=${safeV}`);
+      });
+      if (lines.length === 0) {
+        showAlert('当前列表没有可导出的环境变量', 'info');
+        return;
+      }
+      const blob = new Blob([lines.join('\n') + '\n'], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${editingEnvProjectName.replace(/[^a-zA-Z0-9._-]+/g, '_')}.env`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showAlert(`已导出 ${lines.length} 条环境变量到 .env 文件`, 'success');
+    });
   }
   const importEnvExBtn = document.getElementById('btn-import-env-example');
   if (importEnvExBtn) {
@@ -945,6 +985,123 @@
       }
     });
   });
+
+  // Port Allocation Map Modal
+  async function loadPortMap() {
+    const body = document.getElementById('port-map-body');
+    body.innerHTML = '<div class="aspire-empty">正在扫描端口占用...</div>';
+    try {
+      const res = await apiCall('port_map');
+      const rows = res.ports || [];
+      if (rows.length === 0) {
+        body.innerHTML = '<div class="aspire-empty">暂无已分配的宿主机端口。</div>';
+        return;
+      }
+      body.innerHTML = rows
+        .map(
+          (r) => `
+          <div class="aspire-sdk-item">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <code style="font-size:13px;font-weight:700;">:${r.port}</code>
+              <span class="aspire-badge ${r.listening ? 'running' : 'stopped'}">${r.listening ? '监听中' : '未监听'}</span>
+              ${r.conflict ? '<span class="aspire-badge starting">端口冲突</span>' : ''}
+              <strong>${escapeHtml(r.owner)}</strong>
+              <span class="aspire-muted">${escapeHtml(r.category)} · ${escapeHtml(r.scheme)} → ${escapeHtml(r.target)}</span>
+            </div>
+            <div>
+              ${r.url ? `<a href="${escapeHtml(r.url)}" target="_blank" rel="noopener" class="aspire-btn aspire-btn-sm aspire-btn-success">访问 ↗</a>` : ''}
+            </div>
+          </div>
+        `
+        )
+        .join('');
+    } catch (e) {
+      body.innerHTML = `<div class="aspire-empty">读取端口总览失败: ${escapeHtml(e.message)}</div>`;
+    }
+  }
+  document.getElementById('btn-port-map').addEventListener('click', () => {
+    document.getElementById('aspire-port-map-modal').style.display = 'flex';
+    loadPortMap();
+  });
+  document.getElementById('btn-refresh-port-map').addEventListener('click', loadPortMap);
+  document.getElementById('btn-close-port-map-modal').addEventListener('click', () => {
+    document.getElementById('aspire-port-map-modal').style.display = 'none';
+  });
+
+  // Git Commit History & Rollback Modal
+  async function openGitLogModal(proj) {
+    document.getElementById('git-log-modal-title').textContent = `Git 提交历史 — ${proj.name}`;
+    const listEl = document.getElementById('git-log-list');
+    listEl.innerHTML = '<div class="aspire-empty">正在读取提交记录...</div>';
+    document.getElementById('aspire-git-log-modal').style.display = 'flex';
+    try {
+      const res = await apiCall('git_log', { id: proj.id, limit: 20 });
+      const commits = res.commits || [];
+      if (commits.length === 0) {
+        listEl.innerHTML = '<div class="aspire-empty">暂无提交历史。</div>';
+        return;
+      }
+      listEl.innerHTML = commits
+        .map(
+          (c, i) => `
+          <div class="aspire-sdk-item">
+            <div style="min-width:0;">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <code>${escapeHtml(c.hash)}</code>
+                ${i === 0 ? '<span class="aspire-badge running">HEAD</span>' : ''}
+                <span class="aspire-muted">${escapeHtml(c.ago)} · ${escapeHtml(c.author)}</span>
+              </div>
+              <div style="font-size:12.5px;margin-top:3px;word-break:break-word;">${escapeHtml(c.subject)}</div>
+            </div>
+            <div style="display:flex;gap:6px;flex-shrink:0;">
+              <button type="button" class="aspire-btn aspire-btn-sm btn-copy-commit" data-hash="${escapeHtml(c.hash)}">复制</button>
+              ${i > 0 ? `<button type="button" class="aspire-btn aspire-btn-sm aspire-btn-secondary btn-checkout-commit" data-hash="${escapeHtml(c.hash)}">切换至此提交</button>` : ''}
+            </div>
+          </div>
+        `
+        )
+        .join('');
+      listEl.querySelectorAll('.btn-copy-commit').forEach((b) => {
+        b.addEventListener('click', async () => {
+          try { await copyText(b.dataset.hash); showAlert(`已复制提交哈希 ${b.dataset.hash}`, 'success'); } catch {}
+        });
+      });
+      listEl.querySelectorAll('.btn-checkout-commit').forEach((b) => {
+        b.addEventListener('click', async () => {
+          const hash = b.dataset.hash;
+          if (!(await showConfirmModal('切换到历史提交', `确认将「${proj.name}」切换到历史提交 ${hash}（detached HEAD）吗？切换后可点击「重构」生效，随时可通过「分支」切回主分支。`, '确认切换'))) return;
+          try {
+            await apiCall('checkout_branch', { id: proj.id, branch: hash });
+            document.getElementById('aspire-git-log-modal').style.display = 'none';
+            showAlert(`已将「${proj.name}」切换到提交 ${hash}`, 'success');
+            loadProjects();
+          } catch (err) {
+            showAlert('切换失败: ' + err.message, 'error');
+            if (err.log) openLogModal('Git Checkout 错误', err.log);
+          }
+        });
+      });
+    } catch (e) {
+      listEl.innerHTML = `<div class="aspire-empty">读取提交历史失败: ${escapeHtml(e.message)}</div>`;
+    }
+  }
+  document.getElementById('btn-close-git-log-modal').addEventListener('click', () => {
+    document.getElementById('aspire-git-log-modal').style.display = 'none';
+  });
+
+  // Watchdog path copy button
+  const copyWatchdogBtn = document.getElementById('btn-copy-watchdog');
+  if (copyWatchdogBtn) {
+    copyWatchdogBtn.addEventListener('click', async () => {
+      const val = document.getElementById('cfg-watchdog-cmd').value.trim();
+      try {
+        await copyText(val);
+        showAlert('巡检脚本路径已复制到剪贴板', 'success');
+      } catch {
+        showAlert('请手动复制路径', 'info');
+      }
+    });
+  }
 
   // Project Notes Modal
   let editingNotesProject = null;
@@ -1669,17 +1826,19 @@
                 </div>
                 <div class="aspire-project-actions">
                   ${isDockerHub ? `<button type="button" class="aspire-btn aspire-btn-sm btn-docker-cfg">容器配置</button>` : `<button type="button" class="aspire-btn aspire-btn-sm btn-hub-cmd">启动/健康</button>`}
+                  ${isDockerImg ? `<button type="button" class="aspire-btn aspire-btn-sm btn-image-meta">镜像详情</button>` : ''}
                   ${isDockerHub && p.hub_resource_name ? `<button type="button" class="aspire-btn aspire-btn-sm btn-docker-shell" title="复制 docker exec 进入容器命令">终端命令</button>` : ''}
                   ${allHub.length > 1 ? `<button type="button" class="aspire-btn aspire-btn-sm btn-hub-refs">依赖${refNames.length > 0 ? ` (${refNames.length})` : ''}</button>` : ''}
                   ${isDockerfile && p.dockerfile ? `<button type="button" class="aspire-btn aspire-btn-sm btn-inspect-file" data-kind="dockerfile">Dockerfile</button>` : ''}
                   ${canSwitchToDocker ? `<button type="button" class="aspire-btn aspire-btn-sm btn-switch-rt" data-rt="docker">改用 Dockerfile</button>` : ''}
                   ${canSwitchToNative ? `<button type="button" class="aspire-btn aspire-btn-sm btn-switch-rt" data-rt="native">改用原生</button>` : ''}
                   ${canSwitchToCompose ? `<button type="button" class="aspire-btn aspire-btn-sm btn-switch-rt" data-rt="compose">改用 Compose</button>` : ''}
-                  ${p.git_branch ? `<button type="button" class="aspire-btn aspire-btn-sm btn-branch">分支</button><button type="button" class="aspire-btn aspire-btn-sm btn-git-check" title="检查远端是否有新提交">查更新</button>` : ''}
+                  ${p.git_branch ? `<button type="button" class="aspire-btn aspire-btn-sm btn-branch">分支</button><button type="button" class="aspire-btn aspire-btn-sm btn-git-log">历史</button><button type="button" class="aspire-btn aspire-btn-sm btn-git-check" title="检查远端是否有新提交">查更新</button>` : ''}
                   <button type="button" class="aspire-btn aspire-btn-sm btn-env">环境变量${envCount > 0 ? ` (${envCount})` : ''}</button>
                   <button type="button" class="aspire-btn aspire-btn-sm btn-toggle-explicit">${p.explicit_start ? '改为自启' : '按需启动'}</button>
                   ${!isDockerHub ? `<button type="button" class="aspire-btn aspire-btn-sm btn-toggle-proxy">${p.disable_proxy ? '直绑' : '代理'}</button>` : ''}
                   ${p.path ? `<button type="button" class="aspire-btn aspire-btn-sm btn-redetect" title="重新扫描目录结构">重检</button>` : ''}
+                  <button type="button" class="aspire-btn aspire-btn-sm btn-duplicate" title="复制一份配置并自动分配新端口与独立数据目录">克隆实例</button>
                   <button type="button" class="aspire-btn aspire-btn-sm btn-notes">备注</button>
                   <button type="button" class="aspire-btn aspire-btn-sm aspire-btn-danger btn-delete">移除</button>
                 </div>
@@ -1757,7 +1916,7 @@
                   ${isCompose && p.compose_file ? `<button type="button" class="aspire-btn aspire-btn-sm btn-inspect-file" data-kind="compose">编辑 Compose</button>` : ''}
                   ${isCompose ? `<button type="button" class="aspire-btn aspire-btn-sm btn-compose-shell" title="复制 docker compose 终端管理命令">终端命令</button>` : ''}
                   ${isCompose && p.dockerfile ? `<button type="button" class="aspire-btn aspire-btn-sm btn-switch-rt" data-rt="docker">改用 Dockerfile</button>` : ''}
-                  ${p.git_branch ? `<button type="button" class="aspire-btn aspire-btn-sm btn-branch">分支</button><button type="button" class="aspire-btn aspire-btn-sm btn-git-check" title="检查远端是否有新提交">查更新</button>` : ''}
+                  ${p.git_branch ? `<button type="button" class="aspire-btn aspire-btn-sm btn-branch">分支</button><button type="button" class="aspire-btn aspire-btn-sm btn-git-log">历史</button><button type="button" class="aspire-btn aspire-btn-sm btn-git-check" title="检查远端是否有新提交">查更新</button>` : ''}
                   <button type="button" class="aspire-btn aspire-btn-sm btn-env">环境变量${envCount > 0 ? ` (${envCount})` : ''}</button>
                   ${!isCompose ? `<button type="button" class="aspire-btn aspire-btn-sm btn-edit-key">端口/密钥</button>` : ''}
                   <button type="button" class="aspire-btn aspire-btn-sm btn-toggle-autostart">${p.auto_start ? '自启: 开' : '自启: 关'}</button>
@@ -1832,6 +1991,28 @@
         bind('.btn-env', () => openEnvModal(proj));
         bind('.btn-notes', () => openNotesModal(proj));
         bind('.btn-branch', () => openBranchModal(proj));
+        bind('.btn-git-log', () => openGitLogModal(proj));
+        bind('.btn-image-meta', async () => {
+          try {
+            const res = await apiCall('image_meta', { id });
+            openLogModal(`Docker 镜像元数据 — ${proj.docker_image}:${proj.docker_tag || 'latest'}`, res.meta || '');
+          } catch (e) {
+            showAlert('获取镜像详情失败: ' + e.message, 'error');
+          }
+        });
+        bind('.btn-duplicate', async (_, btn) => {
+          if (!(await showConfirmModal('克隆 Hub 实例配置', `确认基于「${proj.name}」复制一个新实例吗？插件将自动分配不冲突的宿主机端口与独立 APP_DATA_DIR 数据目录。`, '确认克隆'))) return;
+          await withBusy(btn, '克隆中...', async () => {
+            try {
+              const res = await apiCall('duplicate_project', { id });
+              showAlert(`已克隆实例「${res.project.name}」（点击「同步编排并重载」生效）`, 'success');
+              loadProjects();
+              loadHubStatus();
+            } catch (e) {
+              showAlert('克隆实例失败: ' + e.message, 'error');
+            }
+          });
+        });
         bind('.btn-docker-cfg', () => openDockerModal(proj));
         bind('.btn-hub-cmd', () => openHubCmdModal(proj));
         bind('.btn-git-check', (_, btn) =>

@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.27.2">
+<!ENTITY version     "2026.12.27.3">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "a2c828307bf8605e629f026a550ef679">
+<!ENTITY pkgMD5      "0c1f4984be32f1dbae67c80b99cb726d">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,11 @@
         icon="code">
 
 <CHANGES>
+###2026.12.27.3
+- Added host Port Allocation &amp; Listening Map modal (Hub, OTLP/Resource, Docker mappings, Compose, standalone dashboards with conflict &amp; live listening indicators).
+- Added Git Commit History &amp; one-click Rollback/Checkout modal (last 20 commits with copy hash &amp; detached HEAD checkout).
+- Added one-click Hub instance duplication (auto-allocates non-conflicting host ports and isolated APP_DATA_DIR).
+- Added Docker image metadata inspector (digest, arch, size, entrypoint, ports, volumes), Env editor value mask toggle &amp; .env download, and optional health_watchdog.sh for Unraid User Scripts / cron self-healing.
 ###2026.12.27.2
 - Added Hub interactive SVG dependency topology graph (WithReference / WaitFor DAG visualization).
 - Added real-time log viewer keyword search &amp; Error/Warn filter chips (live compatible with streaming async logs).

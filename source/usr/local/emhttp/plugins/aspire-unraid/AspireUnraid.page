@@ -90,6 +90,7 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
         <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-hub-inspect">查看 apphost.cs</button>
         <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-hub-custom">自定义 C# 片段</button>
         <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-hub-topology">依赖拓扑图</button>
+        <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-port-map">端口总览</button>
         <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-hub-logs">Hub 日志</button>
       </div>
       <div class="aspire-card-header" style="margin-top:4px;padding-top:10px;border-top:1px solid rgba(128,128,128,0.2);gap:10px;flex-wrap:wrap;">
@@ -679,6 +680,14 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
             启用 Unraid 系统通知（阵列自启完成、后台构建失败、检测到插件新版本时推送）
           </label>
         </div>
+        <div class="aspire-field" style="margin-bottom:12px;">
+          <label>可选：Unraid User Scripts / Cron 定时巡检自愈脚本（每 5 分钟检查 Hub 存活）</label>
+          <div class="aspire-token-row">
+            <input type="text" id="cfg-watchdog-cmd" value="/usr/local/emhttp/plugins/aspire-unraid/scripts/health_watchdog.sh" readonly>
+            <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-copy-watchdog">复制路径</button>
+          </div>
+          <small class="aspire-hint">可在 Unraid User Scripts 中按 <code>*/5 * * * *</code> 定时执行；加 <code>--check-only</code> 参数可改为仅告警不自动拉起。</small>
+        </div>
         <div class="aspire-actions" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
           <button type="submit" class="aspire-btn aspire-btn-primary">保存配置到 U 盘</button>
           <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-export-backup">导出配置与项目清单 (JSON 备份)</button>
@@ -817,6 +826,8 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-add-env-row">+ 添加环境变量</button>
             <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-import-env-example" style="display:none;">从 .env.example 导入</button>
+            <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-toggle-env-mask">隐藏/显示值</button>
+            <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-export-env-file">导出 .env</button>
           </div>
           <button type="button" class="aspire-btn aspire-btn-primary" id="btn-save-env">保存环境变量</button>
         </div>
@@ -1166,6 +1177,36 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
           <button type="submit" class="aspire-btn aspire-btn-primary">保存备注</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- PORT ALLOCATION MAP MODAL -->
+  <div id="aspire-port-map-modal" class="aspire-modal" style="display:none;">
+    <div class="aspire-modal-content" style="width:min(840px,96vw);">
+      <div class="aspire-modal-header">
+        <h4>Unraid 宿主机端口分配与监听总览</h4>
+        <div style="display:flex;gap:6px;">
+          <button type="button" class="aspire-btn aspire-btn-sm" id="btn-refresh-port-map">刷新</button>
+          <button type="button" class="aspire-btn aspire-btn-sm" id="btn-close-port-map-modal">关闭</button>
+        </div>
+      </div>
+      <div style="padding:14px 16px;overflow:auto;max-height:70vh;">
+        <div id="port-map-body" class="aspire-sdk-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GIT COMMIT HISTORY & ROLLBACK MODAL -->
+  <div id="aspire-git-log-modal" class="aspire-modal" style="display:none;">
+    <div class="aspire-modal-content" style="width:min(760px,96vw);">
+      <div class="aspire-modal-header">
+        <h4 id="git-log-modal-title">Git 提交历史</h4>
+        <button type="button" class="aspire-btn aspire-btn-sm" id="btn-close-git-log-modal">关闭</button>
+      </div>
+      <div style="padding:14px 16px;overflow:auto;max-height:70vh;">
+        <p class="aspire-muted" style="margin-top:0;">点击「切换至此提交」可将仓库检出到对应历史版本（回滚后点「重构 / 重建」即可生效；随时可通过「分支」切回主分支）。</p>
+        <div id="git-log-list" class="aspire-sdk-list"></div>
+      </div>
     </div>
   </div>
 
