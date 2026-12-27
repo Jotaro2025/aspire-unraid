@@ -2147,6 +2147,24 @@ server {
   // Visual Studio-style Git Clone auto-path derivation
   const cloneUrlInput = document.getElementById('clone-url');
   const clonePathInput = document.getElementById('clone-path');
+  document.getElementById('btn-paste-clone-url')?.addEventListener('click', async () => {
+    try {
+      if (!navigator.clipboard || !navigator.clipboard.readText) {
+        showAlert('当前非 HTTPS 上下文，请直接在输入框按 Ctrl+V 粘贴', 'info');
+        cloneUrlInput?.focus();
+        return;
+      }
+      const txt = (await navigator.clipboard.readText()).trim();
+      if (!txt) { showAlert('剪贴板为空', 'info'); return; }
+      clonePathManuallyEdited = false;
+      cloneUrlInput.value = txt;
+      cloneUrlInput.dispatchEvent(new Event('input'));
+      showAlert('已粘贴仓库 URL 并自动推导本地路径', 'success');
+    } catch {
+      showAlert('读取剪贴板被浏览器拦截，请直接按 Ctrl+V 粘贴', 'info');
+      cloneUrlInput?.focus();
+    }
+  });
   clonePathInput.addEventListener('input', () => {
     clonePathManuallyEdited = clonePathInput.value.trim() !== '';
   });

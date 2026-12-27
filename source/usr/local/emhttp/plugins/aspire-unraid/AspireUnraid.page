@@ -180,7 +180,10 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
           </div>
           <div class="aspire-field">
             <label>存储库位置 (Repository URL) *</label>
-            <input type="text" id="clone-url" name="repo_url" placeholder="https://github.com/org/my-project.git" required>
+            <div class="aspire-token-row">
+              <input type="text" id="clone-url" name="repo_url" placeholder="https://github.com/org/my-project.git" required>
+              <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-paste-clone-url" title="从剪贴板粘贴仓库 URL 并自动推导本地路径">粘贴</button>
+            </div>
           </div>
           <div class="aspire-field">
             <label>本地路径 (自动按仓库名拼接)</label>
