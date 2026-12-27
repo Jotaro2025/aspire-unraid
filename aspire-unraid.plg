@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.28.23">
+<!ENTITY version     "2026.12.28.24">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "04e774732fcee93bb79f1b9d8aca3756">
+<!ENTITY pkgMD5      "0886657d0e266eabf2f686538d2b08d5">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,8 @@
         icon="code">
 
 <CHANGES>
+###2026.12.28.24
+- Added automated DOM ID and API Action consistency verification step to `.github/workflows/ci.yml` so GitHub Actions enforces zero dangling frontend/backend references on every push.
 ###2026.12.28.23
 - Added pure-PHP last array-boot auto-start summary row (`logs/autostart.log`) to the Unraid Home Dashboard widget (`AspireDashboard.page`).
 ###2026.12.28.22

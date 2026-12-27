@@ -31,3 +31,21 @@ jobs:
         run: |
           node --check source/usr/local/emhttp/plugins/aspire-unraid/assets/app.js
           php -r '$x = simplexml_load_file("aspire-unraid.plg"); if ($x === false) { fwrite(STDERR, "Invalid XML in aspire-unraid.plg\n"); exit(1); } echo "PLG XML OK\n";'
+
+      - name: Verify DOM IDs & API Actions Consistency
+        run: |
+          node <<'EOF'
+          const fs = require("fs");
+          const page = fs.readFileSync("source/usr/local/emhttp/plugins/aspire-unraid/AspireUnraid.page", "utf8");
+          const js = fs.readFileSync("source/usr/local/emhttp/plugins/aspire-unraid/assets/app.js", "utf8");
+          const api = fs.readFileSync("source/usr/local/emhttp/plugins/aspire-unraid/include/api.php", "utf8") + "\n"
+                    + fs.readFileSync("source/usr/local/emhttp/plugins/aspire-unraid/include/api_extra.php", "utf8");
+          const domIds = new Set([...page.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]));
+          const jsIds = [...new Set([...js.matchAll(/getElementById\('([^']+)'\)/g)].map(m => m[1]))];
+          const missingDom = jsIds.filter(id => !domIds.has(id));
+          const apiCases = new Set([...api.matchAll(/case\s+'([^']+)'\s*:/g)].map(m => m[1]));
+          const jsApis = [...new Set([...js.matchAll(/apiCall\(\s*'([^']+)'/g)].map(m => m[1]))];
+          const missingApi = jsApis.filter(a => !apiCases.has(a));
+          console.log({ domIds: domIds.size, jsIds: jsIds.length, missingDom, apiCases: apiCases.size, jsApis: jsApis.length, missingApi });
+          if (missingDom.length || missingApi.length) process.exit(1);
+          EOF
