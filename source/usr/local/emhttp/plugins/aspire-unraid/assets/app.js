@@ -2326,6 +2326,21 @@ http:
       showAlert('读取开机自启日志失败: ' + err.message, 'error');
     }
   });
+  document.getElementById('btn-reset-settings-defaults')?.addEventListener('click', async () => {
+    if (!(await showConfirmModal('恢复推荐默认设置', '将仪表盘端口基数 (18888)、绑定地址 (0.0.0.0)、遥测关闭、NO_PROXY 等参数恢复为推荐默认值（不会修改持久化目录路径与固定密钥）。确认恢复吗？', '恢复默认'))) return;
+    const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+    const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = v; };
+    setVal('cfg-port', '18888');
+    setVal('cfg-bind', '0.0.0.0');
+    setVal('cfg-auth-mode', 'BrowserToken');
+    setVal('cfg-no-proxy', 'localhost,127.0.0.1,::1,192.168.0.0/16,10.0.0.0/8,172.16.0.0/12,.local');
+    setChk('cfg-unsecured', true);
+    setChk('cfg-telemetry-optout', true);
+    setChk('cfg-autostart', true);
+    setChk('cfg-autostart-hub', true);
+    showAlert('已填入推荐默认参数，请点击「保存配置到 U 盘」使其持久化生效', 'info');
+  });
+
   document.getElementById('btn-inspect-effective-env')?.addEventListener('click', (e) => {
     withBusy(e.currentTarget, '读取中...', async () => {
       try {

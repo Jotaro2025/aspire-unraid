@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.28.19">
+<!ENTITY version     "2026.12.28.20">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "f0aad84c3c62963f5f488133ce29773b">
+<!ENTITY pkgMD5      "5af65ec99fc9a03b9094179b03b11b90">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,8 @@
         icon="code">
 
 <CHANGES>
+###2026.12.28.20
+- Added "恢复推荐默认" button in Global Settings to restore recommended Unraid/Aspire defaults (port 18888, bind 0.0.0.0, telemetry opt-out, NO_PROXY) while preserving custom storage paths and tokens.
 ###2026.12.28.19
 - Enhanced top Projects KPI card to display live running/total ratios for both Category 1 Hub and Category 2 Standalone projects plus an unhealthy alert indicator.
 ###2026.12.28.18
