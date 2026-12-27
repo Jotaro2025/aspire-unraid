@@ -1172,6 +1172,35 @@ cmd_git_log() {
     echo "{\"ok\":true,\"log\":\"$(json_escape "${raw}")\"}"
 }
 
+cmd_managed_containers() {
+    if ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then
+        echo '{"ok":true,"rows":""}'
+        exit 0
+    fi
+    local raw
+    raw="$(docker ps -a --format '{{.Names}}|{{.Image}}|{{.State}}|{{.Status}}|{{.Ports}}' 2>/dev/null | grep -E '^(aspire-hub-|aspire_)' || true)"
+    echo "{\"ok\":true,\"rows\":\"$(json_escape "${raw}")\"}"
+}
+
+cmd_container_restart() {
+    local cname="${1:-}"
+    if [[ ! "${cname}" =~ ^(aspire-hub-|aspire_)[a-zA-Z0-9._-]+$ ]]; then
+        echo '{"ok":false,"error":"仅允许操作本插件托管的容器 (aspire-hub-* / aspire_*)。"}'
+        exit 1
+    fi
+    if ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then
+        echo '{"ok":false,"error":"Unraid Docker 服务未运行或不可用。"}'
+        exit 1
+    fi
+    local out
+    if out="$(docker restart "${cname}" 2>&1)"; then
+        echo "{\"ok\":true,\"name\":\"$(json_escape "${cname}")\"}"
+    else
+        echo "{\"ok\":false,\"error\":\"重启容器失败\",\"log\":\"$(json_escape "${out}")\"}"
+        exit 1
+    fi
+}
+
 cmd_backup_data() {
     local safe_name="${1:-app}"
     local data_dir="${2:-}"
@@ -1350,6 +1379,8 @@ case "${ACTION}" in
     git-stash)               cmd_git_stash "$@" ;;
     git-log)                 cmd_git_log "$@" ;;
     container-inspect)       cmd_container_inspect "$@" ;;
+    managed-containers)      cmd_managed_containers ;;
+    container-restart)       cmd_container_restart "$@" ;;
     backup-data)             cmd_backup_data "$@" ;;
     image-meta)              cmd_image_meta "$@" ;;
     *)

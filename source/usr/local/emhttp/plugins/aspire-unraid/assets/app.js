@@ -1208,6 +1208,95 @@
     });
   });
 
+  // Managed Docker Containers Overview Modal
+  let cachedManagedContainers = [];
+  async function loadManagedContainers() {
+    const body = document.getElementById('containers-overview-body');
+    const pruneBtn = document.getElementById('btn-prune-exited-containers');
+    body.innerHTML = '<div class="aspire-empty">正在查询受管 Docker 容器...</div>';
+    try {
+      const res = await apiCall('managed_containers');
+      const list = res.containers || [];
+      cachedManagedContainers = list;
+      const exited = list.filter((c) => c.state !== 'running');
+      if (pruneBtn) pruneBtn.style.display = exited.length > 0 ? 'inline-flex' : 'none';
+      if (list.length === 0) {
+        body.innerHTML = '<div class="aspire-empty">当前没有运行中或已停止的插件托管容器。</div>';
+        return;
+      }
+      body.innerHTML = list
+        .map(
+          (c) => `
+          <div class="aspire-sdk-item">
+            <div style="min-width:0;">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <strong>${escapeHtml(c.name)}</strong>
+                <span class="aspire-badge ${c.state === 'running' ? 'running' : 'stopped'}">${escapeHtml(c.state)}</span>
+                <code style="font-size:11.5px;">${escapeHtml(c.image)}</code>
+              </div>
+              <div class="aspire-muted" style="margin-top:3px;">${escapeHtml(c.status)}${c.ports ? ' · ' + escapeHtml(c.ports) : ''}</div>
+            </div>
+            <div style="display:flex;gap:6px;flex-shrink:0;">
+              <button type="button" class="aspire-btn aspire-btn-sm btn-mc-inspect" data-name="${escapeHtml(c.name)}">详情</button>
+              <button type="button" class="aspire-btn aspire-btn-sm btn-mc-restart" data-name="${escapeHtml(c.name)}">重启</button>
+              ${c.state !== 'running' ? `<button type="button" class="aspire-btn aspire-btn-sm aspire-btn-danger btn-mc-remove" data-name="${escapeHtml(c.name)}">删除</button>` : ''}
+            </div>
+          </div>
+        `
+        )
+        .join('');
+      body.querySelectorAll('.btn-mc-inspect').forEach((b) => {
+        b.addEventListener('click', async () => {
+          try {
+            const r = await apiCall('container_inspect', { container: b.dataset.name });
+            openLogModal(`容器详情 — ${b.dataset.name}`, r.detail || '');
+          } catch (e) { showAlert(e.message, 'error'); }
+        });
+      });
+      body.querySelectorAll('.btn-mc-restart').forEach((b) => {
+        b.addEventListener('click', () => withBusy(b, '重启中', async () => {
+          try {
+            await apiCall('managed_container_action', { container: b.dataset.name, command: 'restart' });
+            showAlert(`已重启容器 ${b.dataset.name}`, 'success');
+            loadManagedContainers();
+          } catch (e) { showAlert(e.message, 'error'); }
+        }));
+      });
+      body.querySelectorAll('.btn-mc-remove').forEach((b) => {
+        b.addEventListener('click', async () => {
+          if (!(await showConfirmModal('删除已退出容器', `确认删除已停止的容器 ${b.dataset.name} 吗？（持久化数据卷不受影响）`, '确认删除'))) return;
+          try {
+            await apiCall('managed_container_action', { container: b.dataset.name, command: 'remove' });
+            showAlert(`已移除容器 ${b.dataset.name}`, 'success');
+            loadManagedContainers();
+          } catch (e) { showAlert(e.message, 'error'); }
+        });
+      });
+    } catch (e) {
+      body.innerHTML = `<div class="aspire-empty">查询失败: ${escapeHtml(e.message)}</div>`;
+    }
+  }
+  document.getElementById('btn-containers-overview').addEventListener('click', () => {
+    document.getElementById('aspire-containers-modal').style.display = 'flex';
+    loadManagedContainers();
+  });
+  document.getElementById('btn-refresh-containers').addEventListener('click', loadManagedContainers);
+  document.getElementById('btn-close-containers-modal').addEventListener('click', () => {
+    document.getElementById('aspire-containers-modal').style.display = 'none';
+  });
+  document.getElementById('btn-prune-exited-containers').addEventListener('click', async (e) => {
+    const exited = cachedManagedContainers.filter((c) => c.state !== 'running');
+    if (exited.length === 0) return;
+    if (!(await showConfirmModal('清理已退出容器', `确认删除全部 ${exited.length} 个已停止的插件托管容器吗？（数据卷保留）`, '确认清理'))) return;
+    await withBusy(e.currentTarget, '清理中...', async () => {
+      for (const c of exited) {
+        try { await apiCall('managed_container_action', { container: c.name, command: 'remove' }); } catch {}
+      }
+      showAlert(`已清理 ${exited.length} 个已退出容器`, 'success');
+      loadManagedContainers();
+    });
+  });
+
   // Per-project Data Backup Modal (APP_DATA_DIR -> .tar.gz)
   let activeBackupProj = null;
   async function loadProjectBackups() {

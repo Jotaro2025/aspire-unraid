@@ -92,6 +92,7 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
         <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-hub-custom">自定义 C# 片段</button>
         <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-hub-topology">依赖拓扑图</button>
         <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-port-map">端口总览</button>
+        <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-containers-overview">容器总览</button>
         <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-hub-logs">Hub 日志</button>
       </div>
       <div class="aspire-card-header" style="margin-top:4px;padding-top:10px;border-top:1px solid rgba(128,128,128,0.2);gap:10px;flex-wrap:wrap;">
@@ -1288,6 +1289,23 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
           <button type="button" class="aspire-btn aspire-btn-primary" id="btn-create-data-backup">立即打包备份 (.tar.gz)</button>
         </div>
         <div id="backup-modal-list" class="aspire-sdk-list" style="max-height:340px;overflow:auto;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MANAGED DOCKER CONTAINERS OVERVIEW MODAL -->
+  <div id="aspire-containers-modal" class="aspire-modal" style="display:none;">
+    <div class="aspire-modal-content" style="width:min(860px,96vw);">
+      <div class="aspire-modal-header">
+        <h4>插件受管 Docker 容器总览 (<code>aspire-hub-*</code> &amp; <code>aspire_*</code>)</h4>
+        <div style="display:flex;gap:6px;">
+          <button type="button" class="aspire-btn aspire-btn-sm aspire-btn-danger" id="btn-prune-exited-containers" style="display:none;">清理已退出容器</button>
+          <button type="button" class="aspire-btn aspire-btn-sm" id="btn-refresh-containers">刷新</button>
+          <button type="button" class="aspire-btn aspire-btn-sm" id="btn-close-containers-modal">关闭</button>
+        </div>
+      </div>
+      <div style="padding:14px 16px;overflow:auto;max-height:70vh;">
+        <div id="containers-overview-body" class="aspire-sdk-list"></div>
       </div>
     </div>
   </div>

@@ -394,11 +394,48 @@ function aspire_handle_extra_action(string $action, array $input, array $cfg, st
 
         case 'container_inspect': {
             $resName = trim((string)($input['resource'] ?? ''));
-            if ($resName === '' || !preg_match('/^[a-zA-Z0-9._-]+$/', $resName)) {
-                json_response(['ok' => false, 'error' => 'Invalid resource name.'], 400);
+            $rawName = trim((string)($input['container'] ?? ''));
+            $cName = $rawName !== '' ? $rawName : ('aspire-hub-' . $resName);
+            if ($cName === 'aspire-hub-' || !preg_match('/^(aspire-hub-|aspire_)[a-zA-Z0-9._-]+$/', $cName)) {
+                json_response(['ok' => false, 'error' => 'Invalid container name.'], 400);
             }
-            $res = aspire_run_script('project.sh', ['container-inspect', 'aspire-hub-' . $resName]);
+            $res = aspire_run_script('project.sh', ['container-inspect', $cName]);
             json_response($res, !empty($res['ok']) ? 200 : 404);
+        }
+
+        case 'managed_containers': {
+            $res = aspire_run_script('project.sh', ['managed-containers']);
+            $list = [];
+            foreach (explode("\n", trim((string)($res['rows'] ?? ''))) as $line) {
+                if ($line === '') continue;
+                $parts = explode('|', $line, 5);
+                if (count($parts) >= 4) {
+                    $list[] = [
+                        'name' => $parts[0],
+                        'image' => $parts[1],
+                        'state' => $parts[2],
+                        'status' => $parts[3],
+                        'ports' => $parts[4] ?? '',
+                    ];
+                }
+            }
+            json_response(['ok' => true, 'containers' => $list]);
+        }
+
+        case 'managed_container_action': {
+            $cName = trim((string)($input['container'] ?? ''));
+            $cmd = trim((string)($input['command'] ?? ''));
+            if (!preg_match('/^(aspire-hub-|aspire_)[a-zA-Z0-9._-]+$/', $cName)) {
+                json_response(['ok' => false, 'error' => '仅允许操作本插件托管容器。'], 400);
+            }
+            if ($cmd === 'restart') {
+                $res = aspire_run_script('project.sh', ['container-restart', $cName]);
+                json_response($res, !empty($res['ok']) ? 200 : 500);
+            } elseif ($cmd === 'remove') {
+                $res = aspire_run_script('project.sh', ['docker-rm', $cName]);
+                json_response($res, !empty($res['ok']) ? 200 : 500);
+            }
+            json_response(['ok' => false, 'error' => 'Invalid container command.'], 400);
         }
 
         case 'project_disk_usage': {
