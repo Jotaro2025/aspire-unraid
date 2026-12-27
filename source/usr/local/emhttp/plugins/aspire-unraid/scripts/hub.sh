@@ -267,6 +267,20 @@ cmd_publish() {
     fi
 }
 
+cmd_validate() {
+    if ! command -v dotnet >/dev/null 2>&1 || [ ! -f "${HUB_APPHOST}" ]; then
+        echo '{"ok":false,"error":"dotnet SDK 或 Hub apphost.cs 不可用。"}'
+        exit 1
+    fi
+    local out
+    if out="$(dotnet build "${HUB_APPHOST}" --nologo 2>&1 | strip_ansi)"; then
+        echo "{\"ok\":true,\"log\":\"$(json_escape "${out}")\"}"
+    else
+        echo "{\"ok\":false,\"error\":\"Hub apphost.cs 编译语法检查未通过，请检查自定义 C# 片段或依赖配置\",\"log\":\"$(json_escape "${out}")\"}"
+        exit 1
+    fi
+}
+
 case "${ACTION}" in
     status)        cmd_status ;;
     start)         cmd_start "$@" ;;
@@ -275,6 +289,7 @@ case "${ACTION}" in
     describe)      cmd_describe ;;
     mermaid)       cmd_describe_mermaid ;;
     publish)       cmd_publish ;;
+    validate)      cmd_validate ;;
     resource)      cmd_resource "$@" ;;
     resource-logs) cmd_resource_logs "$@" ;;
     *)

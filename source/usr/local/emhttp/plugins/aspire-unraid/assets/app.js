@@ -1592,6 +1592,19 @@
     });
   });
 
+  document.getElementById('btn-hub-validate')?.addEventListener('click', (e) => {
+    withBusy(e.currentTarget, '预检中...', async () => {
+      try {
+        const res = await apiCall('hub_validate');
+        showAlert('Hub apphost.cs 编译语法预检通过！', 'success');
+        if (res.log) openLogModal('Hub apphost.cs 编译预检通过', res.log);
+      } catch (err) {
+        showAlert('语法预检失败: ' + err.message, 'error');
+        if (err.data && err.data.log) openLogModal('Hub apphost.cs 编译错误详情', err.data.log);
+      }
+    });
+  });
+
   document.getElementById('btn-hub-publish')?.addEventListener('click', (e) => {
     withBusy(e.currentTarget, '发布中...', async () => {
       try {
@@ -4514,6 +4527,7 @@ http:
       { cat: 'Hub', label: '重启 Hub 异常/不健康子资源', keywords: 'hub restart unhealthy failed exited', run: clickId('btn-hub-restart-unhealthy') },
       { cat: 'Hub', label: '查看统一 Hub 运行日志', keywords: 'hub logs', run: clickId('btn-hub-logs') },
       { cat: 'Hub', label: '查看 Hub 依赖拓扑与 Mermaid 图', keywords: 'topology mermaid graph', run: clickId('btn-hub-topology') },
+      { cat: 'Hub', label: '预检 Hub apphost.cs 编译语法 (不中断服务)', keywords: 'hub validate build syntax cs', run: clickId('btn-hub-validate') },
       { cat: 'Hub', label: '执行 Aspire 17 发布导出 (aspire publish)', keywords: 'publish export compose k8s', run: clickId('btn-hub-publish') },
       { cat: 'Hub', label: '编辑 Hub aspire.config.json', keywords: 'aspire config json', run: clickId('btn-hub-aspire-config') },
       { cat: 'Hub', label: '管理 Hub 机密 (aspire secret)', keywords: 'secret env', run: clickId('btn-hub-secrets') },

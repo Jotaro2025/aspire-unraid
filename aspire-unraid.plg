@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.28.3">
+<!ENTITY version     "2026.12.28.4">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "5b721314c79729da390049326f7894f3">
+<!ENTITY pkgMD5      "71543594b83fbc37617665e68f198804">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,8 @@
         icon="code">
 
 <CHANGES>
+###2026.12.28.4
+- Added non-disruptive Hub `apphost.cs` compile validation (`hub_validate` / "语法预检" button and Command Palette entry) to verify C# syntax and custom snippets before reloading the running Hub.
 ###2026.12.28.3
 - Auto-derived project name from selected or entered Docker image reference when creating a container project, and added "清空" reset buttons to both Git Clone and New Project forms.
 ###2026.12.28.2

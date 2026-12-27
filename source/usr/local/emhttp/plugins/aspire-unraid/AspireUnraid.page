@@ -103,6 +103,7 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
         <div class="aspire-action-group">
           <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-hub-inspect" title="预览自动生成的 apphost.cs 与 apphost.run.json">apphost.cs</button>
           <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-hub-custom" title="编辑持久化自定义 C# 代码片段，同步时不被覆盖">自定义 C#</button>
+          <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-hub-validate" title="在不重启运行中 Hub 的前提下，编译预检 apphost.cs 与自定义 C# 片段">语法预检</button>
           <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-hub-aspire-config" title="在线编辑 Hub aspire.config.json（集成源 / 技能源 / 特性开关）">aspire.config</button>
           <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-hub-secrets" title="按环境管理 Aspire 17 机密（aspire secret）">Hub 机密</button>
           <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-hub-publish" title="执行 Aspire 17 aspire publish 导出部署清单与 Compose/K8s 产物">发布导出</button>

@@ -1131,6 +1131,16 @@ function aspire_handle_extra_action(string $action, array $input, array $cfg, st
             json_response($res, !empty($res['ok']) ? 200 : 500);
         }
 
+        case 'hub_validate': {
+            $projects = aspire_load_projects();
+            $sync = aspire_sync_hub($projects, $cfg);
+            if (empty($sync['ok'])) {
+                json_response($sync, 500);
+            }
+            $res = aspire_run_script('hub.sh', ['validate']);
+            json_response($res, !empty($res['ok']) ? 200 : 500);
+        }
+
         case 'storage_breakdown': {
             $appdata = rtrim((string)($cfg['APPDATA_DIR'] ?? '/mnt/user/appdata/aspire-unraid'), '/');
             $projDir = rtrim((string)($cfg['PROJECTS_DIR'] ?? ($appdata . '/projects')), '/');
