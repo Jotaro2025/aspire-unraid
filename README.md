@@ -6,19 +6,25 @@
 
 1. **两类清晰分区的 Aspire 与 Docker 项目托管**
    - **一类 · 统一 Hub 聚合托管（独立小项目与 Docker 容器集合）**：自动维护单一常驻 Aspire 17 `apphost.cs` + `apphost.run.json`（支持 `apphost.custom.cs` 自定义 C# 扩展片段不被覆盖），通过 `AddDotnetProject` / `AddExecutable`（支持自定义启动命令与参数，兼容 `uv`/`uvicorn`/`pnpm`/`bun`）/ `AddDockerfile` / `AddContainer` 将多个项目聚合在**同一个固定端口 + 同一个固定密钥**的 Aspire 仪表盘中；支持跨服务依赖（`WithReference` + `WaitFor`）、**SVG 依赖拓扑图**、**宿主机端口分配与 HTTP 探活总览（支持导出 Homepage YAML 与浏览器书签）**、**受管 Docker 容器总览与僵尸清理**、保存前端口冲突检测、一键克隆实例、**单项目 `APP_DATA_DIR` 快照备份下载与安全恢复（含恢复前自动 `pre-restore` 保护快照）**、项目原地重命名、置顶收藏、紧凑/详细视图与持久化排序、自定义 `#标签` 分组筛选与用途备注、HTTP 健康检查（`WithHttpHealthCheck`）与红/绿/黄健康状态徽章、一键生成多阶段 `Dockerfile`、自动解析 `EXPOSE` / `ASPNETCORE_HTTP_PORTS` / `VOLUME` / `.env.example`、自定义 Docker 运行参数（GPU / Intel 核显 / `--shm-size` / `--network` / `--restart` / 内存与 CPU 限额）、注入 Unraid Docker 标签与图标（`net.unraid.docker.icon`）、镜像元数据检视、异步实时 CPU/内存占用展示、一键切换原生/Dockerfile 运行模式与 `WithExplicitStart()`（按需启动）。
-   - **二类 · 独立聚合项目（自带 AppHost / Docker Compose）**：针对本身包含 `*AppHost*.csproj` / `apphost.cs` 的完整 Aspire 解决方案，以及 `docker-compose.yml` / `compose.yaml` 多容器项目（支持直接粘贴 YAML 创建、内置预设模板、在线编辑 `docker-compose.yml` 与 `.env`、保存前 `docker compose config` YAML 语法校验、不中断服务预拉取最新镜像 `compose pull`、自动 `.env` 初始化与 `.env.example` 一键导入、逐服务状态徽章点击查看单服务日志或单独重启、一键拉取镜像重建、局域网端口直达与批量停止）。
+   - **二类 · 独立聚合项目（自带 AppHost / Docker Compose）**：针对本身包含 `*AppHost*.csproj` / `apphost.cs` 的完整 Aspire 解决方案，以及 `docker-compose.yml` / `compose.yaml` 多容器项目（支持直接粘贴 YAML 创建、内置预设模板、在线编辑 `docker-compose.yml` / `appsettings.json` / `.env` / `Dockerfile` 并支持多文件头部切换与 JSON/YAML 语法校验、不中断服务预拉取最新镜像 `compose pull`、自动 `.env` 初始化与 `.env.example` 一键导入、逐服务状态徽章点击查看单服务日志或单独重启、一键拉取镜像重建、局域网端口直达、一键启动全部自启项与批量停止）。
 2. **极简新建 + Visual Studio 风格 Git 克隆 + 后台异步任务与版本回滚**
    - 新建/克隆默认仅展示核心必填项，其余选项收纳在折叠的「高级选项」中；支持免 Unraid XML 模板快捷托管现成 Docker 镜像（支持 Unraid 本地已有镜像下拉选择 + Redis/PostgreSQL/MySQL/MongoDB/MinIO/Qdrant/Ollama/RabbitMQ/Seq/Nginx/Adminer/OpenWebUI 12 种快捷预设 + 自动 `docker image inspect` 探测端口与卷）。
    - Git 克隆自动按仓库名拼接路径，支持 GitHub CLI (`gh`) 设备码 OAuth 登录并下拉选择私人仓库；支持 `/mnt/...` 图形化目录路径选择器、一键扫描 `PROJECTS_DIR` 批量导入未登记目录、批量远端 Git 新提交检测与一键批量拉取重建、**Git 提交历史回滚与工作区 Diff/Stash 暂存管理**、容器运行状态 `docker inspect` 与异步 `APP_DATA_DIR` 磁盘占用展示、Nginx/Caddy 反向代理配置一键生成、**全局共享环境变量库（600 权限隔离，支持任意项目一键导入）**、环境变量批量粘贴/`.env` 导出与防肩窥掩码、重型构建/SDK 安装后台异步执行 + 实时日志流（支持 100/200/500 行切换与关键字过滤）、全量巡检自愈脚本（`health_watchdog.sh` 支持 Hub 与自启独立/Compose 项）、**一键环境诊断 (Doctor) 与脱敏诊断包下载**、以及全局配置与项目清单 JSON 导出（支持脱敏导出）/导入恢复。
 3. **`.NET` 多版本管理（`dotnetup`）+ `Aspire 17 CLI` + `NuGet.Config` + `Git` + `Docker` 镜像与空间清理**
    - WebGUI 顶部提供 5 步环境就绪清单条，支持后台异步一键安装 `dotnetup`、按通道或版本安装/卸载 `.NET SDK`（含 `.NET 10+` 前置检查）、安装与自更新 `Aspire 17 CLI`（`aspire update --self` / `aspire doctor` / `aspire config` / `aspire docs api search` / `aspire template source` / 自动注入 SSH Bash 命令补全）、在线编辑隔离 `NuGet.Config`（内置官方/华为云/腾讯云镜像源预设）、检测宿主机 `libicu`、Docker / Compose 状态与空间占用，并提供**本地 Docker 镜像管理器（搜索与安全 `docker rmi` 删除未使用镜像）**、单项目 `bin/obj` 清理以及一键清理 Docker 悬空镜像/BuildKit 缓存、插件日志与 NuGet 缓存。
-   - 原生支持 Aspire 17.0 全套能力：官方 Mermaid 架构图导出（`aspire describe --format mermaid`）、按环境安全管理机密（`aspire secret --environment --envvar`）、图形化托管集成安装器（`aspire add`）、一键 `aspire init` 升级已有项目、`aspire ps`、`aspire publish` 部署工件导出、`aspire.config.json` 在线编辑、`WithTags` / `WithDisplayOrder` / `WithTerminal()` 同步至新版仪表盘、以及键盘快捷键（`/`、`R`、`1-6`、`?`、`Esc`）与清爽的卡片「更多 ▾」操作收纳。
+   - 原生支持 Aspire 17.0 全套能力：官方 Mermaid 架构图导出（`aspire describe --format mermaid`）、按环境安全管理机密（`aspire secret --environment --envvar`）、图形化托管集成安装器（`aspire add`）、一键 `aspire init` 升级已有项目、`aspire ps`、`aspire publish` 部署工件导出、`aspire.config.json` 在线编辑、`WithTags` / `WithDisplayOrder` / `WithTerminal()` 同步至新版仪表盘、**一键重启 Hub 异常/不健康子资源**、**持久化目录磁盘空间分布分析弹窗**、**全局 `Ctrl+K` 快捷命令面板**、实时进程运行时长（`uptime`）、正则/反向排除日志查看器，以及键盘快捷键（`Ctrl+K`、`/`、`R`、`1-6`、`?`、`Esc`）与清爽的卡片「更多 ▾」操作收纳。
    - 独立 **「Git 设置与 SSH 密钥」** 标签页：图形化配置 `user.name`、`user.email`、`pull.rebase`、`http/https proxy`、`http.sslVerify`、`safe.directory=*`、隔离 HTTPS 凭据以及插件专用 `ed25519` SSH 密钥（不污染宿主机 `/root/.gitconfig` 与 `/root/.ssh`）。
 4. **Aspire 官方全局设置与固定密钥**
    - 默认固定密钥为易记的 `aspire-unraid`（可自定义或随机生成），同时支持 `BrowserToken` / `Unsecured`（匿名免密）鉴权模式、仪表盘标题 `DASHBOARD__APPLICATIONNAME`、容器运行时 `ASPIRE_CONTAINER_RUNTIME`、遥测条数上限 `MaxLogCount / MaxTraceCount / MaxMetricsCount`、语言覆盖与遥测 Opt-Out。
 5. **严格遵循 Unraid 存储与阵列生命周期规范**
    - 轻量配置在 `/boot/config/plugins/aspire-unraid/`；重型工具链、SDK、NuGet 缓存、Hub 与项目在 `/mnt/.../appdata/aspire-unraid/`（强制校验 `/mnt/` 路径，并在顶栏实时显示磁盘可用空间与可写状态）。
-   - `event/started` 与 `event/stopping_svcs` 自动处理终端环境注入、Hub/独立项目分控自启、Unraid 系统通知推送及停阵列前优雅终止全部 Aspire 进程组。
+   - `event/started` 与 `event/stopping_svcs` 自动处理终端环境注入、Hub/独立项目分控自启（含持久化 `logs/autostart.log` 启动日志查看器）、Unraid 系统通知推送及停阵列前优雅终止全部 Aspire 进程组。插件更新遵循 Unraid 原生规范，统一通过 Unraid **Plugins** 页面管理。
+
+---
+
+## 开源协议
+
+本项目基于 [MIT License](LICENSE) 开源。
 
 ---
 

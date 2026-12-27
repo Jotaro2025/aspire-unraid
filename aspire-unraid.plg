@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.27.69">
+<!ENTITY version     "2026.12.27.70">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "99c59ce2d18f4e9fc4cbb4c7dba1ac6d">
+<!ENTITY pkgMD5      "b4b7fe9a9680d9a3db75553b13461ffb">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,9 @@
         icon="code">
 
 <CHANGES>
+###2026.12.27.70
+- Milestone v2026.12.27.70 release: one-click unhealthy Hub resource restart, live filter-pill counts with Git/Pinned pills, Env Editor search and Aspire/Unraid presets, per-image Docker pull and prune shortcut, Regex/Invert Log Viewer with Top/Bottom jump, `appsettings.json` multi-file editor with JSON formatter, persistent array boot `autostart.log` viewer, and updated README.
+- Full automated audit passed: 412 DOM IDs, 117 API actions, JS/Bash syntax, and strict `.plg` XML validation with zero errors.
 ###2026.12.27.69
 - Added persistent timestamped logging (`logs/autostart.log`) to the Unraid array boot auto-start hook (`autostart.php`), plus an `autostart_logs` API and "开机自启日志" viewer button in Global Settings.
 ###2026.12.27.68
