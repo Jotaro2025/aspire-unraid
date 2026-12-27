@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.28.24">
+<!ENTITY version     "2026.12.28.25">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "0886657d0e266eabf2f686538d2b08d5">
+<!ENTITY pkgMD5      "7d5040376ae4f5a1f421b508f15d1b62">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,9 @@
         icon="code">
 
 <CHANGES>
+###2026.12.28.25
+- Milestone v2026.12.28.25 release: automatic 10-archive retention in `build.ps1`, File Editor live line/char counter with `Ctrl+S` save, Env Editor duplicate-key validation, live running/total ratios and unhealthy alert in Projects KPI card, "恢复推荐默认" in Global Settings, quick Compose YAML validation shortcut, persistent session Activity Log with count badge, last array-boot autostart summary on Unraid Home Dashboard widget, and GitHub Actions DOM/API consistency CI check.
+- Full automated audit passed: 441 DOM IDs, 122 API actions, JS/Bash syntax, and strict `.plg` XML validation with zero errors.
 ###2026.12.28.24
 - Added automated DOM ID and API Action consistency verification step to `.github/workflows/ci.yml` so GitHub Actions enforces zero dangling frontend/backend references on every push.
 ###2026.12.28.23
