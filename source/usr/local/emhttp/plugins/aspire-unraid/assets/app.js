@@ -344,8 +344,17 @@
     }
   });
 
-  // Global UX: Escape closes modals; '/' focuses search; 'r' refreshes; '1'-'6' switch tabs; '?' opens shortcuts
+  // Global UX: Ctrl+K opens command palette; Escape closes modals; '/' focuses search; 'r' refreshes; '1'-'6' switch tabs; '?' opens shortcuts
   document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      const cp = document.getElementById('aspire-cmd-palette-modal');
+      if (cp) {
+        if (cp.style.display === 'none') openCommandPalette();
+        else cp.style.display = 'none';
+      }
+      return;
+    }
     const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
     const isTyping = tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable);
     if (!isTyping && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -4147,6 +4156,119 @@ server {
       });
     });
   }
+
+  // Global Command Palette (Ctrl+K)
+  let cmdPaletteItems = [];
+  let cmdPaletteIndex = 0;
+
+  function buildCommandPaletteItems() {
+    const switchTab = (name) => () => document.querySelector(`.aspire-tab[data-tab="${name}"]`)?.click();
+    const clickId = (id) => () => document.getElementById(id)?.click();
+    const items = [
+      { cat: '标签页', label: '项目管理 & 仪表盘', keywords: 'projects dashboard hub', run: switchTab('projects') },
+      { cat: '标签页', label: '新建 / Git 克隆 / 导入项目', keywords: 'create clone git docker import', run: switchTab('create') },
+      { cat: '标签页', label: '工具链 & .NET 版本管理', keywords: 'toolchain sdk dotnet aspire', run: switchTab('toolchain') },
+      { cat: '标签页', label: 'Git & SSH 凭据管理', keywords: 'git ssh github oauth', run: switchTab('git') },
+      { cat: '标签页', label: '目录与全局设置', keywords: 'settings config proxy backup', run: switchTab('settings') },
+      { cat: '标签页', label: '关于与诊断', keywords: 'about doctor update version', run: switchTab('about') },
+      { cat: 'Hub', label: '同步编排并重载统一 Hub', keywords: 'hub restart reload sync', run: clickId('btn-hub-restart') },
+      { cat: 'Hub', label: '查看统一 Hub 运行日志', keywords: 'hub logs', run: clickId('btn-hub-logs') },
+      { cat: 'Hub', label: '查看 Hub 依赖拓扑与 Mermaid 图', keywords: 'topology mermaid graph', run: clickId('btn-hub-topology') },
+      { cat: 'Hub', label: '执行 Aspire 17 发布导出 (aspire publish)', keywords: 'publish export compose k8s', run: clickId('btn-hub-publish') },
+      { cat: 'Hub', label: '编辑 Hub aspire.config.json', keywords: 'aspire config json', run: clickId('btn-hub-aspire-config') },
+      { cat: 'Hub', label: '管理 Hub 机密 (aspire secret)', keywords: 'secret env', run: clickId('btn-hub-secrets') },
+      { cat: '工具', label: '宿主机端口总览与 HTTP 探活', keywords: 'port map probe', run: clickId('btn-port-map') },
+      { cat: '工具', label: 'Docker 托管容器总览', keywords: 'docker containers', run: clickId('btn-containers-overview') },
+      { cat: '工具', label: '查看全部运行中的 AppHost (aspire ps)', keywords: 'aspire ps apphost', run: clickId('btn-aspire-ps') },
+      { cat: '工具', label: '持久化目录磁盘空间分布分析', keywords: 'storage disk space du', run: () => openStorageBreakdownModal() },
+      { cat: '工具', label: '运行一键环境诊断 (Doctor)', keywords: 'doctor diagnostics health', run: clickId('btn-run-diagnostics') },
+      { cat: '工具', label: '搜索 Aspire 17 官方 API 文档', keywords: 'docs api search', run: clickId('btn-aspire-docs') },
+      { cat: '工具', label: '检查插件在线更新', keywords: 'update check version', run: () => { switchTab('about')(); clickId('btn-check-update')(); } },
+      { cat: '工具', label: '刷新全部运行与工具链状态', keywords: 'refresh reload status', run: clickId('btn-refresh-all') },
+      { cat: '工具', label: '查看本次会话操作记录', keywords: 'activity log history', run: clickId('btn-activity-log') },
+    ];
+    (cachedProjects || []).forEach((p) => {
+      items.push({
+        cat: (p.mode || 'standalone') === 'hub' ? '一类 Hub' : '二类独立',
+        label: `定位项目：${p.name}`,
+        keywords: `${p.name} ${p.project_type || ''} ${(p.tags || []).join(' ')} ${p.dashboard_port || ''}`,
+        run: () => {
+          switchTab('projects')();
+          const s = document.getElementById('projects-search');
+          if (s) {
+            s.value = p.name;
+            s.dispatchEvent(new Event('input'));
+            s.focus();
+          }
+        },
+      });
+    });
+    return items;
+  }
+
+  function renderCommandPaletteList(query) {
+    const q = (query || '').trim().toLowerCase();
+    const all = buildCommandPaletteItems();
+    cmdPaletteItems = q
+      ? all.filter((it) => `${it.cat} ${it.label} ${it.keywords}`.toLowerCase().includes(q))
+      : all;
+    cmdPaletteIndex = 0;
+    const listEl = document.getElementById('cmd-palette-list');
+    if (!cmdPaletteItems.length) {
+      listEl.innerHTML = '<div class="aspire-empty">未找到匹配的命令或项目</div>';
+      return;
+    }
+    listEl.innerHTML = cmdPaletteItems.map((it, idx) => `
+      <div class="aspire-cmd-item${idx === 0 ? ' active' : ''}" data-cmd-idx="${idx}">
+        <span>${escapeHtml(it.label)}</span>
+        <span class="aspire-cmd-cat">${escapeHtml(it.cat)}</span>
+      </div>
+    `).join('');
+    listEl.querySelectorAll('.aspire-cmd-item').forEach((row) => {
+      row.addEventListener('click', () => {
+        const idx = parseInt(row.dataset.cmdIdx, 10);
+        executeCommandPaletteItem(idx);
+      });
+    });
+  }
+
+  function executeCommandPaletteItem(idx) {
+    const item = cmdPaletteItems[idx];
+    const modal = document.getElementById('aspire-cmd-palette-modal');
+    if (modal) modal.style.display = 'none';
+    if (item && typeof item.run === 'function') item.run();
+  }
+
+  function openCommandPalette() {
+    const modal = document.getElementById('aspire-cmd-palette-modal');
+    const inp = document.getElementById('cmd-palette-input');
+    if (!modal || !inp) return;
+    modal.style.display = 'flex';
+    inp.value = '';
+    renderCommandPaletteList('');
+    inp.focus();
+  }
+
+  document.getElementById('btn-cmd-palette')?.addEventListener('click', openCommandPalette);
+  document.getElementById('btn-close-cmd-palette')?.addEventListener('click', () => {
+    document.getElementById('aspire-cmd-palette-modal').style.display = 'none';
+  });
+  document.getElementById('cmd-palette-input')?.addEventListener('input', (e) => {
+    renderCommandPaletteList(e.target.value);
+  });
+  document.getElementById('cmd-palette-input')?.addEventListener('keydown', (e) => {
+    if (!cmdPaletteItems.length) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      cmdPaletteIndex = (cmdPaletteIndex + (e.key === 'ArrowDown' ? 1 : -1) + cmdPaletteItems.length) % cmdPaletteItems.length;
+      const rows = document.querySelectorAll('#cmd-palette-list .aspire-cmd-item');
+      rows.forEach((r, i) => r.classList.toggle('active', i === cmdPaletteIndex));
+      rows[cmdPaletteIndex]?.scrollIntoView({ block: 'nearest' });
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      executeCommandPaletteItem(cmdPaletteIndex);
+    }
+  });
 
   document.getElementById('btn-shortcuts-help')?.addEventListener('click', () => {
     document.getElementById('aspire-shortcuts-modal').style.display = 'flex';

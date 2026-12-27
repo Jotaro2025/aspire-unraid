@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.27.57">
+<!ENTITY version     "2026.12.27.58">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "ae804a5f47868b6d9d7d4ff5e4d559ef">
+<!ENTITY pkgMD5      "91d4245cde0571be13d97dfb9d826327">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,8 @@
         icon="code">
 
 <CHANGES>
+###2026.12.27.58
+- Added global Command Palette (`Ctrl+K` / `Cmd+K` and header `⌘K` button) with instant fuzzy filtering and keyboard navigation across all tabs, Hub/Aspire tools, and live managed projects.
 ###2026.12.27.57
 - Added Storage Breakdown analysis (`storage_breakdown` API and interactive modal) accessible from the Persistent Storage KPI card and About tab, showing category bar charts (`.NET SDK`, `NuGet`, `Aspire`, `Hub`, `projects`, `data`, `backups`, `logs`) and Top-12 largest subdirectories.
 ###2026.12.27.56

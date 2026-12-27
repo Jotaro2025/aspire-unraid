@@ -28,6 +28,7 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
     </div>
     <div class="aspire-header-actions">
       <span id="header-disk-badge" class="aspire-badge stopped">存储检测中...</span>
+      <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-cmd-palette" title="打开全局快捷命令面板 (Ctrl+K / Cmd+K)">⌘K</button>
       <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-shortcuts-help" title="查看键盘快捷键 (按 ?)">?</button>
       <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-activity-log" title="查看本次会话最近 40 条操作与系统提示">操作记录</button>
       <select id="auto-refresh-interval" class="aspire-select-compact" title="自动刷新状态间隔（后台标签页自动暂停）">
@@ -1582,6 +1583,17 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
     </div>
   </div>
 
+  <!-- COMMAND PALETTE MODAL (Ctrl+K) -->
+  <div id="aspire-cmd-palette-modal" class="aspire-modal" style="display:none;align-items:flex-start;padding-top:10vh;">
+    <div class="aspire-modal-content" style="width:min(580px,95vw);max-height:70vh;">
+      <div style="padding:12px 14px;border-bottom:1px solid rgba(255,255,255,0.12);display:flex;gap:8px;align-items:center;">
+        <input type="text" id="cmd-palette-input" placeholder="输入命令、工具或项目名称...（↑↓ 选择，Enter 执行，Esc 关闭）" style="flex:1;width:100%;font-size:13.5px;padding:8px 10px;">
+        <button type="button" class="aspire-btn aspire-btn-sm" id="btn-close-cmd-palette">Esc</button>
+      </div>
+      <div id="cmd-palette-list" style="padding:8px;overflow:auto;display:flex;flex-direction:column;gap:4px;"></div>
+    </div>
+  </div>
+
   <!-- KEYBOARD SHORTCUTS HELP MODAL -->
   <div id="aspire-shortcuts-modal" class="aspire-modal" style="display:none;">
     <div class="aspire-modal-content" style="width:min(460px,95vw);">
@@ -1590,6 +1602,7 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
         <button type="button" class="aspire-btn aspire-btn-sm" id="btn-close-shortcuts-modal">关闭</button>
       </div>
       <div style="padding:14px 16px;" class="aspire-sdk-list">
+        <div class="aspire-sdk-item"><span>打开全局快捷命令面板（直达功能与项目）</span><code>Ctrl+K</code></div>
         <div class="aspire-sdk-item"><span>聚焦项目搜索筛选框</span><code>/</code></div>
         <div class="aspire-sdk-item"><span>刷新全部运行与工具链状态</span><code>R</code></div>
         <div class="aspire-sdk-item"><span>快速切换第 1 ~ 6 个标签页</span><code>1</code> - <code>6</code></div>
