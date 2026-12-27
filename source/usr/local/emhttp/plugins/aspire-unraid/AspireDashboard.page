@@ -70,9 +70,12 @@ if (is_dir($cfg['APPDATA_DIR'])) {
     $freeBytes = @disk_free_space($cfg['APPDATA_DIR']);
     if ($freeBytes !== false) {
         $gb = round($freeBytes / 1073741824, 1);
-        $freeStr = "（可用 {$gb} GB）";
+        $lowStyle = ($gb < 10.0) ? " style='color:#ef4444;font-weight:700;'" : (($gb < 30.0) ? " style='color:#eab308;font-weight:600;'" : '');
+        $lowTag = ($gb < 10.0) ? ' ⚠ 空间不足' : '';
+        $freeStr = " <span{$lowStyle}>（可用 {$gb} GB{$lowTag}）</span>";
     }
 }
+$pluginVer = htmlspecialchars(aspire_get_plugin_version(), ENT_QUOTES);
 
 $reloadPending = $hubRunning ? aspire_is_hub_reload_pending($cfg) : false;
 $hubStateHtml = $hubRunning
@@ -90,7 +93,7 @@ $runningLinksRow = !empty($runningQuickLinks)
 $mytiles[$pluginname]['column2'] =
 <<<EOT
 <tbody title="_(Aspire & .NET 管理)_">
-<tr><td><i class="fa fa-code f32"></i><div class="section">Aspire &amp; .NET<br><span>统一 Hub · Docker · Compose 托管</span></div>
+<tr><td><i class="fa fa-code f32"></i><div class="section">Aspire &amp; .NET <span style="font-size:11px;opacity:0.65;">v{$pluginVer}</span><br><span>统一 Hub · Docker · Compose 托管</span></div>
 <a href="/Settings/AspireUnraid" title="打开 Aspire & .NET 管理页"><i class="fa fa-fw fa-cog control"></i></a>
 </td></tr>
 <tr><td>
