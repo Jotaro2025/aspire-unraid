@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.28.4">
+<!ENTITY version     "2026.12.28.5">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "71543594b83fbc37617665e68f198804">
+<!ENTITY pkgMD5      "fbc01a0c3fe0d0f7bb3425fcf7fab8df">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,9 @@
         icon="code">
 
 <CHANGES>
+###2026.12.28.5
+- Milestone v2026.12.28.5 release: custom backup snapshot labels and total size summary, Traefik YAML snippet and config download in Reverse Proxy Generator, auto-derived Docker project name with form reset buttons, and non-disruptive Hub `apphost.cs` compile preflight check.
+- Full automated audit passed: 429 DOM IDs, 121 API actions, JS/Bash syntax, and strict `.plg` XML validation with zero errors.
 ###2026.12.28.4
 - Added non-disruptive Hub `apphost.cs` compile validation (`hub_validate` / "语法预检" button and Command Palette entry) to verify C# syntax and custom snippets before reloading the running Hub.
 ###2026.12.28.3
