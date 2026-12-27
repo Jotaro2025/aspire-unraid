@@ -1981,6 +1981,7 @@
               <div class="aspire-muted" style="margin-top:3px;">${escapeHtml(c.status)}${c.ports ? ' · ' + escapeHtml(c.ports) : ''}</div>
             </div>
             <div style="display:flex;gap:6px;flex-shrink:0;">
+              <button type="button" class="aspire-btn aspire-btn-sm btn-mc-logs" data-name="${escapeHtml(c.name)}">日志</button>
               <button type="button" class="aspire-btn aspire-btn-sm btn-mc-inspect" data-name="${escapeHtml(c.name)}">详情</button>
               <button type="button" class="aspire-btn aspire-btn-sm btn-mc-restart" data-name="${escapeHtml(c.name)}">重启</button>
               ${c.state !== 'running' ? `<button type="button" class="aspire-btn aspire-btn-sm aspire-btn-danger btn-mc-remove" data-name="${escapeHtml(c.name)}">删除</button>` : ''}
@@ -1989,6 +1990,19 @@
         `
       )
       .join('');
+    body.querySelectorAll('.btn-mc-logs').forEach((b) => {
+      b.addEventListener('click', async () => {
+        const cname = b.dataset.name;
+        const lines = parseInt(document.getElementById('modal-log-lines')?.value || '200', 10) || 200;
+        try {
+          const r = await apiCall('managed_container_logs', { container: cname, lines });
+          openLogModal(`容器日志 — ${cname}`, r.log || '', async (n = 200) => {
+            const rr = await apiCall('managed_container_logs', { container: cname, lines: n });
+            return rr.log;
+          });
+        } catch (e) { showAlert(e.message, 'error'); }
+      });
+    });
     body.querySelectorAll('.btn-mc-inspect').forEach((b) => {
       b.addEventListener('click', async () => {
         try {

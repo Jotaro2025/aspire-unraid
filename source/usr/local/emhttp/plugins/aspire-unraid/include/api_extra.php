@@ -546,6 +546,22 @@ function aspire_handle_extra_action(string $action, array $input, array $cfg, st
             json_response(['ok' => false, 'error' => 'Invalid container command.'], 400);
         }
 
+        case 'managed_container_logs': {
+            $cName = trim((string)($input['container'] ?? ''));
+            $lines = min(500, max(20, (int)($input['lines'] ?? 150)));
+            if (!preg_match('/^(aspire-hub-|aspire_)[a-zA-Z0-9._-]+$/', $cName)) {
+                json_response(['ok' => false, 'error' => '仅允许查看本插件托管容器日志。'], 400);
+            }
+            $out = [];
+            $code = 0;
+            exec('docker logs --tail ' . (int)$lines . ' --timestamps ' . escapeshellarg($cName) . ' 2>&1', $out, $code);
+            $text = preg_replace('/\x1B\[[0-9;]*[A-Za-z]/', '', implode("\n", $out));
+            if ($code !== 0 && trim($text) === '') {
+                json_response(['ok' => false, 'error' => '读取容器日志失败'], 500);
+            }
+            json_response(['ok' => true, 'log' => $text !== '' ? $text : '(容器暂无日志输出)']);
+        }
+
         case 'docker_rmi': {
             $imgRef = trim((string)($input['image'] ?? ''));
             if ($imgRef === '' || !preg_match('/^[a-zA-Z0-9._\/:@-]+$/', $imgRef)) {
