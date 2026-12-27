@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.27.34">
+<!ENTITY version     "2026.12.27.35">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "4dbddf160c05363ca854480d0ab31f74">
+<!ENTITY pkgMD5      "51770871422dd3807a3d095a2c8c7438">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,8 @@
         icon="code">
 
 <CHANGES>
+###2026.12.27.35
+- Final milestone release of the UI/UX &amp; Aspire 17 polish cycle: card "更多 ▾" popover decluttering, 5-step toolchain readiness checklist, guided empty states, keyboard shortcuts (`?`, `1`-`6`, `/`, `R`, `Esc`), safe `bin/obj` cleaner, topology legend, full DOM/API/JS/Bash audit, and README synchronization.
 ###2026.12.27.34
 - Added safe one-click `bin/` &amp; `obj/` build artifact cleaner for .NET &amp; Aspire projects inside the card More menu.
 - Added visual color-coded legend bar to the Hub Dependency Topology SVG modal.
