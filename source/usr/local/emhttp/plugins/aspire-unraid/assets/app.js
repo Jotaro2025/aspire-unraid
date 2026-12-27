@@ -1715,10 +1715,29 @@
 
   // Local Docker Image Manager Modal
   let cachedLocalImagesList = [];
+  function parseHumanBytes(s) {
+    const m = String(s || '').trim().match(/^([\d.]+)\s*(TB|GB|MB|KB|kB|B)?$/i);
+    if (!m) return 0;
+    const n = parseFloat(m[1]) || 0;
+    const u = (m[2] || 'B').toUpperCase();
+    const mult = { B: 1, KB: 1024, MB: 1048576, GB: 1073741824, TB: 1099511627776 };
+    return n * (mult[u] || 1);
+  }
   function renderImagesModalList() {
     const q = (document.getElementById('images-modal-search')?.value || '').trim().toLowerCase();
+    const sortBy = document.getElementById('images-modal-sort')?.value || 'size';
     const listEl = document.getElementById('images-modal-list');
-    const filtered = cachedLocalImagesList.filter((x) => !q || x.ref.toLowerCase().includes(q));
+    const summaryEl = document.getElementById('images-modal-summary');
+    const danglingCount = cachedLocalImagesList.filter((x) => String(x.ref || '').includes('<none>')).length;
+    const filtered = cachedLocalImagesList
+      .filter((x) => !q || x.ref.toLowerCase().includes(q))
+      .slice()
+      .sort((a, b) => sortBy === 'name'
+        ? String(a.ref || '').localeCompare(String(b.ref || ''))
+        : parseHumanBytes(b.size) - parseHumanBytes(a.size));
+    if (summaryEl) {
+      summaryEl.textContent = `共 ${cachedLocalImagesList.length} 个本地镜像（当前显示 ${filtered.length} 个${danglingCount ? ` · 含 ${danglingCount} 个悬空镜像` : ''}）`;
+    }
     if (filtered.length === 0) {
       listEl.innerHTML = '<div class="aspire-empty">未找到匹配的本地 Docker 镜像。</div>';
       return;
@@ -1806,6 +1825,7 @@
     document.getElementById('aspire-images-modal').style.display = 'none';
   });
   document.getElementById('images-modal-search').addEventListener('input', renderImagesModalList);
+  document.getElementById('images-modal-sort')?.addEventListener('change', renderImagesModalList);
 
   // Managed Docker Containers Overview Modal
   let cachedManagedContainers = [];

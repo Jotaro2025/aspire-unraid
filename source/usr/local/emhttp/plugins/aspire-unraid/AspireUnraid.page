@@ -1479,7 +1479,14 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
         </div>
       </div>
       <div style="padding:14px 16px;display:flex;flex-direction:column;gap:10px;max-height:70vh;overflow:auto;">
-        <input type="text" id="images-modal-search" class="aspire-search-input" style="width:100%;" placeholder="筛选镜像名称或标签...">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <input type="text" id="images-modal-search" class="aspire-search-input" style="flex:1;min-width:180px;" placeholder="筛选镜像名称或标签...">
+          <select id="images-modal-sort" class="aspire-select-compact" title="排序方式">
+            <option value="size">按体积降序</option>
+            <option value="name">按名称 A-Z</option>
+          </select>
+        </div>
+        <div id="images-modal-summary" class="aspire-muted" style="font-size:12px;"></div>
         <div id="images-modal-list" class="aspire-sdk-list"></div>
       </div>
     </div>
