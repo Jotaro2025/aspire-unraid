@@ -1540,7 +1540,11 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
             </div>
             <div class="aspire-field">
               <label>机密值（通过 <code>--envvar</code> 安全写入，不经命令行参数）</label>
-              <input type="password" id="secret-val-input" placeholder="输入机密值（删除时可留空）">
+              <div class="aspire-token-row">
+                <input type="password" id="secret-val-input" placeholder="输入机密值（删除时可留空）">
+                <button type="button" class="aspire-btn aspire-btn-secondary aspire-btn-sm" id="btn-toggle-secret-val" title="切换显示/隐藏机密值">显隐</button>
+                <button type="button" class="aspire-btn aspire-btn-secondary aspire-btn-sm" id="btn-gen-secret-val" title="生成 24 位强随机密钥">随机</button>
+              </div>
             </div>
           </div>
           <div style="display:flex;justify-content:flex-end;gap:8px;">

@@ -1664,6 +1664,21 @@
     });
   });
 
+  document.getElementById('btn-toggle-secret-val')?.addEventListener('click', () => {
+    const inp = document.getElementById('secret-val-input');
+    if (inp) inp.type = inp.type === 'password' ? 'text' : 'password';
+  });
+  document.getElementById('btn-gen-secret-val')?.addEventListener('click', () => {
+    const inp = document.getElementById('secret-val-input');
+    if (!inp) return;
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789-_';
+    const arr = new Uint8Array(24);
+    (window.crypto || window.msCrypto).getRandomValues(arr);
+    inp.value = Array.from(arr, (b) => chars[b % chars.length]).join('');
+    inp.type = 'text';
+    showAlert('已生成 24 位高强度随机机密值', 'info');
+  });
+
   document.getElementById('btn-hub-validate')?.addEventListener('click', (e) => {
     withBusy(e.currentTarget, '预检中...', async () => {
       try {
