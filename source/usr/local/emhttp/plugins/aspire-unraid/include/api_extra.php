@@ -862,6 +862,26 @@ function aspire_handle_extra_action(string $action, array $input, array $cfg, st
             json_response(['ok' => true, 'log' => $out ?: '(开机自启日志为空)']);
         }
 
+        case 'inspect_effective_env': {
+            $cmd = 'bash -c ' . escapeshellarg('source /usr/local/emhttp/plugins/aspire-unraid/scripts/env.sh && env | grep -E "^(APPDATA_DIR|PROJECTS_DIR|DOTNET_|NUGET_|ASPIRE_|DASHBOARD_|HTTP_PROXY|HTTPS_PROXY|NO_PROXY|http_proxy|https_proxy|no_proxy|GIT_|GH_CONFIG_DIR|PATH)=" | sort');
+            $lines = [];
+            @exec($cmd . ' 2>/dev/null', $lines);
+            $sanitized = [];
+            foreach ($lines as $l) {
+                if (preg_match('/^([^=]+)=(.*)$/', $l, $m)) {
+                    $k = $m[1];
+                    $v = $m[2];
+                    if (preg_match('/TOKEN|SECRET|PASSWORD|KEY/i', $k)) {
+                        $v = '***REDACTED***';
+                    } else {
+                        $v = preg_replace('/(https?:\/\/[^:\/\s]+):([^@\/\s]+)@/i', '$1:***@', $v);
+                    }
+                    $sanitized[] = "{$k}={$v}";
+                }
+            }
+            json_response(['ok' => true, 'output' => implode("\n", $sanitized) ?: '(未读取到环境变量)']);
+        }
+
         case 'backup_project_data':
         case 'restore_project_data':
         case 'list_project_backups':

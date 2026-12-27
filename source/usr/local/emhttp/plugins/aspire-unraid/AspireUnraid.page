@@ -778,6 +778,7 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
         <div class="aspire-actions" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
           <button type="submit" class="aspire-btn aspire-btn-primary">保存配置到 U 盘</button>
           <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-edit-global-env">全局共享环境变量库</button>
+          <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-inspect-effective-env" title="查看 scripts/env.sh 解析后的实际运行环境变量（密钥与代理密码已自动脱敏）">检视生效环境变量</button>
           <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-export-backup">导出配置与项目清单 (JSON 备份)</button>
           <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;cursor:pointer;">
             <input type="checkbox" id="chk-export-redact"> 脱敏导出（隐藏密钥与环境变量值）

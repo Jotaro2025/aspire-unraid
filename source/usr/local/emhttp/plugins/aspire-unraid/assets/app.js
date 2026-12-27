@@ -2069,6 +2069,16 @@ server {
       showAlert('读取开机自启日志失败: ' + err.message, 'error');
     }
   });
+  document.getElementById('btn-inspect-effective-env')?.addEventListener('click', (e) => {
+    withBusy(e.currentTarget, '读取中...', async () => {
+      try {
+        const res = await apiCall('inspect_effective_env');
+        openLogModal('实际生效运行环境变量 (scripts/env.sh · 已脱敏)', res.output || '');
+      } catch (err) {
+        showAlert('读取生效环境变量失败: ' + err.message, 'error');
+      }
+    });
+  });
 
   // Clickable KPI Strip Quick Navigation
   document.getElementById('kpi-card-hub')?.addEventListener('click', () => {
