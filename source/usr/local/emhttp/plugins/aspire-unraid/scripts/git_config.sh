@@ -263,10 +263,36 @@ cmd_del_cred() {
     cmd_list_creds
 }
 
+cmd_test_ssh() {
+    ensure_directories
+    local host="${1:-github.com}"
+    if [[ ! "${host}" =~ ^[a-zA-Z0-9._-]+$ ]]; then
+        echo '{"ok":false,"error":"Host 格式不合法。"}'
+        exit 1
+    fi
+    local key_path="${GIT_SSH_DIR}/id_ed25519"
+    if [ ! -f "${key_path}" ]; then
+        echo '{"ok":false,"error":"尚未生成插件专用 SSH 密钥，请先点击「生成 SSH 密钥」。"}'
+        exit 1
+    fi
+    if ! command -v ssh >/dev/null 2>&1; then
+        echo '{"ok":false,"error":"宿主机未安装 ssh 客户端。"}'
+        exit 1
+    fi
+    local out rc=0
+    out="$(ssh -T -i "${key_path}" -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="${GIT_SSH_DIR}/known_hosts" -o BatchMode=yes -o ConnectTimeout=8 "git@${host}" 2>&1)" || rc=$?
+    local auth="false"
+    if [ "${rc}" -eq 0 ] || printf '%s' "${out}" | grep -qiE "successfully authenticated|welcome to gitlab|hi [a-zA-Z0-9_-]+!"; then
+        auth="true"
+    fi
+    echo "{\"ok\":true,\"host\":\"$(json_escape "${host}")\",\"authenticated\":${auth},\"exit_code\":${rc},\"output\":\"$(json_escape "${out}")\"}"
+}
+
 case "${ACTION}" in
     get)         cmd_get ;;
     set)         cmd_set "$@" ;;
     gen-ssh)     cmd_gen_ssh "$@" ;;
+    test-ssh)    cmd_test_ssh "$@" ;;
     clear-creds) cmd_clear_creds ;;
     list-creds)  cmd_list_creds ;;
     add-cred)    cmd_add_cred "$@" ;;

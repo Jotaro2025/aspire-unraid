@@ -120,6 +120,12 @@ switch ($action) {
         json_response($res);
     }
 
+    case 'test_ssh_connection': {
+        $sshHost = trim((string)($input['host'] ?? 'github.com')) ?: 'github.com';
+        $res = aspire_run_script('git_config.sh', ['test-ssh', $sshHost]);
+        json_response($res, !empty($res['ok']) ? 200 : 400);
+    }
+
     case 'clear_git_credentials': {
         $res = aspire_run_script('git_config.sh', ['clear-creds']);
         json_response($res);

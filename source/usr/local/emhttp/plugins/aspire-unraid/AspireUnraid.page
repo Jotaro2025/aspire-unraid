@@ -537,10 +537,12 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
           <label>密钥备注 (Comment)</label>
           <input type="text" id="git-ssh-comment" value="aspire-unraid" placeholder="aspire-unraid@nas">
         </div>
-        <div class="aspire-actions" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+        <div class="aspire-actions" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px;">
           <button type="button" class="aspire-btn aspire-btn-primary" id="btn-gen-ssh">生成 SSH 密钥</button>
           <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-copy-ssh">复制公钥</button>
+          <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-test-ssh" title="使用插件隔离私钥执行 ssh -T git@github.com 验证授权状态">测试 GitHub SSH</button>
         </div>
+        <div id="ssh-test-result" class="aspire-muted" style="margin-top:8px;font-size:12px;"></div>
       </div>
     </div>
 

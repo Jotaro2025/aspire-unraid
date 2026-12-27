@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.27.73">
+<!ENTITY version     "2026.12.27.74">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "bfff71b2bc669494c1eb301a3b50649d">
+<!ENTITY pkgMD5      "a0b87e4439f9d24753c9295204305030">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,8 @@
         icon="code">
 
 <CHANGES>
+###2026.12.27.74
+- Added one-click "测试 GitHub SSH" (`test_ssh_connection` / `git_config.sh test-ssh`) in the Git and SSH Credentials tab to verify plugin-isolated `ed25519` key authentication against `git@github.com`.
 ###2026.12.27.73
 - Added one-click multi-stage Dockerfile starter templates (`.NET 10`, `Python (uv)`, `Node 22`, `Go 1.24`) inside the Project File Editor modal when editing a `Dockerfile`.
 ###2026.12.27.72

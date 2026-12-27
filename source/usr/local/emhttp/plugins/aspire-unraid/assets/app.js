@@ -3963,6 +3963,25 @@ server {
     }
   });
 
+  document.getElementById('btn-test-ssh')?.addEventListener('click', (e) => {
+    const outEl = document.getElementById('ssh-test-result');
+    withBusy(e.currentTarget, '测试中...', async () => {
+      try {
+        const res = await apiCall('test_ssh_connection', { host: 'github.com' });
+        const msg = (res.output || '').trim() || `exit ${res.exit_code}`;
+        if (outEl) {
+          outEl.innerHTML = res.authenticated
+            ? `<span style="color:#22c55e;font-weight:600;">✓ SSH 认证成功：</span>${escapeHtml(msg)}`
+            : `<span style="color:#f87171;font-weight:600;">✗ SSH 未通过认证：</span>${escapeHtml(msg)}`;
+        }
+        showAlert(res.authenticated ? 'GitHub SSH 连通性与认证测试通过！' : 'GitHub SSH 认证未通过，请确认公钥已添加到 GitHub 账号', res.authenticated ? 'success' : 'error');
+      } catch (err) {
+        if (outEl) outEl.textContent = '测试失败: ' + err.message;
+        showAlert('SSH 测试失败: ' + err.message, 'error');
+      }
+    });
+  });
+
   document.getElementById('btn-clear-git-creds').addEventListener('click', async () => {
     if (!(await showConfirmModal('清空 Git 凭据', '确定清空插件隔离目录中保存的所有 HTTPS 凭据吗？', '确认清空'))) return;
     try {
