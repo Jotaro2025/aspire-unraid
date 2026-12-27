@@ -1275,6 +1275,23 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
     </div>
   </div>
 
+  <!-- PROJECT DATA BACKUP MODAL -->
+  <div id="aspire-backup-modal" class="aspire-modal" style="display:none;">
+    <div class="aspire-modal-content" style="width:min(680px,96vw);">
+      <div class="aspire-modal-header">
+        <h4 id="backup-modal-title">项目数据目录备份 (APP_DATA_DIR)</h4>
+        <button type="button" class="aspire-btn aspire-btn-sm" id="btn-close-backup-modal">关闭</button>
+      </div>
+      <div style="padding:14px 16px;display:flex;flex-direction:column;gap:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+          <span id="backup-modal-dir" class="aspire-muted" style="font-family:monospace;"></span>
+          <button type="button" class="aspire-btn aspire-btn-primary" id="btn-create-data-backup">立即打包备份 (.tar.gz)</button>
+        </div>
+        <div id="backup-modal-list" class="aspire-sdk-list" style="max-height:340px;overflow:auto;"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- GITHUB DEVICE OAUTH MODAL -->
   <div id="aspire-gh-modal" class="aspire-modal" style="display:none;">
     <div class="aspire-modal-content" style="width:min(480px,95vw);">

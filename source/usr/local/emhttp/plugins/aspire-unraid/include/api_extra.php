@@ -669,6 +669,70 @@ function aspire_handle_extra_action(string $action, array $input, array $cfg, st
             json_response(['ok' => true, 'log' => $out ?: '(巡检日志为空)']);
         }
 
+        case 'backup_project_data':
+        case 'list_project_backups':
+        case 'delete_project_backup':
+        case 'download_project_backup': {
+            $backupDir = rtrim($cfg['APPDATA_DIR'], '/') . '/backups';
+            if ($action === 'download_project_backup') {
+                $fname = basename(trim((string)($input['file'] ?? ($_GET['file'] ?? ''))));
+                if ($fname === '' || !preg_match('/^[a-zA-Z0-9._-]+\.tar\.gz$/', $fname)) {
+                    json_response(['ok' => false, 'error' => '无效的备份文件名。'], 400);
+                }
+                $full = $backupDir . '/' . $fname;
+                if (!is_file($full)) {
+                    json_response(['ok' => false, 'error' => '备份文件不存在。'], 404);
+                }
+                header('Content-Type: application/gzip');
+                header('Content-Disposition: attachment; filename="' . $fname . '"');
+                header('Content-Length: ' . filesize($full));
+                readfile($full);
+                exit;
+            }
+            if ($action === 'delete_project_backup') {
+                $fname = basename(trim((string)($input['file'] ?? '')));
+                if ($fname === '' || !preg_match('/^[a-zA-Z0-9._-]+\.tar\.gz$/', $fname)) {
+                    json_response(['ok' => false, 'error' => '无效的备份文件名。'], 400);
+                }
+                $full = $backupDir . '/' . $fname;
+                if (is_file($full)) @unlink($full);
+                json_response(['ok' => true, 'deleted' => $fname]);
+            }
+            $id = (string)($input['id'] ?? '');
+            $projects = aspire_load_projects();
+            $target = null;
+            foreach ($projects as $p) {
+                if ($p['id'] === $id) { $target = $p; break; }
+            }
+            if ($target === null) {
+                json_response(['ok' => false, 'error' => 'Project not found.'], 404);
+            }
+            $safeName = preg_replace('/[^a-zA-Z0-9._-]+/', '_', (string)($target['name'] ?? 'app')) ?: 'app';
+            if ($action === 'backup_project_data') {
+                $dataDir = aspire_project_data_dir($target, $cfg);
+                $res = aspire_run_script('project.sh', ['backup-data', $safeName, $dataDir]);
+                json_response($res, !empty($res['ok']) ? 200 : 500);
+            }
+            $list = [];
+            if (is_dir($backupDir)) {
+                $prefix = $safeName . '-';
+                foreach ((@scandir($backupDir) ?: []) as $f) {
+                    if (strpos($f, $prefix) !== 0 || substr($f, -7) !== '.tar.gz') continue;
+                    $full = $backupDir . '/' . $f;
+                    if (!is_file($full)) continue;
+                    $szBytes = (int)@filesize($full);
+                    $szStr = $szBytes >= 1048576 ? (round($szBytes / 1048576, 1) . ' MB') : (round($szBytes / 1024, 1) . ' KB');
+                    $list[] = [
+                        'file' => $f,
+                        'size' => $szStr,
+                        'mtime' => date('Y-m-d H:i:s', (int)@filemtime($full)),
+                    ];
+                }
+                usort($list, fn($a, $b) => strcmp($b['file'], $a['file']));
+            }
+            json_response(['ok' => true, 'backups' => $list, 'backup_dir' => $backupDir]);
+        }
+
         default:
             return false;
     }

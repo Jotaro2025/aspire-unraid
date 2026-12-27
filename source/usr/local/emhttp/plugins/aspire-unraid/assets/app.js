@@ -1208,6 +1208,76 @@
     });
   });
 
+  // Per-project Data Backup Modal (APP_DATA_DIR -> .tar.gz)
+  let activeBackupProj = null;
+  async function loadProjectBackups() {
+    if (!activeBackupProj) return;
+    const listEl = document.getElementById('backup-modal-list');
+    listEl.innerHTML = '<div class="aspire-empty">正在读取备份列表...</div>';
+    try {
+      const res = await apiCall('list_project_backups', { id: activeBackupProj.id });
+      document.getElementById('backup-modal-dir').textContent = '备份位置: ' + (res.backup_dir || '');
+      const items = res.backups || [];
+      if (items.length === 0) {
+        listEl.innerHTML = '<div class="aspire-empty">暂无该项目的历史数据备份。点击右上角「立即打包备份」创建快照。</div>';
+        return;
+      }
+      listEl.innerHTML = items
+        .map(
+          (b) => `
+          <div class="aspire-sdk-item">
+            <div>
+              <code>${escapeHtml(b.file)}</code>
+              <span class="aspire-muted"> · ${escapeHtml(b.size)} · ${escapeHtml(b.mtime)}</span>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <a href="${API_URL}?action=download_project_backup&file=${encodeURIComponent(b.file)}" class="aspire-btn aspire-btn-sm aspire-btn-success">下载</a>
+              <button type="button" class="aspire-btn aspire-btn-sm aspire-btn-danger btn-del-backup" data-file="${escapeHtml(b.file)}">删除</button>
+            </div>
+          </div>
+        `
+        )
+        .join('');
+      listEl.querySelectorAll('.btn-del-backup').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const f = btn.dataset.file;
+          if (!(await showConfirmModal('删除数据备份', `确认删除备份文件 ${f} 吗？`, '确认删除'))) return;
+          try {
+            await apiCall('delete_project_backup', { file: f });
+            showAlert(`已删除备份 ${f}`, 'success');
+            loadProjectBackups();
+          } catch (e) {
+            showAlert('删除备份失败: ' + e.message, 'error');
+          }
+        });
+      });
+    } catch (e) {
+      listEl.innerHTML = `<div class="aspire-empty">加载备份失败: ${escapeHtml(e.message)}</div>`;
+    }
+  }
+  function openBackupModal(proj) {
+    activeBackupProj = proj;
+    document.getElementById('backup-modal-title').textContent = `数据备份 — ${proj.name}`;
+    document.getElementById('aspire-backup-modal').style.display = 'flex';
+    loadProjectBackups();
+  }
+  document.getElementById('btn-close-backup-modal').addEventListener('click', () => {
+    document.getElementById('aspire-backup-modal').style.display = 'none';
+    activeBackupProj = null;
+  });
+  document.getElementById('btn-create-data-backup').addEventListener('click', (e) => {
+    if (!activeBackupProj) return;
+    withBusy(e.currentTarget, '打包中...', async () => {
+      try {
+        const res = await apiCall('backup_project_data', { id: activeBackupProj.id });
+        showAlert(`数据备份成功：${res.file} (${res.size})`, 'success');
+        loadProjectBackups();
+      } catch (err) {
+        showAlert('数据备份失败: ' + err.message, 'error');
+      }
+    });
+  });
+
   // Reverse Proxy Config Snippet Generator (Nginx / Caddy)
   function renderProxySnippet() {
     const domain = (document.getElementById('proxy-snippet-domain').value || 'app.example.com').trim();
@@ -2090,6 +2160,7 @@ server {
                   ${!isDockerHub ? `<button type="button" class="aspire-btn aspire-btn-sm btn-toggle-proxy">${p.disable_proxy ? '直绑' : '代理'}</button>` : ''}
                   ${p.path ? `<button type="button" class="aspire-btn aspire-btn-sm btn-redetect" title="重新扫描目录结构">重检</button>` : ''}
                   <button type="button" class="aspire-btn aspire-btn-sm btn-duplicate" title="复制一份配置并自动分配新端口与独立数据目录">克隆实例</button>
+                  <button type="button" class="aspire-btn aspire-btn-sm btn-data-backup" title="打包备份 APP_DATA_DIR 持久化数据">数据备份</button>
                   <button type="button" class="aspire-btn aspire-btn-sm btn-notes">备注</button>
                   <button type="button" class="aspire-btn aspire-btn-sm aspire-btn-danger btn-delete">移除</button>
                 </div>
@@ -2173,6 +2244,7 @@ server {
                   ${!isCompose ? `<button type="button" class="aspire-btn aspire-btn-sm btn-edit-key">端口/密钥</button>` : ''}
                   <button type="button" class="aspire-btn aspire-btn-sm btn-toggle-autostart">${p.auto_start ? '自启: 开' : '自启: 关'}</button>
                   ${p.path ? `<button type="button" class="aspire-btn aspire-btn-sm btn-redetect" title="重新扫描目录结构">重检</button>` : ''}
+                  <button type="button" class="aspire-btn aspire-btn-sm btn-data-backup" title="打包备份 APP_DATA_DIR 持久化数据">数据备份</button>
                   <button type="button" class="aspire-btn aspire-btn-sm btn-notes">备注</button>
                   <button type="button" class="aspire-btn aspire-btn-sm aspire-btn-danger btn-delete">移除</button>
                 </div>
@@ -2242,6 +2314,7 @@ server {
         );
 
         bind('.btn-env', () => openEnvModal(proj));
+        bind('.btn-data-backup', () => openBackupModal(proj));
         bind('.btn-proxy-snippet', (_, btn) => openProxySnippetModal(proj.name, btn.dataset.upstream || proj.dashboard_url || ''));
         bind('.btn-pin', async () => {
           const nextPin = !proj.pinned;

@@ -1172,6 +1172,32 @@ cmd_git_log() {
     echo "{\"ok\":true,\"log\":\"$(json_escape "${raw}")\"}"
 }
 
+cmd_backup_data() {
+    local safe_name="${1:-app}"
+    local data_dir="${2:-}"
+    if [[ "${data_dir}" != /mnt/* ]] || [ ! -d "${data_dir}" ]; then
+        echo '{"ok":false,"error":"数据目录不存在或不在 /mnt/ 下。"}'
+        exit 1
+    fi
+    safe_name="$(printf '%s' "${safe_name}" | sed -E 's/[^a-zA-Z0-9._-]+/_/g')"
+    [ -z "${safe_name}" ] && safe_name="app"
+    local backup_dir="${APPDATA_DIR}/backups"
+    mkdir -p "${backup_dir}" 2>/dev/null || true
+    local ts fname dest
+    ts="$(date +%Y%m%d-%H%M%S)"
+    fname="${safe_name}-${ts}.tar.gz"
+    dest="${backup_dir}/${fname}"
+    if tar -czf "${dest}" -C "$(dirname "${data_dir}")" "$(basename "${data_dir}")" 2>/dev/null; then
+        local sz
+        sz="$(du -sh "${dest}" 2>/dev/null | awk '{print $1}' || echo '?')"
+        echo "{\"ok\":true,\"file\":\"$(json_escape "${fname}")\",\"path\":\"$(json_escape "${dest}")\",\"size\":\"$(json_escape "${sz}")\"}"
+    else
+        rm -f "${dest}" 2>/dev/null || true
+        echo '{"ok":false,"error":"打包数据目录失败（可能磁盘空间不足或权限受限）。"}'
+        exit 1
+    fi
+}
+
 cmd_container_inspect() {
     local cname="${1:-}"
     if [ -z "${cname}" ] || [[ ! "${cname}" =~ ^[a-zA-Z0-9._-]+$ ]]; then
@@ -1324,6 +1350,7 @@ case "${ACTION}" in
     git-stash)               cmd_git_stash "$@" ;;
     git-log)                 cmd_git_log "$@" ;;
     container-inspect)       cmd_container_inspect "$@" ;;
+    backup-data)             cmd_backup_data "$@" ;;
     image-meta)              cmd_image_meta "$@" ;;
     *)
         echo "{\"ok\":false,\"error\":\"Unknown project action: $(json_escape "${ACTION}")\"}"
