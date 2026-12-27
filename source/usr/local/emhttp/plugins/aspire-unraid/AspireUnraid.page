@@ -88,6 +88,7 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
         <button type="button" class="aspire-btn aspire-btn-danger" id="btn-hub-stop" style="display:none;">停止 Hub</button>
         <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-hub-restart">同步编排并重载</button>
         <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-hub-inspect">查看 apphost.cs</button>
+        <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-hub-custom">自定义 C# 片段</button>
         <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-hub-logs">Hub 日志</button>
       </div>
       <div class="aspire-card-header" style="margin-top:4px;padding-top:10px;border-top:1px solid rgba(128,128,128,0.2);gap:10px;flex-wrap:wrap;">
@@ -305,7 +306,8 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
         <button type="button" class="aspire-btn aspire-btn-secondary aspire-btn-sm" id="btn-scan-projects-dir">扫描 PROJECTS_DIR 自动发现未登记项目</button>
       </div>
       <form id="form-import" class="aspire-form aspire-inline-form">
-        <input type="text" name="local_path" placeholder="/mnt/user/appdata/aspire-unraid/projects/existing-app" required>
+        <input type="text" id="import-local-path" name="local_path" placeholder="/mnt/user/appdata/aspire-unraid/projects/existing-app" required>
+        <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-browse-import-dir">浏览...</button>
         <input type="text" name="name" placeholder="显示名称 (可选)">
         <button type="submit" class="aspire-btn aspire-btn-secondary">扫描并导入</button>
       </form>
@@ -330,9 +332,13 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
         <p id="tc-git-status" class="aspire-status-text">检测中...</p>
         <p id="tc-docker-status" class="aspire-muted" style="font-size:12px;"></p>
         <p id="tc-docker-disk" class="aspire-muted" style="font-size:11.5px;margin-top:4px;"></p>
+        <p id="tc-cache-disk" class="aspire-muted" style="font-size:11.5px;margin-top:4px;"></p>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
           <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-install-git">安装 Git (Slackware)</button>
           <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-docker-prune" style="display:none;">清理悬空镜像与缓存</button>
+          <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-clean-logs">清理日志</button>
+          <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-clean-nuget">清理 NuGet 缓存</button>
+          <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-edit-nuget">编辑 NuGet.Config</button>
         </div>
       </div>
     </div>
@@ -653,12 +659,27 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
         <div class="aspire-field aspire-checkbox">
           <label>
             <input type="checkbox" name="AUTO_START_PROJECTS" id="cfg-autostart" <?= $cfg['AUTO_START_PROJECTS'] === 'true' ? 'checked' : '' ?>>
-            Unraid 阵列启动时自动启动统一 Hub 及标记为「自启」的独立项目
+            Unraid 阵列启动时自动启动标记为「自启」的独立项目（总开关）
           </label>
         </div>
-        <div class="aspire-actions" style="display:flex;gap:8px;flex-wrap:wrap;">
+        <div class="aspire-field aspire-checkbox">
+          <label>
+            <input type="checkbox" name="AUTO_START_HUB" id="cfg-autostart-hub" <?= ($cfg['AUTO_START_HUB'] ?? 'true') === 'true' ? 'checked' : '' ?>>
+            阵列自启时同时启动「一类 · 统一 Aspire Hub」
+          </label>
+        </div>
+        <div class="aspire-field aspire-checkbox">
+          <label>
+            <input type="checkbox" name="UNRAID_NOTIFY_ENABLED" id="cfg-unraid-notify" <?= ($cfg['UNRAID_NOTIFY_ENABLED'] ?? 'false') === 'true' ? 'checked' : '' ?>>
+            启用 Unraid 系统通知（阵列自启完成、后台构建失败、检测到插件新版本时推送）
+          </label>
+        </div>
+        <div class="aspire-actions" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
           <button type="submit" class="aspire-btn aspire-btn-primary">保存配置到 U 盘</button>
           <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-export-backup">导出配置与项目清单 (JSON 备份)</button>
+          <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;cursor:pointer;">
+            <input type="checkbox" id="chk-export-redact"> 脱敏导出（隐藏密钥与环境变量值）
+          </label>
           <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-import-backup">导入恢复备份 (JSON)</button>
           <input type="file" id="input-import-backup" accept=".json,application/json" style="display:none;">
         </div>
@@ -797,6 +818,7 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
       </div>
       <div style="padding:16px;">
         <p id="delete-modal-desc" style="margin:0 0 12px 0;font-size:13px;line-height:1.6;"></p>
+        <div id="delete-modal-dependents" style="display:none;margin-bottom:12px;padding:8px 10px;border-radius:6px;background:rgba(234,179,8,0.14);border:1px solid rgba(234,179,8,0.4);font-size:12.5px;"></div>
         <div class="aspire-field aspire-checkbox" style="margin-bottom:10px;">
           <label>
             <input type="checkbox" id="delete-modal-files">
@@ -920,9 +942,28 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
           <input type="text" id="docker-modal-args" placeholder="例如 --gpus all --shm-size 2g 或 --device /dev/dri:/dev/dri">
           <div class="aspire-preset-row">
             <span class="aspire-muted">快捷追加：</span>
-            <button type="button" class="aspire-btn aspire-btn-sm btn-docker-arg-chip" data-arg="--gpus all">NVIDIA GPU (--gpus all)</button>
-            <button type="button" class="aspire-btn aspire-btn-sm btn-docker-arg-chip" data-arg="--device /dev/dri:/dev/dri">Intel 核显 (/dev/dri)</button>
+            <button type="button" class="aspire-btn aspire-btn-sm btn-docker-arg-chip" data-arg="--gpus all">NVIDIA GPU</button>
+            <button type="button" class="aspire-btn aspire-btn-sm btn-docker-arg-chip" data-arg="--device /dev/dri:/dev/dri">Intel 核显</button>
             <button type="button" class="aspire-btn aspire-btn-sm btn-docker-arg-chip" data-arg="--shm-size 2g">共享内存 2G</button>
+            <button type="button" class="aspire-btn aspire-btn-sm btn-docker-arg-chip" data-arg="--restart unless-stopped">异常自动重启</button>
+            <button type="button" class="aspire-btn aspire-btn-sm btn-docker-arg-chip" data-arg="--memory 2g">限制内存 2G</button>
+            <button type="button" class="aspire-btn aspire-btn-sm btn-docker-arg-chip" data-arg="--cpus 2">限制 2 核</button>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;margin-top:8px;">
+            <select id="docker-modal-network-select" style="flex:1;padding:5px 8px;">
+              <option value="">-- 追加 Unraid Docker 网络 (--network) --</option>
+            </select>
+            <button type="button" class="aspire-btn aspire-btn-secondary aspire-btn-sm" id="btn-append-docker-net">追加网络参数</button>
+          </div>
+        </div>
+        <div class="aspire-field-row" style="margin-bottom:12px;">
+          <div class="aspire-field">
+            <label>HTTP 健康检查路径 (<code>WithHttpHealthCheck</code>，可选)</label>
+            <input type="text" id="docker-modal-health" placeholder="例如 /health 或 /api/health">
+          </div>
+          <div class="aspire-field">
+            <label>Unraid Docker 图标 URL (<code>net.unraid.docker.icon</code>，可选)</label>
+            <input type="text" id="docker-modal-icon" placeholder="https://.../icon.png">
           </div>
         </div>
         <div class="aspire-field aspire-checkbox" style="margin-bottom:14px;">
@@ -978,6 +1019,100 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
         <div style="display:flex;justify-content:flex-end;gap:8px;">
           <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-cancel-refs">取消</button>
           <button type="button" class="aspire-btn aspire-btn-primary" id="btn-save-refs">保存依赖关系</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- HUB CUSTOM COMMAND & HEALTH CHECK MODAL -->
+  <div id="aspire-hub-cmd-modal" class="aspire-modal" style="display:none;">
+    <div class="aspire-modal-content" style="width:min(580px,95vw);">
+      <div class="aspire-modal-header">
+        <h4 id="hub-cmd-modal-title">启动命令与健康检查</h4>
+        <button type="button" class="aspire-btn aspire-btn-sm" id="btn-close-hub-cmd-modal">关闭</button>
+      </div>
+      <form id="form-hub-cmd" class="aspire-form" style="padding:16px;">
+        <p class="aspire-muted" style="margin-top:0;">
+          留空启动命令则沿用默认探测方式（.NET <code>AddDotnetProject</code> / Node <code>npm</code> / Python <code>python3</code> / Go）。填入后将使用 <code>AddExecutable</code> 运行（如 <code>uv</code>、<code>uvicorn</code>、<code>pnpm</code>、<code>bun</code>）。
+        </p>
+        <div class="aspire-field">
+          <label>自定义启动命令 (Command，可选)</label>
+          <input type="text" id="hub-cmd-command" placeholder="例如 uv / uvicorn / pnpm / bun / python3">
+        </div>
+        <div class="aspire-field">
+          <label>命令行参数 (Args，支持引号，可选)</label>
+          <input type="text" id="hub-cmd-args" placeholder="例如 run uvicorn app:app --host 0.0.0.0 --port 8000">
+        </div>
+        <div class="aspire-field">
+          <label>工作子目录 (WorkDir，留空默认项目根目录)</label>
+          <input type="text" id="hub-cmd-workdir" placeholder="/mnt/user/appdata/...">
+        </div>
+        <div class="aspire-field">
+          <label>HTTP 健康检查路径 (<code>WithHttpHealthCheck</code>，可选)</label>
+          <input type="text" id="hub-cmd-health" placeholder="例如 /health 或 /ready">
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+          <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-cancel-hub-cmd">取消</button>
+          <button type="submit" class="aspire-btn aspire-btn-primary">保存配置</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- DIRECTORY PATH PICKER MODAL -->
+  <div id="aspire-dir-modal" class="aspire-modal" style="display:none;">
+    <div class="aspire-modal-content" style="width:min(620px,95vw);">
+      <div class="aspire-modal-header">
+        <h4>选择 Unraid 目录 (<code>/mnt/...</code>)</h4>
+        <button type="button" class="aspire-btn aspire-btn-sm" id="btn-close-dir-modal">关闭</button>
+      </div>
+      <div style="padding:14px 16px;display:flex;flex-direction:column;gap:10px;">
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button type="button" class="aspire-btn aspire-btn-secondary aspire-btn-sm" id="btn-dir-up">↑ 上一级</button>
+          <code id="dir-current-path" style="flex:1;overflow:hidden;text-overflow:ellipsis;">/mnt/user</code>
+          <button type="button" class="aspire-btn aspire-btn-primary aspire-btn-sm" id="btn-dir-select-current">选中当前目录</button>
+        </div>
+        <div id="dir-browser-list" style="max-height:320px;overflow:auto;display:flex;flex-direction:column;gap:4px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- NUGET.CONFIG EDITOR MODAL -->
+  <div id="aspire-nuget-modal" class="aspire-modal" style="display:none;">
+    <div class="aspire-modal-content" style="width:min(760px,95vw);">
+      <div class="aspire-modal-header">
+        <h4>隔离 <code>NuGet.Config</code> 源配置</h4>
+        <button type="button" class="aspire-btn aspire-btn-sm" id="btn-close-nuget-modal">关闭</button>
+      </div>
+      <div style="padding:14px 16px;display:flex;flex-direction:column;gap:10px;">
+        <div id="nuget-config-path" class="aspire-muted" style="font-family:monospace;"></div>
+        <div class="aspire-preset-row">
+          <span class="aspire-muted">快捷源预设：</span>
+          <button type="button" class="aspire-btn aspire-btn-sm btn-nuget-preset" data-preset="official">官方 nuget.org</button>
+          <button type="button" class="aspire-btn aspire-btn-sm btn-nuget-preset" data-preset="huawei">华为云镜像</button>
+          <button type="button" class="aspire-btn aspire-btn-sm btn-nuget-preset" data-preset="tencent">腾讯云镜像</button>
+        </div>
+        <textarea id="nuget-config-content" class="aspire-textarea" rows="12" spellcheck="false"></textarea>
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-cancel-nuget">取消</button>
+          <button type="button" class="aspire-btn aspire-btn-primary" id="btn-save-nuget">保存 NuGet.Config</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- COMPOSE SINGLE SERVICE ACTION MODAL -->
+  <div id="aspire-compose-svc-modal" class="aspire-modal" style="display:none;">
+    <div class="aspire-modal-content" style="width:min(440px,95vw);">
+      <div class="aspire-modal-header">
+        <h4 id="compose-svc-modal-title">Compose 服务操作</h4>
+        <button type="button" class="aspire-btn aspire-btn-sm" id="btn-close-compose-svc-modal">关闭</button>
+      </div>
+      <div style="padding:16px;">
+        <p id="compose-svc-modal-desc" class="aspire-muted" style="margin:0 0 14px 0;"></p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+          <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-compose-svc-logs">查看服务日志</button>
+          <button type="button" class="aspire-btn aspire-btn-primary" id="btn-compose-svc-restart">单独重启该服务</button>
         </div>
       </div>
     </div>

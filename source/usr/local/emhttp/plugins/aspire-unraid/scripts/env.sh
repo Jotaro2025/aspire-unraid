@@ -28,6 +28,8 @@ TELEMETRY_MAX_METRICS_COUNT="50000"
 ASPIRE_TELEMETRY_OPTOUT="true"
 ASPIRE_LOCALE_OVERRIDE=""
 AUTO_START_PROJECTS="false"
+AUTO_START_HUB="true"
+UNRAID_NOTIFY_ENABLED="false"
 PROXY_ENABLED="false"
 HTTP_PROXY_URL=""
 HTTPS_PROXY_URL=""
@@ -47,6 +49,7 @@ DOTNET_INSTALL_DIR="${DOTNETUP_DATA_DIR}/dotnetup/dotnet"
 ASPIRE_HOME_DIR="${TOOLCHAIN_DIR}/aspire"
 NUGET_CACHE_DIR="${TOOLCHAIN_DIR}/nuget/packages"
 DOTNET_CLI_HOME_DIR="${TOOLCHAIN_DIR}/dotnet_home"
+NUGET_CONFIG_FILE="${DOTNET_CLI_HOME_DIR}/.nuget/NuGet/NuGet.Config"
 LOGS_DIR="${APPDATA_DIR}/logs"
 DATA_DIR="${APPDATA_DIR}/data"
 HUB_DIR="${APPDATA_DIR}/hub"
@@ -136,4 +139,16 @@ ensure_directories() {
 
 is_array_started() {
     [ -d "/mnt/user" ] && mountpoint -q /mnt/user 2>/dev/null || [ -d "/mnt/user/appdata" ]
+}
+
+rotate_log_if_large() {
+    local f="$1"
+    local max_bytes="${2:-10485760}"
+    if [ -f "${f}" ]; then
+        local sz
+        sz="$(wc -c < "${f}" 2>/dev/null || echo 0)"
+        if [ "${sz:-0}" -gt "${max_bytes}" ]; then
+            mv -f "${f}" "${f}.1" 2>/dev/null || : > "${f}"
+        fi
+    fi
 }

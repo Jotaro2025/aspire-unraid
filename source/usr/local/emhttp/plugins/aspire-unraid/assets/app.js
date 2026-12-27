@@ -9,14 +9,63 @@
   let cachedProjects = [];
   let currentLogRefreshFn = null;
   let logAutoRefreshTimer = null;
+  let asyncTaskPollTimer = null;
 
   function stopLogAutoRefresh() {
     if (logAutoRefreshTimer) {
       clearInterval(logAutoRefreshTimer);
       logAutoRefreshTimer = null;
     }
+    if (asyncTaskPollTimer) {
+      clearInterval(asyncTaskPollTimer);
+      asyncTaskPollTimer = null;
+    }
     const chk = document.getElementById('chk-auto-refresh-log');
     if (chk) chk.checked = false;
+  }
+
+  async function runAsyncTask(kind, payload, title, onSuccess) {
+    const startRes = await apiCall('start_async_task', Object.assign({ kind }, payload));
+    const taskId = startRes.task_id;
+    openLogModal(`${title}（后台执行中...）`, '正在启动后台任务，实时日志每 2 秒刷新...');
+    return new Promise((resolve, reject) => {
+      let finished = false;
+      const pollOnce = async () => {
+        if (finished) return;
+        try {
+          const p = await apiCall('poll_async_task', { task_id: taskId, lines: 200 });
+          const pre = document.getElementById('modal-log-body');
+          if (pre) {
+            const atBottom = pre.scrollHeight - pre.scrollTop - pre.clientHeight < 40;
+            pre.textContent = p.log || (p.result && p.result.log) || '(等待输出...)';
+            if (atBottom) pre.scrollTop = pre.scrollHeight;
+          }
+          if (p.done) {
+            finished = true;
+            if (asyncTaskPollTimer) { clearInterval(asyncTaskPollTimer); asyncTaskPollTimer = null; }
+            const r = p.result || {};
+            const ok = p.exit_code === 0 && r.ok !== false;
+            document.getElementById('modal-title').textContent = `${title}（${ok ? '已完成' : '失败'}）`;
+            if (r.log && pre && (!p.log || r.log.length > p.log.length)) {
+              pre.textContent = r.log;
+              pre.scrollTop = pre.scrollHeight;
+            }
+            if (ok) {
+              if (onSuccess) onSuccess(r);
+              resolve(r);
+            } else {
+              const err = new Error(r.error || `任务执行失败 (exit ${p.exit_code})`);
+              err.log = r.log || p.log || '';
+              reject(err);
+            }
+          }
+        } catch {
+          // transient poll failure; retry next tick
+        }
+      };
+      asyncTaskPollTimer = setInterval(pollOnce, 2000);
+      pollOnce();
+    });
   }
 
   function showAlert(msg, type = 'info') {
@@ -260,6 +309,16 @@
       : (proj.docker_image ? `<br>Docker 镜像：<code>${escapeHtml(proj.docker_image)}:${escapeHtml(proj.docker_tag || 'latest')}</code>` : '');
     document.getElementById('delete-modal-desc').innerHTML =
       `确认从插件列表中移除 <strong>${escapeHtml(proj.name)}</strong>？${pathLine}`;
+    const depWarn = document.getElementById('delete-modal-dependents');
+    if (depWarn) {
+      const dependents = cachedProjects.filter((x) => Array.isArray(x.hub_references) && x.hub_references.includes(proj.id));
+      if (dependents.length > 0) {
+        depWarn.innerHTML = `注意：以下 Hub 项目当前依赖了此服务：<strong>${dependents.map((d) => escapeHtml(d.name)).join('、')}</strong>，移除后请检查其依赖配置。`;
+        depWarn.style.display = 'block';
+      } else {
+        depWarn.style.display = 'none';
+      }
+    }
     const filesChk = document.getElementById('delete-modal-files');
     filesChk.checked = false;
     filesChk.closest('.aspire-field').style.display = proj.path ? 'block' : 'none';
@@ -482,13 +541,41 @@
     row.style.cssText = 'display:flex;gap:8px;align-items:center;';
     row.innerHTML = `
       <input type="text" class="dv-host" placeholder="宿主机 /mnt/... (留空自动归入 APP_DATA_DIR)" value="${escapeHtml(host)}" style="flex:1.4;padding:6px 8px;border-radius:5px;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.06);color:inherit;">
+      <button type="button" class="aspire-btn aspire-btn-sm aspire-btn-secondary btn-browse-dv-host" title="浏览 Unraid 目录">浏览</button>
       <span class="aspire-muted">→</span>
       <input type="text" class="dv-container" placeholder="容器路径 (如 /data)" value="${escapeHtml(container)}" style="flex:1;padding:6px 8px;border-radius:5px;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.06);color:inherit;">
       <button type="button" class="aspire-btn aspire-btn-sm aspire-btn-danger btn-del-dv-row">删</button>
     `;
     row.querySelector('.btn-del-dv-row').addEventListener('click', () => row.remove());
+    row.querySelector('.btn-browse-dv-host').addEventListener('click', () => {
+      const inp = row.querySelector('.dv-host');
+      openDirBrowser(inp.value.trim() || '/mnt/user/appdata', (picked) => { inp.value = picked; });
+    });
     document.getElementById('docker-vols-rows').appendChild(row);
   }
+  let dockerNetworksLoaded = false;
+  async function loadDockerNetworks() {
+    if (dockerNetworksLoaded) return;
+    try {
+      const res = await apiCall('docker_networks');
+      const sel = document.getElementById('docker-modal-network-select');
+      if (sel && Array.isArray(res.networks)) {
+        dockerNetworksLoaded = true;
+        sel.innerHTML = '<option value="">-- 追加 Unraid Docker 网络 (--network) --</option>' +
+          res.networks.map((n) => `<option value="${escapeHtml(n.name)}">${escapeHtml(n.name)} (${escapeHtml(n.driver)})</option>`).join('');
+      }
+    } catch {
+      // ignore
+    }
+  }
+  document.getElementById('btn-append-docker-net').addEventListener('click', () => {
+    const net = document.getElementById('docker-modal-network-select').value;
+    if (!net) return;
+    const inp = document.getElementById('docker-modal-args');
+    const arg = `--network ${net}`;
+    const cur = inp.value.trim();
+    if (!cur.includes(arg)) inp.value = cur ? `${cur} ${arg}` : arg;
+  });
   function openDockerModal(proj) {
     editingDockerProject = proj;
     document.getElementById('docker-modal-title').textContent = `Docker 容器配置 — ${proj.name}`;
@@ -497,7 +584,10 @@
     document.getElementById('docker-modal-image').value = proj.docker_image || '';
     document.getElementById('docker-modal-tag').value = proj.docker_tag || 'latest';
     document.getElementById('docker-modal-args').value = proj.docker_args || '';
+    document.getElementById('docker-modal-health').value = proj.health_check_path || '';
+    document.getElementById('docker-modal-icon').value = proj.docker_icon || '';
     document.getElementById('docker-modal-persistent').checked = !!proj.docker_persistent;
+    loadDockerNetworks();
 
     const pRows = document.getElementById('docker-ports-rows');
     pRows.innerHTML = '';
@@ -553,6 +643,8 @@
       docker_ports_json: JSON.stringify(ports),
       docker_volumes_json: JSON.stringify(vols),
       docker_args: document.getElementById('docker-modal-args').value.trim(),
+      docker_icon: document.getElementById('docker-modal-icon').value.trim(),
+      health_check_path: document.getElementById('docker-modal-health').value.trim(),
       docker_persistent: document.getElementById('docker-modal-persistent').checked,
     };
     if (proj.project_type === 'docker-image') {
@@ -595,12 +687,181 @@
     const { id, name, kind } = editingFileCtx;
     const content = document.getElementById('file-editor-content').value;
     try {
+      if (kind === 'hub-custom') {
+        await apiCall('hub_save_custom', { content });
+        closeFileEditorModal();
+        showAlert('已保存 apphost.custom.cs 并同步到 apphost.cs（点击「同步编排并重载」生效）', 'success');
+        loadHubStatus();
+        return;
+      }
       await apiCall('save_project_file', { id, kind, content });
       closeFileEditorModal();
       showAlert(`已保存「${name}」的 ${kind === 'compose' ? 'Compose 配置（点击「重建更新」生效）' : 'Dockerfile（点击「重建镜像」生效）'}`, 'success');
     } catch (e) {
       showAlert('保存文件失败: ' + e.message, 'error');
     }
+  });
+
+  // Hub Custom Command & Health Check Modal
+  let editingHubCmdProject = null;
+  function openHubCmdModal(proj) {
+    editingHubCmdProject = proj;
+    document.getElementById('hub-cmd-modal-title').textContent = `启动命令与健康检查 — ${proj.name}`;
+    document.getElementById('hub-cmd-command').value = proj.custom_command || '';
+    document.getElementById('hub-cmd-args').value = proj.custom_args || '';
+    document.getElementById('hub-cmd-workdir').value = proj.custom_workdir || '';
+    document.getElementById('hub-cmd-health').value = proj.health_check_path || '';
+    document.getElementById('aspire-hub-cmd-modal').style.display = 'flex';
+  }
+  function closeHubCmdModal() {
+    document.getElementById('aspire-hub-cmd-modal').style.display = 'none';
+    editingHubCmdProject = null;
+  }
+  document.getElementById('btn-close-hub-cmd-modal').addEventListener('click', closeHubCmdModal);
+  document.getElementById('btn-cancel-hub-cmd').addEventListener('click', closeHubCmdModal);
+  document.getElementById('form-hub-cmd').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!editingHubCmdProject) return;
+    const proj = editingHubCmdProject;
+    try {
+      await apiCall('update_project', {
+        id: proj.id,
+        custom_command: document.getElementById('hub-cmd-command').value.trim(),
+        custom_args: document.getElementById('hub-cmd-args').value.trim(),
+        custom_workdir: document.getElementById('hub-cmd-workdir').value.trim(),
+        health_check_path: document.getElementById('hub-cmd-health').value.trim(),
+      });
+      closeHubCmdModal();
+      showAlert(`已保存「${proj.name}」的启动命令与健康检查（点击「同步编排并重载」生效）`, 'success');
+      loadProjects();
+      loadHubStatus();
+    } catch (err) {
+      showAlert('保存失败: ' + err.message, 'error');
+    }
+  });
+
+  // Directory Path Picker Modal (/mnt/...)
+  let dirPickerCallback = null;
+  let dirPickerCurrentPath = '/mnt/user';
+  let dirPickerParentPath = '/mnt';
+  async function loadDirBrowser(targetPath) {
+    try {
+      const res = await apiCall('browse_dirs', { path: targetPath });
+      dirPickerCurrentPath = res.path || '/mnt/user';
+      dirPickerParentPath = res.parent || '/mnt';
+      document.getElementById('dir-current-path').textContent = dirPickerCurrentPath;
+      const listEl = document.getElementById('dir-browser-list');
+      const dirs = res.dirs || [];
+      if (dirs.length === 0) {
+        listEl.innerHTML = '<div class="aspire-empty">该目录下没有子文件夹</div>';
+      } else {
+        listEl.innerHTML = dirs
+          .map((d) => `<button type="button" class="aspire-btn aspire-btn-sm btn-dir-entry" data-path="${escapeHtml(d.path)}" style="justify-content:flex-start;text-align:left;">📁 ${escapeHtml(d.name)}</button>`)
+          .join('');
+        listEl.querySelectorAll('.btn-dir-entry').forEach((b) => {
+          b.addEventListener('click', () => loadDirBrowser(b.dataset.path));
+        });
+      }
+    } catch (e) {
+      showAlert('浏览目录失败: ' + e.message, 'error');
+    }
+  }
+  function openDirBrowser(startPath, onSelect) {
+    dirPickerCallback = onSelect;
+    document.getElementById('aspire-dir-modal').style.display = 'flex';
+    loadDirBrowser(startPath || '/mnt/user');
+  }
+  document.getElementById('btn-close-dir-modal').addEventListener('click', () => {
+    document.getElementById('aspire-dir-modal').style.display = 'none';
+  });
+  document.getElementById('btn-dir-up').addEventListener('click', () => loadDirBrowser(dirPickerParentPath));
+  document.getElementById('btn-dir-select-current').addEventListener('click', () => {
+    document.getElementById('aspire-dir-modal').style.display = 'none';
+    if (dirPickerCallback) dirPickerCallback(dirPickerCurrentPath);
+  });
+  const browseImportBtn = document.getElementById('btn-browse-import-dir');
+  if (browseImportBtn) {
+    browseImportBtn.addEventListener('click', () => {
+      const inp = document.getElementById('import-local-path');
+      openDirBrowser(inp.value.trim() || currentConfig.PROJECTS_DIR || '/mnt/user/appdata', (picked) => {
+        inp.value = picked;
+      });
+    });
+  }
+
+  // NuGet.Config Editor Modal
+  const NUGET_PRESETS = {
+    official: `<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <packageSources>\n    <clear />\n    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" protocolVersion="3" />\n  </packageSources>\n</configuration>`,
+    huawei: `<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <packageSources>\n    <clear />\n    <add key="huaweicloud" value="https://repo.huaweicloud.com/repository/nuget/v3/index.json" protocolVersion="3" />\n    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" protocolVersion="3" />\n  </packageSources>\n</configuration>`,
+    tencent: `<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <packageSources>\n    <clear />\n    <add key="tencent" value="https://mirrors.cloud.tencent.com/nuget/" />\n    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" protocolVersion="3" />\n  </packageSources>\n</configuration>`,
+  };
+  document.querySelectorAll('.btn-nuget-preset').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const tpl = NUGET_PRESETS[btn.dataset.preset];
+      if (tpl) document.getElementById('nuget-config-content').value = tpl;
+    });
+  });
+  document.getElementById('btn-edit-nuget').addEventListener('click', async () => {
+    try {
+      const res = await apiCall('get_nuget_config');
+      document.getElementById('nuget-config-path').textContent = res.path || '';
+      document.getElementById('nuget-config-content').value = res.content || '';
+      document.getElementById('aspire-nuget-modal').style.display = 'flex';
+    } catch (e) {
+      showAlert('读取 NuGet.Config 失败: ' + e.message, 'error');
+    }
+  });
+  const closeNugetModal = () => { document.getElementById('aspire-nuget-modal').style.display = 'none'; };
+  document.getElementById('btn-close-nuget-modal').addEventListener('click', closeNugetModal);
+  document.getElementById('btn-cancel-nuget').addEventListener('click', closeNugetModal);
+  document.getElementById('btn-save-nuget').addEventListener('click', async () => {
+    try {
+      const content = document.getElementById('nuget-config-content').value;
+      await apiCall('save_nuget_config', { content });
+      closeNugetModal();
+      showAlert('已保存隔离 NuGet.Config', 'success');
+    } catch (e) {
+      showAlert('保存 NuGet.Config 失败: ' + e.message, 'error');
+    }
+  });
+
+  // Compose Single Service Action Modal
+  let activeComposeSvc = null;
+  function openComposeSvcModal(proj, svcName, svcState) {
+    activeComposeSvc = { proj, svcName };
+    document.getElementById('compose-svc-modal-title').textContent = `Compose 服务 — ${svcName}`;
+    document.getElementById('compose-svc-modal-desc').textContent = `所属项目：${proj.name} · 当前状态：${svcState}`;
+    document.getElementById('aspire-compose-svc-modal').style.display = 'flex';
+  }
+  const closeComposeSvcModal = () => { document.getElementById('aspire-compose-svc-modal').style.display = 'none'; activeComposeSvc = null; };
+  document.getElementById('btn-close-compose-svc-modal').addEventListener('click', closeComposeSvcModal);
+  document.getElementById('btn-compose-svc-logs').addEventListener('click', async () => {
+    if (!activeComposeSvc) return;
+    const { proj, svcName } = activeComposeSvc;
+    closeComposeSvcModal();
+    try {
+      const res = await apiCall('compose_service_logs', { id: proj.id, service: svcName, lines: 200 });
+      openLogModal(`${proj.name} / ${svcName} 服务日志`, res.log, async () => {
+        const r = await apiCall('compose_service_logs', { id: proj.id, service: svcName, lines: 200 });
+        return r.log;
+      });
+    } catch (e) {
+      showAlert('读取服务日志失败: ' + e.message, 'error');
+    }
+  });
+  document.getElementById('btn-compose-svc-restart').addEventListener('click', async (e) => {
+    if (!activeComposeSvc) return;
+    const { proj, svcName } = activeComposeSvc;
+    await withBusy(e.currentTarget, '重启中...', async () => {
+      try {
+        await apiCall('compose_service_restart', { id: proj.id, service: svcName });
+        closeComposeSvcModal();
+        showAlert(`已重启 Compose 服务「${svcName}」`, 'success');
+        loadProjects();
+      } catch (err) {
+        showAlert('重启服务失败: ' + err.message, 'error');
+      }
+    });
   });
 
   // Hub Cross-Service References Modal (WithReference)
@@ -689,6 +950,8 @@
     document.getElementById('cfg-unsecured').checked = currentConfig.ALLOW_UNSECURED_TRANSPORT === 'true';
     document.getElementById('cfg-telemetry-optout').checked = (currentConfig.ASPIRE_TELEMETRY_OPTOUT || 'true') === 'true';
     document.getElementById('cfg-autostart').checked = currentConfig.AUTO_START_PROJECTS === 'true';
+    document.getElementById('cfg-autostart-hub').checked = (currentConfig.AUTO_START_HUB || 'true') === 'true';
+    document.getElementById('cfg-unraid-notify').checked = currentConfig.UNRAID_NOTIFY_ENABLED === 'true';
     document.getElementById('cfg-proxy-enabled').checked = currentConfig.PROXY_ENABLED === 'true';
     document.getElementById('cfg-http-proxy').value = currentConfig.HTTP_PROXY_URL || '';
     document.getElementById('cfg-https-proxy').value = currentConfig.HTTPS_PROXY_URL || '';
@@ -717,8 +980,15 @@
         : 'Docker 未检测到（容器项目需要开启 Unraid Docker 服务）';
       document.getElementById('tc-docker-status').textContent = dockerText + ' · ' + icuText;
       const diskEl = document.getElementById('tc-docker-disk');
+      const cacheEl = document.getElementById('tc-cache-disk');
       const pruneBtn = document.getElementById('btn-docker-prune');
       if (diskEl) diskEl.textContent = res.docker.disk_usage ? ('Docker 空间: ' + res.docker.disk_usage) : '';
+      if (cacheEl && res.host) {
+        const parts = [];
+        if (res.host.logs_size) parts.push(`日志目录: ${res.host.logs_size}`);
+        if (res.host.nuget_size) parts.push(`NuGet 缓存: ${res.host.nuget_size}`);
+        cacheEl.textContent = parts.join(' · ');
+      }
       if (pruneBtn) pruneBtn.style.display = res.docker.running ? 'inline-flex' : 'none';
       document.getElementById('tc-dotnet-root').textContent = 'DOTNET_ROOT: ' + (res.paths.dotnet_root || '');
 
@@ -872,6 +1142,19 @@
     }
   });
 
+  document.getElementById('btn-hub-custom').addEventListener('click', async () => {
+    try {
+      const res = await apiCall('hub_inspect');
+      editingFileCtx = { id: 'hub', name: 'Unified Hub', kind: 'hub-custom' };
+      document.getElementById('file-editor-title').textContent = '编辑自定义 C# 片段 (apphost.custom.cs)';
+      document.getElementById('file-editor-path').textContent = '将在每次同步 apphost.cs 时自动内联到 builder.Build().Run(); 之前（不会被覆盖）';
+      document.getElementById('file-editor-content').value = res.apphost_custom_cs || '';
+      document.getElementById('aspire-file-editor-modal').style.display = 'flex';
+    } catch (e) {
+      showAlert('读取自定义片段失败: ' + e.message, 'error');
+    }
+  });
+
   document.getElementById('btn-hub-logs').addEventListener('click', async () => {
     try {
       const res = await apiCall('hub_logs', { lines: 200 });
@@ -1003,12 +1286,35 @@
     });
   });
 
-  // Load Projects List (Separated into Category 1: Unified Hub & Category 2: Standalone AppHost)
+  // Load Projects List (fast initial load without blocking on docker stats, then async stats patch)
+  async function loadDockerStatsAsync() {
+    const hasDocker = cachedProjects.some((p) => ['docker-dockerfile', 'docker-image', 'docker-compose'].includes(p.project_type || ''));
+    if (!hasDocker) return;
+    try {
+      const res = await apiCall('docker_stats');
+      const map = res.stats || {};
+      cachedProjects.forEach((p) => {
+        if (map[p.id]) p.docker_stat = map[p.id];
+      });
+      document.querySelectorAll('.aspire-project-item[data-id]').forEach((item) => {
+        const st = map[item.dataset.id];
+        const el = item.querySelector('.project-docker-stat');
+        if (el && st) {
+          el.textContent = '资源: ' + st;
+          el.style.display = 'inline';
+        }
+      });
+    } catch {
+      // ignore background stats failure
+    }
+  }
+
   async function loadProjects() {
     try {
-      const res = await apiCall('list_projects');
+      const res = await apiCall('list_projects', { skip_stats: true });
       cachedProjects = res.projects || [];
       renderProjects(cachedProjects);
+      loadDockerStatsAsync();
     } catch (e) {
       showAlert('加载项目列表失败: ' + e.message, 'error');
     }
@@ -1091,14 +1397,14 @@
                   <span class="aspire-badge ${stateBadgeClass}">${escapeHtml(stateLabel)}</span>
                   <span class="aspire-badge hub">${p.explicit_start ? '按需启动' : '随 Hub 自启'}</span>
                   ${isDockerHub && p.docker_persistent ? `<span class="aspire-badge running">常驻容器</span>` : ''}
-                  ${p.docker_stat ? `<span class="aspire-muted">资源: ${escapeHtml(p.docker_stat)}</span>` : ''}
+                  <span class="aspire-muted project-docker-stat" style="${p.docker_stat ? '' : 'display:none;'}">${p.docker_stat ? '资源: ' + escapeHtml(p.docker_stat) : ''}</span>
                   ${p.hub_pid ? `<span class="aspire-muted">PID: ${p.hub_pid}</span>` : ''}
                 </div>
                 <div class="aspire-project-details">
                   ${p.path ? `<div>源码目录: <code>${escapeHtml(p.path)}</code></div>` : ''}
                   <div>数据目录 (<code>APP_DATA_DIR</code>): <code>${escapeHtml(p.data_dir || '')}</code></div>
-                  <div>${isDockerImg ? 'Docker 镜像' : (isDockerfile ? 'Dockerfile' : '入口项目')}: <code>${escapeHtml(entryFile)}</code>${isDockerHub && portsSummary ? ` · 端口: <code>${escapeHtml(portsSummary)}</code>` : ''}${isDockerHub && volsCount > 0 ? ` · 挂载卷: <b>${volsCount}</b>` : ''}</div>
-                  <div>${gitInfo} ${p.sdk_version ? '· SDK: ' + escapeHtml(p.sdk_version) : ''} ${envCount > 0 ? `· 环境变量: <b>${envCount}</b>` : ''} ${refNames.length > 0 ? `· 依赖: <code>${escapeHtml(refNames.join(', '))}</code>` : ''}</div>
+                  <div>${isDockerImg ? 'Docker 镜像' : (isDockerfile ? 'Dockerfile' : '入口项目')}: <code>${escapeHtml(entryFile)}</code>${isDockerHub && portsSummary ? ` · 端口: <code>${escapeHtml(portsSummary)}</code>` : ''}${isDockerHub && volsCount > 0 ? ` · 挂载卷: <b>${volsCount}</b>` : ''}${p.custom_command ? ` · 自定义命令: <code>${escapeHtml(p.custom_command)}</code>` : ''}${p.health_check_path ? ` · 健康检查: <code>${escapeHtml(p.health_check_path)}</code>` : ''}</div>
+                  <div>${gitInfo} <span class="git-update-badge"></span> ${p.sdk_version ? '· SDK: ' + escapeHtml(p.sdk_version) : ''} ${envCount > 0 ? `· 环境变量: <b>${envCount}</b>` : ''} ${refNames.length > 0 ? `· 依赖: <code>${escapeHtml(refNames.join(', '))}</code>` : ''}</div>
                   ${urlLinks ? `<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;"><span>局域网访问:</span> ${urlLinks}</div>` : ''}
                 </div>
               </div>
@@ -1117,14 +1423,14 @@
                   ${p.git_branch ? `<button type="button" class="aspire-btn btn-pull-rebuild">拉取并更新</button>` : ''}
                 </div>
                 <div class="aspire-project-actions">
-                  ${isDockerHub ? `<button type="button" class="aspire-btn aspire-btn-sm btn-docker-cfg">容器配置</button>` : ''}
+                  ${isDockerHub ? `<button type="button" class="aspire-btn aspire-btn-sm btn-docker-cfg">容器配置</button>` : `<button type="button" class="aspire-btn aspire-btn-sm btn-hub-cmd">启动/健康</button>`}
                   ${isDockerHub && p.hub_resource_name ? `<button type="button" class="aspire-btn aspire-btn-sm btn-docker-shell" title="复制 docker exec 进入容器命令">终端命令</button>` : ''}
                   ${allHub.length > 1 ? `<button type="button" class="aspire-btn aspire-btn-sm btn-hub-refs">依赖${refNames.length > 0 ? ` (${refNames.length})` : ''}</button>` : ''}
                   ${isDockerfile && p.dockerfile ? `<button type="button" class="aspire-btn aspire-btn-sm btn-inspect-file" data-kind="dockerfile">Dockerfile</button>` : ''}
                   ${canSwitchToDocker ? `<button type="button" class="aspire-btn aspire-btn-sm btn-switch-rt" data-rt="docker">改用 Dockerfile</button>` : ''}
                   ${canSwitchToNative ? `<button type="button" class="aspire-btn aspire-btn-sm btn-switch-rt" data-rt="native">改用原生</button>` : ''}
                   ${canSwitchToCompose ? `<button type="button" class="aspire-btn aspire-btn-sm btn-switch-rt" data-rt="compose">改用 Compose</button>` : ''}
-                  ${p.git_branch ? `<button type="button" class="aspire-btn aspire-btn-sm btn-branch">分支</button>` : ''}
+                  ${p.git_branch ? `<button type="button" class="aspire-btn aspire-btn-sm btn-branch">分支</button><button type="button" class="aspire-btn aspire-btn-sm btn-git-check" title="检查远端是否有新提交">查更新</button>` : ''}
                   <button type="button" class="aspire-btn aspire-btn-sm btn-env">环境变量${envCount > 0 ? ` (${envCount})` : ''}</button>
                   <button type="button" class="aspire-btn aspire-btn-sm btn-toggle-explicit">${p.explicit_start ? '改为自启' : '按需启动'}</button>
                   ${!isDockerHub ? `<button type="button" class="aspire-btn aspire-btn-sm btn-toggle-proxy">${p.disable_proxy ? '直绑' : '代理'}</button>` : ''}
@@ -1162,7 +1468,7 @@
             : '';
           const composeSvcBadges = isCompose && Array.isArray(p.compose_services) && p.compose_services.length
             ? p.compose_services
-                .map((sv) => `<span class="aspire-badge ${sv.state === 'running' ? 'running' : 'stopped'}">${escapeHtml(sv.name)}: ${escapeHtml(sv.state)}</span>`)
+                .map((sv) => `<button type="button" class="aspire-badge ${sv.state === 'running' ? 'running' : 'stopped'} btn-compose-svc" data-svc="${escapeHtml(sv.name)}" data-state="${escapeHtml(sv.state)}" style="border:none;cursor:pointer;" title="点击查看日志或单独重启该服务">${escapeHtml(sv.name)}: ${escapeHtml(sv.state)}</button>`)
                 .join(' ')
             : '';
           return `
@@ -1172,7 +1478,7 @@
                   <strong>${escapeHtml(p.name)}</strong>
                   ${p.project_type_label ? `<span class="aspire-badge ${isCompose ? 'docker' : 'stopped'}">${escapeHtml(p.project_type_label)}</span>` : ''}
                   <span class="aspire-badge ${badgeClass}">${badgeText}</span>
-                  ${p.docker_stat ? `<span class="aspire-muted">资源: ${escapeHtml(p.docker_stat)}</span>` : ''}
+                  <span class="aspire-muted project-docker-stat" style="${p.docker_stat ? '' : 'display:none;'}">${p.docker_stat ? '资源: ' + escapeHtml(p.docker_stat) : ''}</span>
                   ${!isCompose && p.running ? `<span class="aspire-muted">PID: ${p.pid}</span>` : ''}
                 </div>
                 <div class="aspire-project-details">
@@ -1183,7 +1489,7 @@
                       ? `<div>Compose 文件: <code>${escapeHtml(p.compose_file || 'docker-compose.yml')}</code></div>`
                       : `<div>AppHost: <code>${escapeHtml(p.apphost || '(自动探测)')}</code> · 端口: <code>${p.dashboard_port}</code> · 密钥: <code>${tokenBadge}</code></div>`
                   }
-                  <div>${gitInfo} ${p.sdk_version ? '· SDK: ' + escapeHtml(p.sdk_version) : ''} ${envCount > 0 ? `· 环境变量: <b>${envCount}</b>` : ''}</div>
+                  <div>${gitInfo} <span class="git-update-badge"></span> ${p.sdk_version ? '· SDK: ' + escapeHtml(p.sdk_version) : ''} ${envCount > 0 ? `· 环境变量: <b>${envCount}</b>` : ''}</div>
                   ${composeSvcBadges ? `<div style="margin-top:5px;display:flex;gap:5px;flex-wrap:wrap;align-items:center;"><span>容器服务:</span> ${composeSvcBadges}</div>` : ''}
                   ${composeUrls ? `<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;"><span>局域网访问:</span> ${composeUrls}</div>` : ''}
                 </div>
@@ -1204,7 +1510,7 @@
                   ${isCompose && p.compose_file ? `<button type="button" class="aspire-btn aspire-btn-sm btn-inspect-file" data-kind="compose">编辑 Compose</button>` : ''}
                   ${isCompose ? `<button type="button" class="aspire-btn aspire-btn-sm btn-compose-shell" title="复制 docker compose 终端管理命令">终端命令</button>` : ''}
                   ${isCompose && p.dockerfile ? `<button type="button" class="aspire-btn aspire-btn-sm btn-switch-rt" data-rt="docker">改用 Dockerfile</button>` : ''}
-                  ${p.git_branch ? `<button type="button" class="aspire-btn aspire-btn-sm btn-branch">分支</button>` : ''}
+                  ${p.git_branch ? `<button type="button" class="aspire-btn aspire-btn-sm btn-branch">分支</button><button type="button" class="aspire-btn aspire-btn-sm btn-git-check" title="检查远端是否有新提交">查更新</button>` : ''}
                   <button type="button" class="aspire-btn aspire-btn-sm btn-env">环境变量${envCount > 0 ? ` (${envCount})` : ''}</button>
                   ${!isCompose ? `<button type="button" class="aspire-btn aspire-btn-sm btn-edit-key">端口/密钥</button>` : ''}
                   <button type="button" class="aspire-btn aspire-btn-sm btn-toggle-autostart">${p.auto_start ? '自启: 开' : '自启: 关'}</button>
@@ -1278,6 +1584,29 @@
         bind('.btn-env', () => openEnvModal(proj));
         bind('.btn-branch', () => openBranchModal(proj));
         bind('.btn-docker-cfg', () => openDockerModal(proj));
+        bind('.btn-hub-cmd', () => openHubCmdModal(proj));
+        bind('.btn-git-check', (_, btn) =>
+          withBusy(btn, '检查中', async () => {
+            try {
+              const res = await apiCall('git_check_updates', { id });
+              const bEl = item.querySelector('.git-update-badge');
+              if (res.behind > 0) {
+                if (bEl) bEl.innerHTML = `<span class="aspire-badge starting">远端有 ${res.behind} 个新提交</span>`;
+                showAlert(`「${proj.name}」远端 (${res.upstream}) 有 ${res.behind} 个新提交可拉取`, 'info');
+              } else {
+                if (bEl) bEl.innerHTML = `<span class="aspire-badge running">已是最新</span>`;
+                showAlert(`「${proj.name}」已是最新提交`, 'success');
+              }
+            } catch (e) {
+              showAlert('检查远端更新失败: ' + e.message, 'error');
+            }
+          })
+        );
+        item.querySelectorAll('.btn-compose-svc').forEach((svcBtn) => {
+          svcBtn.addEventListener('click', () => {
+            openComposeSvcModal(proj, svcBtn.dataset.svc, svcBtn.dataset.state || '');
+          });
+        });
         bind('.btn-docker-shell', async () => {
           const cmd = `docker exec -it aspire-hub-${proj.hub_resource_name} sh`;
           try {
@@ -1401,16 +1730,15 @@
               const isImg = proj.project_type === 'docker-image';
               const isCompose = proj.project_type === 'docker-compose';
               showAlert(
-                isImg ? `正在拉取 ${proj.name} 最新镜像并重启...` : (isCompose ? `正在重建并更新 ${proj.name} Compose 服务...` : `正在停止并重新构建 ${proj.name}...`),
+                isImg ? `正在后台拉取 ${proj.name} 最新镜像...` : (isCompose ? `正在后台重建 ${proj.name} Compose 服务...` : `正在后台构建 ${proj.name}...`),
                 'info'
               );
-              const res = await apiCall('build_project', { id });
-              showAlert(`${proj.name} ${isImg ? '镜像拉取' : '构建'}成功${res.restarted ? '，并已重新启动！' : ''}`, 'success');
-              openLogModal(proj.name + (isImg ? ' 镜像拉取日志' : ' 构建与重启输出'), res.log);
-              loadProjects();
+              await runAsyncTask('build_project', { id }, `${proj.name} ${isImg ? '镜像拉取' : '构建'}`, (res) => {
+                showAlert(`${proj.name} ${isImg ? '镜像拉取' : '构建'}成功${res.restarted ? '，并已重新启动！' : ''}`, 'success');
+                loadProjects();
+              });
             } catch (e) {
               showAlert('操作失败: ' + e.message, 'error');
-              openLogModal(proj.name + ' 错误日志', e.log || e.message);
               loadProjects();
             }
           })
@@ -1542,29 +1870,56 @@
     }
   });
 
-  // Toolchain Buttons
+  // Toolchain Buttons (Async background tasks with live log streaming)
   document.getElementById('btn-install-dotnetup').addEventListener('click', async () => {
     try {
-      showAlert('正在安装 dotnetup 到 Unraid 持久化目录...', 'info');
-      const res = await apiCall('install_dotnetup');
-      showAlert('dotnetup 安装成功: ' + (res.version || ''), 'success');
-      loadToolchain();
+      showAlert('正在后台安装 dotnetup 到 Unraid 持久化目录...', 'info');
+      await runAsyncTask('install_dotnetup', {}, '安装 dotnetup', (res) => {
+        showAlert('dotnetup 安装成功: ' + (res.version || ''), 'success');
+        loadToolchain();
+      });
     } catch (e) {
       showAlert('dotnetup 安装失败: ' + e.message, 'error');
-      if (e.log) openLogModal('dotnetup 安装日志', e.log);
     }
   });
 
   document.getElementById('btn-install-aspire').addEventListener('click', async () => {
     try {
-      showAlert('正在安装 Aspire CLI...', 'info');
-      const res = await apiCall('install_aspire');
-      showAlert('Aspire CLI 安装成功: ' + (res.version || ''), 'success');
-      loadToolchain();
+      showAlert('正在后台安装 Aspire CLI...', 'info');
+      await runAsyncTask('install_aspire', {}, '安装 Aspire CLI', (res) => {
+        showAlert('Aspire CLI 安装成功: ' + (res.version || ''), 'success');
+        loadToolchain();
+      });
     } catch (e) {
       showAlert('Aspire CLI 安装失败: ' + e.message, 'error');
-      if (e.log) openLogModal('Aspire CLI 安装日志', e.log);
     }
+  });
+
+  document.getElementById('btn-clean-logs').addEventListener('click', async (e) => {
+    if (!(await showConfirmModal('清理插件日志', '将清空 APPDATA_DIR/logs/ 下的历史日志并截断当前日志文件，不影响运行中的服务。确认继续吗？', '确认清理'))) return;
+    await withBusy(e.currentTarget, '清理中...', async () => {
+      try {
+        const res = await apiCall('clean_logs');
+        showAlert(`日志已清理（移除旧轮转 ${res.removed || 0} 份，截断 ${res.truncated || 0} 个日志，当前占用 ${res.logs_size || '0'}）`, 'success');
+        loadToolchain();
+      } catch (err) {
+        showAlert('清理日志失败: ' + err.message, 'error');
+      }
+    });
+  });
+
+  document.getElementById('btn-clean-nuget').addEventListener('click', async (e) => {
+    if (!(await showConfirmModal('清理 NuGet 缓存', '将清空持久化目录中的 NuGet 包缓存（下次构建时会自动重新恢复所需包）。确认继续吗？', '确认清理'))) return;
+    await withBusy(e.currentTarget, '清理中...', async () => {
+      try {
+        const res = await apiCall('clean_nuget');
+        showAlert(`NuGet 缓存已清理（当前占用 ${res.nuget_size || '0'}）`, 'success');
+        if (res.log) openLogModal('NuGet 缓存清理输出', res.log);
+        loadToolchain();
+      } catch (err) {
+        showAlert('清理 NuGet 缓存失败: ' + err.message, 'error');
+      }
+    });
   });
 
   document.getElementById('btn-install-git').addEventListener('click', async () => {
@@ -1596,14 +1951,13 @@
 
   async function installSdk(channel) {
     try {
-      showAlert(`正在通过 dotnetup 安装 .NET SDK (${channel})，可能需要 1-3 分钟...`, 'info');
-      const res = await apiCall('install_sdk', { channel });
-      showAlert(`.NET SDK (${channel}) 安装完成`, 'success');
-      loadToolchain();
-      if (res.log) openLogModal(`dotnetup install ${channel} 日志`, res.log);
+      showAlert(`正在后台通过 dotnetup 安装 .NET SDK (${channel})...`, 'info');
+      await runAsyncTask('install_sdk', { channel }, `安装 .NET SDK (${channel})`, () => {
+        showAlert(`.NET SDK (${channel}) 安装完成`, 'success');
+        loadToolchain();
+      });
     } catch (e) {
       showAlert('SDK 安装失败: ' + e.message, 'error');
-      if (e.log) openLogModal(`dotnetup install ${channel} 错误`, e.log);
     }
   }
 
@@ -1943,6 +2297,8 @@
       ALLOW_UNSECURED_TRANSPORT: document.getElementById('cfg-unsecured').checked,
       ASPIRE_TELEMETRY_OPTOUT: document.getElementById('cfg-telemetry-optout').checked,
       AUTO_START_PROJECTS: document.getElementById('cfg-autostart').checked,
+      AUTO_START_HUB: document.getElementById('cfg-autostart-hub').checked,
+      UNRAID_NOTIFY_ENABLED: document.getElementById('cfg-unraid-notify').checked,
       PROXY_ENABLED: document.getElementById('cfg-proxy-enabled').checked,
       HTTP_PROXY_URL: document.getElementById('cfg-http-proxy').value.trim(),
       HTTPS_PROXY_URL: document.getElementById('cfg-https-proxy').value.trim(),
@@ -1962,18 +2318,19 @@
 
   document.getElementById('btn-export-backup').addEventListener('click', async () => {
     try {
-      const res = await apiCall('export_backup');
+      const redact = !!document.getElementById('chk-export-redact')?.checked;
+      const res = await apiCall('export_backup', { redact });
       const blob = new Blob([JSON.stringify(res, null, 2)], { type: 'application/json;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       const dateStr = new Date().toISOString().slice(0, 10);
       a.href = url;
-      a.download = `aspire-unraid-backup-${dateStr}.json`;
+      a.download = `aspire-unraid-backup-${dateStr}${redact ? '-redacted' : ''}.json`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      showAlert(`已导出备份文件（含 ${(res.projects || []).length} 个项目配置）`, 'success');
+      showAlert(`已导出${redact ? '脱敏' : ''}备份文件（含 ${(res.projects || []).length} 个项目配置）`, 'success');
     } catch (e) {
       showAlert('导出备份失败: ' + e.message, 'error');
     }

@@ -1,0 +1,32 @@
+name: Plugin Syntax & Lint Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check PHP syntax
+        run: |
+          find source -type f \( -name '*.php' -o -name '*.page' \) -print0 | while IFS= read -r -d '' f; do
+            echo "Checking PHP: $f"
+            php -l "$f"
+          done
+
+      - name: Check Bash syntax & ShellCheck
+        run: |
+          find source -type f \( -name '*.sh' -o -path '*/event/*' \) -print0 | while IFS= read -r -d '' f; do
+            echo "Checking Bash: $f"
+            bash -n "$f"
+          done
+          shellcheck -S error build.sh source/usr/local/emhttp/plugins/aspire-unraid/scripts/*.sh source/usr/local/emhttp/plugins/aspire-unraid/event/*
+
+      - name: Check JavaScript syntax
+        run: |
+          node --check source/usr/local/emhttp/plugins/aspire-unraid/assets/app.js

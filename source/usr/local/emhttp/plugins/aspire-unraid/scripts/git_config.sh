@@ -230,9 +230,11 @@ cmd_add_cred() {
     touch "${GIT_CREDENTIALS_FILE}"
     chmod 600 "${GIT_CREDENTIALS_FILE}"
 
-    # Remove existing entry for same host, then append new one
+    # Remove existing entry for same host (escape regex metacharacters), then append new one
+    local host_re
+    host_re="$(printf '%s' "${host}" | sed -E 's/[][(){}.^$*+?|\\]/\\&/g')"
     local tmp_file="${GIT_CREDENTIALS_FILE}.tmp"
-    grep -vE "^https?://[^@]+@${host}(/|$)" "${GIT_CREDENTIALS_FILE}" > "${tmp_file}" 2>/dev/null || true
+    grep -vE "^https?://[^@]+@${host_re}(/|$)" "${GIT_CREDENTIALS_FILE}" > "${tmp_file}" 2>/dev/null || true
     printf '%s://%s:%s@%s\n' "${scheme}" "${user}" "${token}" "${host}" >> "${tmp_file}"
     mv "${tmp_file}" "${GIT_CREDENTIALS_FILE}"
     chmod 600 "${GIT_CREDENTIALS_FILE}"
@@ -252,8 +254,10 @@ cmd_del_cred() {
         cmd_list_creds
         exit 0
     fi
+    local host_re
+    host_re="$(printf '%s' "${host}" | sed -E 's/[][(){}.^$*+?|\\]/\\&/g')"
     local tmp_file="${GIT_CREDENTIALS_FILE}.tmp"
-    grep -vE "^https?://[^@]+@${host}(/|$)" "${GIT_CREDENTIALS_FILE}" > "${tmp_file}" 2>/dev/null || true
+    grep -vE "^https?://[^@]+@${host_re}(/|$)" "${GIT_CREDENTIALS_FILE}" > "${tmp_file}" 2>/dev/null || true
     mv "${tmp_file}" "${GIT_CREDENTIALS_FILE}"
     chmod 600 "${GIT_CREDENTIALS_FILE}"
     cmd_list_creds

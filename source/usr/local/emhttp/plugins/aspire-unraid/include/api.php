@@ -6,6 +6,7 @@
 header('Content-Type: application/json; charset=utf-8');
 
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/api_extra.php';
 
 function json_response(array $payload, int $status = 200): void {
     http_response_code($status);
@@ -225,6 +226,9 @@ switch ($action) {
             $changes = trim(html_entity_decode($cm[1], ENT_QUOTES | ENT_XML1, 'UTF-8'));
         }
         $hasUpdate = version_compare($latestVer, $currentVer, '>');
+        if ($hasUpdate) {
+            aspire_send_unraid_notify($cfg, "发现插件新版本 v{$latestVer}", "当前版本 v{$currentVer}，可前往「关于与仓库」一键在线更新。", 'normal');
+        }
         json_response([
             'ok' => true,
             'current_version' => $currentVer,
@@ -288,6 +292,8 @@ switch ($action) {
         $newCfg['ASPIRE_TELEMETRY_OPTOUT'] = (!empty($input['ASPIRE_TELEMETRY_OPTOUT']) && $input['ASPIRE_TELEMETRY_OPTOUT'] !== 'false') ? 'true' : 'false';
         $newCfg['ASPIRE_LOCALE_OVERRIDE'] = trim((string)($input['ASPIRE_LOCALE_OVERRIDE'] ?? $cfg['ASPIRE_LOCALE_OVERRIDE']));
         $newCfg['AUTO_START_PROJECTS'] = (!empty($input['AUTO_START_PROJECTS']) && $input['AUTO_START_PROJECTS'] !== 'false') ? 'true' : 'false';
+        $newCfg['AUTO_START_HUB'] = (!isset($input['AUTO_START_HUB']) || ($input['AUTO_START_HUB'] !== 'false' && $input['AUTO_START_HUB'] !== false)) ? 'true' : 'false';
+        $newCfg['UNRAID_NOTIFY_ENABLED'] = (!empty($input['UNRAID_NOTIFY_ENABLED']) && $input['UNRAID_NOTIFY_ENABLED'] !== 'false') ? 'true' : 'false';
         $newCfg['PROXY_ENABLED'] = (!empty($input['PROXY_ENABLED']) && $input['PROXY_ENABLED'] !== 'false') ? 'true' : 'false';
         $newCfg['HTTP_PROXY_URL'] = trim((string)($input['HTTP_PROXY_URL'] ?? $cfg['HTTP_PROXY_URL']));
         $newCfg['HTTPS_PROXY_URL'] = trim((string)($input['HTTPS_PROXY_URL'] ?? $cfg['HTTPS_PROXY_URL']));
@@ -321,12 +327,31 @@ switch ($action) {
     }
 
     case 'export_backup': {
+        $redact = (!empty($input['redact']) && $input['redact'] !== 'false');
         $projects = aspire_load_projects();
+        $outCfg = $cfg;
+        if ($redact) {
+            if (!empty($outCfg['DEFAULT_DASHBOARD_TOKEN'])) {
+                $outCfg['DEFAULT_DASHBOARD_TOKEN'] = '***REDACTED***';
+            }
+            foreach ($projects as &$bp) {
+                if (!empty($bp['fixed_token'])) {
+                    $bp['fixed_token'] = '***REDACTED***';
+                }
+                if (!empty($bp['env_vars']) && is_array($bp['env_vars'])) {
+                    foreach ($bp['env_vars'] as $ek => $_) {
+                        $bp['env_vars'][$ek] = '***REDACTED***';
+                    }
+                }
+            }
+            unset($bp);
+        }
         json_response([
             'ok' => true,
+            'redacted' => $redact,
             'exported_at' => date('c'),
             'host' => $host,
-            'config' => $cfg,
+            'config' => $outCfg,
             'projects' => $projects,
         ]);
     }
@@ -585,13 +610,16 @@ switch ($action) {
         $hubDir = rtrim($cfg['APPDATA_DIR'], '/') . '/hub';
         $apphostFile = $hubDir . '/apphost.cs';
         $runJsonFile = $hubDir . '/apphost.run.json';
+        $customFile = $hubDir . '/apphost.custom.cs';
         $apphostContent = is_file($apphostFile) ? (string)@file_get_contents($apphostFile) : '(apphost.cs 尚未生成，请点击「同步编排并重载」)';
         $runJsonContent = is_file($runJsonFile) ? (string)@file_get_contents($runJsonFile) : '(apphost.run.json 尚未生成)';
+        $customContent = is_file($customFile) ? (string)@file_get_contents($customFile) : '';
         json_response([
             'ok' => true,
             'apphost_path' => $apphostFile,
             'apphost_cs' => $apphostContent,
             'apphost_run_json' => $runJsonContent,
+            'apphost_custom_cs' => $customContent,
         ]);
     }
 
@@ -623,16 +651,21 @@ switch ($action) {
             }
         }
 
-        // Fetch live Docker CPU/Memory stats once if any Docker/Compose project exists
+        // Fetch live Docker CPU/Memory stats only when not skipped (frontend loads stats asynchronously)
+        $skipStats = (!empty($input['skip_stats']) && $input['skip_stats'] !== 'false');
         $hasDockerProject = false;
+        $hasComposeProject = false;
         foreach ($projects as $chkP) {
-            if (in_array($chkP['project_type'] ?? '', ['docker-dockerfile', 'docker-image', 'docker-compose'], true)) {
+            $pt = $chkP['project_type'] ?? '';
+            if (in_array($pt, ['docker-dockerfile', 'docker-image', 'docker-compose'], true)) {
                 $hasDockerProject = true;
-                break;
+            }
+            if ($pt === 'docker-compose') {
+                $hasComposeProject = true;
             }
         }
         $dockerStatsMap = [];
-        if ($hasDockerProject) {
+        if ($hasDockerProject && !$skipStats) {
             $stRes = aspire_run_script('project.sh', ['docker-stats']);
             $rawLines = explode("\n", trim((string)($stRes['stats'] ?? '')));
             foreach ($rawLines as $line) {
@@ -642,6 +675,36 @@ switch ($action) {
                         'cpu' => trim($parts[1]),
                         'mem' => trim(explode('/', $parts[2])[0]),
                     ];
+                }
+            }
+        }
+
+        // Batch-fetch all Docker Compose container statuses in a single docker ps call
+        $batchComposeMap = [];
+        if ($hasComposeProject) {
+            $bcRes = aspire_run_script('project.sh', ['batch-compose-status']);
+            foreach (explode("\n", trim((string)($bcRes['rows'] ?? ''))) as $bLine) {
+                if ($bLine === '') continue;
+                $bParts = explode('|', $bLine, 4);
+                if (count($bParts) < 3 || $bParts[0] === '') continue;
+                $cProj = $bParts[0];
+                $cSvc = $bParts[1];
+                $cState = $bParts[2];
+                $cPorts = $bParts[3] ?? '';
+                if (!isset($batchComposeMap[$cProj])) {
+                    $batchComposeMap[$cProj] = ['running_count' => 0, 'total_count' => 0, 'ports' => [], 'services' => []];
+                }
+                $batchComposeMap[$cProj]['total_count']++;
+                if ($cState === 'running') {
+                    $batchComposeMap[$cProj]['running_count']++;
+                    if (preg_match_all('/(?:0\.0\.0\.0|\[::\]|::|127\.0\.0\.1):(\d+)->/', $cPorts, $pm)) {
+                        foreach ($pm[1] as $hp) {
+                            $batchComposeMap[$cProj]['ports'][(int)$hp] = true;
+                        }
+                    }
+                }
+                if ($cSvc !== '') {
+                    $batchComposeMap[$cProj]['services'][] = ['name' => $cSvc, 'state' => $cState];
                 }
             }
         }
@@ -656,38 +719,26 @@ switch ($action) {
             $token = !empty($p['fixed_token']) ? $p['fixed_token'] : $cfg['DEFAULT_DASHBOARD_TOKEN'];
 
             if ($isCompose) {
-                $status = aspire_run_script('project.sh', ['compose-status', $p['id'], $p['path'] ?? '', $p['compose_file'] ?? '']);
-                $running = !empty($status['running']);
+                $compKey = 'aspire_' . preg_replace('/[^a-z0-9_-]+/', '_', strtolower((string)$p['id']));
+                $cm = $batchComposeMap[$compKey] ?? ['running_count' => 0, 'total_count' => 0, 'ports' => [], 'services' => []];
+                $running = ($cm['running_count'] > 0);
                 $p['running'] = $running;
                 $p['pid'] = 0;
-                $p['compose_running_count'] = (int)($status['running_count'] ?? 0);
-                $p['compose_total_count'] = (int)($status['total_count'] ?? 0);
+                $p['compose_running_count'] = $cm['running_count'];
+                $p['compose_total_count'] = $cm['total_count'];
                 $composeUrls = [];
-                $rawPorts = trim((string)($status['ports'] ?? ''));
-                if ($rawPorts !== '') {
-                    foreach (explode(',', $rawPorts) as $cp) {
-                        $cpInt = (int)trim($cp);
-                        if ($cpInt > 0) {
-                            $sch = ($cpInt === 443 || $cpInt === 8443) ? 'https' : 'http';
-                            $composeUrls[] = "{$sch}://{$host}:{$cpInt}";
-                        }
+                foreach (array_keys($cm['ports']) as $cpInt) {
+                    if ($cpInt > 0) {
+                        $sch = ($cpInt === 443 || $cpInt === 8443) ? 'https' : 'http';
+                        $composeUrls[] = "{$sch}://{$host}:{$cpInt}";
                     }
                 }
                 $p['compose_urls'] = $composeUrls;
-                $composeServices = [];
-                $rawSvcs = trim((string)($status['services'] ?? ''));
-                if ($rawSvcs !== '') {
-                    foreach (explode(',', $rawSvcs) as $sv) {
-                        if (strpos($sv, ':') !== false) {
-                            [$sn, $ss] = explode(':', $sv, 2);
-                            if ($sn !== '') {
-                                $composeServices[] = ['name' => $sn, 'state' => $ss];
-                            }
-                        }
-                    }
-                }
-                $p['compose_services'] = $composeServices;
+                $p['compose_services'] = $cm['services'];
                 $dashboardReady = $running;
+                $status = (!empty($p['path']) && is_dir($p['path'] . '/.git'))
+                    ? aspire_run_script('project.sh', ['status', $p['id'], $p['path']])
+                    : [];
             } elseif ($isDockerImage) {
                 $status = [];
                 $running = false;
@@ -710,6 +761,11 @@ switch ($action) {
             $p['docker_volumes'] = isset($p['docker_volumes']) && is_array($p['docker_volumes']) ? $p['docker_volumes'] : [];
             $p['docker_persistent'] = !empty($p['docker_persistent']);
             $p['docker_args'] = (string)($p['docker_args'] ?? '');
+            $p['docker_icon'] = (string)($p['docker_icon'] ?? '');
+            $p['health_check_path'] = (string)($p['health_check_path'] ?? '');
+            $p['custom_command'] = (string)($p['custom_command'] ?? '');
+            $p['custom_args'] = (string)($p['custom_args'] ?? '');
+            $p['custom_workdir'] = (string)($p['custom_workdir'] ?? '');
             $p['hub_references'] = isset($p['hub_references']) && is_array($p['hub_references']) ? array_values($p['hub_references']) : [];
             $p['hub_wait_for'] = !array_key_exists('hub_wait_for', $p) || !empty($p['hub_wait_for']);
             $p['docker_stat'] = null;
@@ -1293,6 +1349,23 @@ switch ($action) {
                 if (array_key_exists('docker_args', $input)) {
                     $p['docker_args'] = trim((string)$input['docker_args']);
                 }
+                if (array_key_exists('docker_icon', $input)) {
+                    $p['docker_icon'] = trim((string)$input['docker_icon']);
+                }
+                if (array_key_exists('health_check_path', $input)) {
+                    $hc = trim((string)$input['health_check_path']);
+                    $p['health_check_path'] = ($hc !== '' && $hc[0] !== '/') ? ('/' . $hc) : $hc;
+                }
+                if (array_key_exists('custom_command', $input)) {
+                    $p['custom_command'] = trim((string)$input['custom_command']);
+                }
+                if (array_key_exists('custom_args', $input)) {
+                    $p['custom_args'] = trim((string)$input['custom_args']);
+                }
+                if (array_key_exists('custom_workdir', $input)) {
+                    $wd = rtrim(trim((string)$input['custom_workdir']), '/');
+                    $p['custom_workdir'] = ($wd === '' || strpos($wd, '/mnt/') === 0) ? $wd : '';
+                }
                 if (isset($input['hub_references_json'])) {
                     $refList = json_decode((string)$input['hub_references_json'], true);
                     if (is_array($refList)) {
@@ -1771,8 +1844,10 @@ switch ($action) {
                 }
             }
 
-            if ($deleteFiles && !empty($target['path']) && strpos($target['path'], '/mnt/') === 0 && is_dir($target['path'])) {
-                exec('rm -rf ' . escapeshellarg($target['path']));
+            if ($deleteFiles && !empty($target['path']) && is_dir($target['path'])) {
+                if (aspire_is_safe_delete_path((string)$target['path'], $cfg)) {
+                    exec('rm -rf ' . escapeshellarg($target['path']));
+                }
             }
 
             aspire_write_project_env_file($target['id'], []);
@@ -1804,5 +1879,8 @@ switch ($action) {
     }
 
     default:
+        if (aspire_handle_extra_action($action, $input, $cfg, $host)) {
+            exit;
+        }
         json_response(['ok' => false, 'error' => "Unknown action: {$action}"], 400);
 }

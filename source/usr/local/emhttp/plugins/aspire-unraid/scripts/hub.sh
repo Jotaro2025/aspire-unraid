@@ -94,6 +94,7 @@ cmd_start() {
         export DOTNET_DASHBOARD_FRONTEND_BROWSERTOKEN="${fixed_token}"
     fi
 
+    rotate_log_if_large "${HUB_LOG_FILE}"
     {
         echo "============================================================"
         echo "[$(date -Iseconds)] Starting Unified Aspire Hub AppHost"

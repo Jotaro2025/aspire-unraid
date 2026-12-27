@@ -42,6 +42,8 @@ function aspire_default_config(): array {
         'ASPIRE_TELEMETRY_OPTOUT'     => 'true',
         'ASPIRE_LOCALE_OVERRIDE'      => '',
         'AUTO_START_PROJECTS'         => 'false',
+        'AUTO_START_HUB'              => 'true',
+        'UNRAID_NOTIFY_ENABLED'       => 'false',
         'PROXY_ENABLED'               => 'false',
         'HTTP_PROXY_URL'              => '',
         'HTTPS_PROXY_URL'             => '',
@@ -81,7 +83,7 @@ function aspire_save_config(array $cfg): bool {
     $lines = [];
     foreach ($defaults as $k => $defaultVal) {
         $val = isset($cfg[$k]) ? (string)$cfg[$k] : $defaultVal;
-        $val = str_replace(['"', "\r", "\n", '$', '`'], '', $val);
+        $val = str_replace(['\\', '"', "\r", "\n", '$', '`'], '', $val);
         $lines[] = $k . '="' . $val . '"';
     }
     return file_put_contents(ASPIRE_CFG_FILE, implode("\n", $lines) . "\n", LOCK_EX) !== false;
@@ -96,6 +98,54 @@ function aspire_validate_unraid_path(string $path): ?string {
         return 'Per Unraid guidelines, persistent data/project directories must reside under /mnt/ (e.g., /mnt/user/appdata/... or /mnt/cache/...).';
     }
     return null;
+}
+
+function aspire_is_safe_delete_path(string $path, array $cfg): bool {
+    $norm = rtrim(trim($path), '/');
+    if ($norm === '' || strpos($norm, '/mnt/') !== 0 || strpos($norm, '..') !== false) {
+        return false;
+    }
+    $parts = array_values(array_filter(explode('/', $norm), 'strlen'));
+    if (count($parts) < 4) {
+        return false;
+    }
+    $protected = [
+        '/mnt/user',
+        '/mnt/user/appdata',
+        '/mnt/cache',
+        '/mnt/cache/appdata',
+        rtrim((string)($cfg['APPDATA_DIR'] ?? ''), '/'),
+        rtrim((string)($cfg['PROJECTS_DIR'] ?? ''), '/'),
+    ];
+    foreach ($protected as $p) {
+        if ($p === '') continue;
+        if ($norm === $p || strpos($p, $norm . '/') === 0) {
+            return false;
+        }
+    }
+    return true;
+}
+
+function aspire_send_unraid_notify(array $cfg, string $subject, string $description, string $importance = 'normal'): void {
+    if (($cfg['UNRAID_NOTIFY_ENABLED'] ?? 'false') !== 'true') {
+        return;
+    }
+    $notifyBin = '/usr/local/emhttp/webGui/scripts/notify';
+    if (!is_executable($notifyBin)) {
+        return;
+    }
+    $imp = in_array($importance, ['normal', 'warning', 'alert'], true) ? $importance : 'normal';
+    $cmd = escapeshellcmd($notifyBin)
+        . ' -e ' . escapeshellarg('Aspire & .NET Manager')
+        . ' -s ' . escapeshellarg($subject)
+        . ' -d ' . escapeshellarg($description)
+        . ' -i ' . escapeshellarg($imp)
+        . ' >/dev/null 2>&1 &';
+    @exec($cmd);
+}
+
+function aspire_nuget_config_path(array $cfg): string {
+    return rtrim((string)($cfg['APPDATA_DIR'] ?? '/mnt/user/appdata/aspire-unraid'), '/') . '/toolchain/dotnet_home/.nuget/NuGet/NuGet.Config';
 }
 
 function aspire_load_projects(): array {
@@ -391,10 +441,10 @@ function aspire_sync_hub(array $projects, array $cfg): array {
         return ['ok' => false, 'error' => "无法创建 Hub 目录: {$hubDir}"];
     }
 
-    // Detect installed Aspire CLI version to pin matching package version (fallback to *)
-    $tc = aspire_run_script('toolchain.sh', ['status']);
+    // Fast Aspire CLI version check (avoids running full toolchain.sh status / docker system df)
+    $tc = aspire_run_script('toolchain.sh', ['aspire-version']);
     $pkgVer = '*';
-    if (!empty($tc['aspire']['version']) && preg_match('/^(\d+\.\d+\.\d+)/', $tc['aspire']['version'], $m)) {
+    if (!empty($tc['version']) && preg_match('/^(\d+\.\d+\.\d+)/', (string)$tc['version'], $m)) {
         $pkgVer = $m[1];
     }
 
@@ -505,6 +555,12 @@ function aspire_sync_hub(array $projects, array $cfg): array {
                 $labelArgs[] = "\"--label\"";
                 $labelArgs[] = "\"net.unraid.docker.webui={$firstWebUi}\"";
             }
+            $iconUrl = trim((string)($p['docker_icon'] ?? ''));
+            if ($iconUrl !== '') {
+                $eIcon = str_replace(['\\', '"', "\r", "\n"], ['\\\\', '\\"', '', ''], $iconUrl);
+                $labelArgs[] = "\"--label\"";
+                $labelArgs[] = "\"net.unraid.docker.icon={$eIcon}\"";
+            }
             $extraArgsRaw = trim((string)($p['docker_args'] ?? ''));
             if ($extraArgsRaw !== '') {
                 preg_match_all('/"([^"]*)"|\'([^\']*)\'|(\S+)/', $extraArgsRaw, $am);
@@ -570,6 +626,11 @@ function aspire_sync_hub(array $projects, array $cfg): array {
             }
             if ($explicit) {
                 $stmt .= "\n    .WithExplicitStart()";
+            }
+            $hcPath = trim((string)($p['health_check_path'] ?? ''));
+            if ($hcPath !== '' && $hcPath[0] === '/') {
+                $eHc = str_replace(['\\', '"', "\r", "\n"], ['\\\\', '\\"', '', ''], $hcPath);
+                $stmt .= "\n    .WithHttpHealthCheck(\"{$eHc}\")";
             }
             $stmt .= "\n    .WithEnvironment(\"APP_DATA_DIR\", \"{$escapedDataDir}\")";
             $stmt .= "\n    .WithEnvironment(\"ASPIRE_UNRAID_DATA_DIR\", \"{$escapedDataDir}\")";
@@ -638,7 +699,27 @@ function aspire_sync_hub(array $projects, array $cfg): array {
             $disableProxy = true;
         }
 
-        if ($projType === 'node') {
+        $customCmd = trim((string)($p['custom_command'] ?? ''));
+        if ($customCmd !== '') {
+            $eCmd = str_replace(['\\', '"', "\r", "\n"], ['\\\\', '\\"', '', ''], $customCmd);
+            $cWorkDir = trim((string)($p['custom_workdir'] ?? ''));
+            $effWorkDir = ($cWorkDir !== '' && strpos($cWorkDir, '/mnt/') === 0) ? $cWorkDir : $projDir;
+            $eWorkDir = str_replace(['\\', '"'], ['\\\\', '\\"'], $effWorkDir);
+            $argParts = [];
+            $customArgsRaw = trim((string)($p['custom_args'] ?? ''));
+            if ($customArgsRaw !== '') {
+                preg_match_all('/"([^"]*)"|\'([^\']*)\'|(\S+)/', $customArgsRaw, $cam);
+                foreach ($cam[0] as $cIdx => $_) {
+                    $tok = $cam[1][$cIdx] !== '' ? $cam[1][$cIdx] : ($cam[2][$cIdx] !== '' ? $cam[2][$cIdx] : $cam[3][$cIdx]);
+                    if ($tok !== '') {
+                        $et = str_replace(['\\', '"', "\r", "\n"], ['\\\\', '\\"', '', ''], $tok);
+                        $argParts[] = "\"{$et}\"";
+                    }
+                }
+            }
+            $argsSuffix = !empty($argParts) ? (', ' . implode(', ', $argParts)) : '';
+            $stmt = "var {$varName} = builder.AddExecutable(\"{$resName}\", \"{$eCmd}\", \"{$eWorkDir}\"{$argsSuffix})";
+        } elseif ($projType === 'node') {
             $script = 'start';
             $pkgFile = rtrim($projDir, '/') . '/package.json';
             if (is_file($pkgFile)) {
@@ -659,6 +740,11 @@ function aspire_sync_hub(array $projects, array $cfg): array {
 
         if ($explicit) {
             $stmt .= "\n    .WithExplicitStart()";
+        }
+        $hcPath = trim((string)($p['health_check_path'] ?? ''));
+        if ($hcPath !== '' && $hcPath[0] === '/') {
+            $eHc = str_replace(['\\', '"', "\r", "\n"], ['\\\\', '\\"', '', ''], $hcPath);
+            $stmt .= "\n    .WithHttpHealthCheck(\"{$eHc}\")";
         }
         $stmt .= "\n    .WithEnvironment(\"APP_DATA_DIR\", \"{$escapedDataDir}\")";
         $stmt .= "\n    .WithEnvironment(\"ASPIRE_UNRAID_DATA_DIR\", \"{$escapedDataDir}\")";
@@ -728,6 +814,18 @@ function aspire_sync_hub(array $projects, array $cfg): array {
             }
         }
         $lines[] = "";
+    }
+
+    // Optional user custom C# snippet (apphost.custom.cs) preserved across syncs
+    $customSnippetFile = $hubDir . '/apphost.custom.cs';
+    if (is_file($customSnippetFile)) {
+        $customCode = trim((string)@file_get_contents($customSnippetFile));
+        if ($customCode !== '') {
+            $lines[] = "// --- BEGIN apphost.custom.cs ---";
+            $lines[] = $customCode;
+            $lines[] = "// --- END apphost.custom.cs ---";
+            $lines[] = "";
+        }
     }
 
     $lines[] = "builder.Build().Run();";

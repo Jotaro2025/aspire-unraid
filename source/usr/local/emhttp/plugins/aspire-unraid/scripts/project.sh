@@ -472,6 +472,7 @@ cmd_build() {
     ensure_directories
 
     local log_file="${LOGS_DIR}/build-${project_id}.log"
+    rotate_log_if_large "${log_file}"
     local hub_pid_file="${RUN_DIR}/hub.pid"
     local hub_apphost="${HUB_DIR}/apphost.cs"
     local was_hub_running="false"
@@ -616,6 +617,7 @@ cmd_start() {
 
     local pid_file="${RUN_DIR}/${project_id}.pid"
     local log_file="${LOGS_DIR}/run-${project_id}.log"
+    rotate_log_if_large "${log_file}"
 
     # Check if already running
     if [ -f "${pid_file}" ]; then
@@ -919,6 +921,7 @@ cmd_compose_start() {
     local comp_proj
     comp_proj="$(compose_project_name "${project_id}")"
     local log_file="${LOGS_DIR}/run-${project_id}.log"
+    rotate_log_if_large "${log_file}"
     local track_file="${RUN_DIR}/${project_id}.compose"
 
     local args=(-p "${comp_proj}" -f "${compose_file}" up -d)
@@ -1008,6 +1011,85 @@ cmd_compose_status() {
     fi
 
     echo "{\"ok\":true,\"running\":${running},\"running_count\":${running_count:-0},\"total_count\":${total_count:-0},\"ports\":\"$(json_escape "${ports_raw}")\",\"services\":\"$(json_escape "${services_raw}")\",\"branch\":\"$(json_escape "${git_branch}")\",\"commit\":\"$(json_escape "${git_commit}")\",\"dirty\":${git_dirty:-0}}"
+}
+
+cmd_batch_compose_status() {
+    if ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then
+        echo '{"ok":true,"rows":""}'
+        exit 0
+    fi
+    local raw
+    raw="$(docker ps -a --filter "label=com.docker.compose.project" --format '{{.Label "com.docker.compose.project"}}|{{.Label "com.docker.compose.service"}}|{{.State}}|{{.Ports}}' 2>/dev/null || true)"
+    echo "{\"ok\":true,\"rows\":\"$(json_escape "${raw}")\"}"
+}
+
+cmd_compose_service_logs() {
+    local project_id="${1:-}"
+    local target_dir="${2:-}"
+    local compose_file="${3:-}"
+    local service="${4:-}"
+    local lines="${5:-150}"
+    if [[ ! "${service}" =~ ^[a-zA-Z0-9._-]+$ ]]; then
+        echo '{"ok":false,"error":"Invalid service name."}'
+        exit 1
+    fi
+    local comp_proj
+    comp_proj="$(compose_project_name "${project_id}")"
+    if [ -f "${compose_file}" ] && command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
+        local out
+        out="$(cd "${target_dir}" && run_compose -p "${comp_proj}" -f "${compose_file}" logs --tail "${lines}" --no-color "${service}" 2>&1 || true)"
+        echo "{\"ok\":true,\"log\":\"$(json_escape "${out:-'(该服务暂无日志)'}")\"}"
+        return
+    fi
+    echo '{"ok":false,"error":"Docker 或 Compose 文件不可用。"}'
+    exit 1
+}
+
+cmd_compose_service_restart() {
+    local project_id="${1:-}"
+    local target_dir="${2:-}"
+    local compose_file="${3:-}"
+    local service="${4:-}"
+    if [[ ! "${service}" =~ ^[a-zA-Z0-9._-]+$ ]]; then
+        echo '{"ok":false,"error":"Invalid service name."}'
+        exit 1
+    fi
+    local comp_proj
+    comp_proj="$(compose_project_name "${project_id}")"
+    if [ ! -f "${compose_file}" ] || ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then
+        echo '{"ok":false,"error":"Docker 或 Compose 文件不可用。"}'
+        exit 1
+    fi
+    local out
+    if out="$(cd "${target_dir}" && run_compose -p "${comp_proj}" -f "${compose_file}" restart "${service}" 2>&1)"; then
+        echo "{\"ok\":true,\"service\":\"$(json_escape "${service}")\",\"log\":\"$(json_escape "${out}")\"}"
+    else
+        echo "{\"ok\":false,\"error\":\"重启服务 ${service} 失败\",\"log\":\"$(json_escape "${out}")\"}"
+        exit 1
+    fi
+}
+
+cmd_git_check_updates() {
+    local target_dir="${1:-}"
+    if [ ! -d "${target_dir}/.git" ]; then
+        echo '{"ok":false,"error":"Not a Git repository."}'
+        exit 1
+    fi
+    if ! GIT_TERMINAL_PROMPT=0 git -C "${target_dir}" fetch --quiet 2>/dev/null; then
+        echo '{"ok":false,"error":"git fetch 失败，请检查网络或仓库认证。"}'
+        exit 1
+    fi
+    local upstream
+    upstream="$(git -C "${target_dir}" rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null || true)"
+    if [ -z "${upstream}" ]; then
+        echo '{"ok":true,"behind":0,"ahead":0,"upstream":""}'
+        exit 0
+    fi
+    local counts ahead behind
+    counts="$(git -C "${target_dir}" rev-list --left-right --count "HEAD...${upstream}" 2>/dev/null || echo '0 0')"
+    ahead="$(printf '%s' "${counts}" | awk '{print $1+0}')"
+    behind="$(printf '%s' "${counts}" | awk '{print $2+0}')"
+    echo "{\"ok\":true,\"ahead\":${ahead:-0},\"behind\":${behind:-0},\"upstream\":\"$(json_escape "${upstream}")\"}"
 }
 
 cmd_docker_rm() {
@@ -1113,10 +1195,14 @@ case "${ACTION}" in
     docker-rm)      cmd_docker_rm "$@" ;;
     docker-stats)   cmd_docker_stats ;;
     list-images)    cmd_list_local_images ;;
-    compose-start)  cmd_compose_start "$@" ;;
-    compose-stop)   cmd_compose_stop "$@" ;;
-    compose-status) cmd_compose_status "$@" ;;
-    compose-logs)   cmd_compose_logs "$@" ;;
+    compose-start)           cmd_compose_start "$@" ;;
+    compose-stop)            cmd_compose_stop "$@" ;;
+    compose-status)          cmd_compose_status "$@" ;;
+    batch-compose-status)    cmd_batch_compose_status ;;
+    compose-logs)            cmd_compose_logs "$@" ;;
+    compose-service-logs)    cmd_compose_service_logs "$@" ;;
+    compose-service-restart) cmd_compose_service_restart "$@" ;;
+    git-check-updates)       cmd_git_check_updates "$@" ;;
     *)
         echo "{\"ok\":false,\"error\":\"Unknown project action: $(json_escape "${ACTION}")\"}"
         exit 1

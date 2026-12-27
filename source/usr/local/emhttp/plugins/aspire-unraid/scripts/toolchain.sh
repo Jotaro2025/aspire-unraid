@@ -97,10 +97,14 @@ cmd_status() {
     local appdata_writable="false"
     local disk_avail=""
     local disk_use_pct=""
+    local logs_size=""
+    local nuget_size=""
     if [ -d "${APPDATA_DIR}" ] && [ -w "${APPDATA_DIR}" ]; then
         appdata_writable="true"
         disk_avail="$(df -h "${APPDATA_DIR}" 2>/dev/null | awk 'NR==2{print $4}' || true)"
         disk_use_pct="$(df -h "${APPDATA_DIR}" 2>/dev/null | awk 'NR==2{print $5}' || true)"
+        [ -d "${LOGS_DIR}" ] && logs_size="$(du -sh "${LOGS_DIR}" 2>/dev/null | awk '{print $1}' || true)"
+        [ -d "${NUGET_CACHE_DIR}" ] && nuget_size="$(du -sh "${NUGET_CACHE_DIR}" 2>/dev/null | awk '{print $1}' || true)"
     elif [ -d "$(dirname "${APPDATA_DIR}")" ]; then
         disk_avail="$(df -h "$(dirname "${APPDATA_DIR}")" 2>/dev/null | awk 'NR==2{print $4}' || true)"
         disk_use_pct="$(df -h "$(dirname "${APPDATA_DIR}")" 2>/dev/null | awk 'NR==2{print $5}' || true)"
@@ -114,7 +118,9 @@ cmd_status() {
     "has_libicu": ${has_libicu},
     "appdata_writable": ${appdata_writable},
     "disk_avail": "$(json_escape "${disk_avail}")",
-    "disk_use_pct": "$(json_escape "${disk_use_pct}")"
+    "disk_use_pct": "$(json_escape "${disk_use_pct}")",
+    "logs_size": "$(json_escape "${logs_size}")",
+    "nuget_size": "$(json_escape "${nuget_size}")"
   },
   "paths": {
     "appdata": "$(json_escape "${APPDATA_DIR}")",
@@ -307,9 +313,72 @@ cmd_docker_prune() {
     echo "{\"ok\":true,\"log\":\"$(json_escape "${combined}")\"}"
 }
 
+cmd_aspire_version() {
+    local ver=""
+    if command -v aspire >/dev/null 2>&1; then
+        ver="$(aspire --version 2>/dev/null | head -n 1 || true)"
+    fi
+    echo "{\"ok\":true,\"version\":\"$(json_escape "${ver}")\"}"
+}
+
+cmd_clean_logs() {
+    ensure_directories
+    local removed=0
+    local truncated=0
+    if [ -d "${LOGS_DIR}" ]; then
+        for f in "${LOGS_DIR}"/*.log.1; do
+            [ -e "${f}" ] || continue
+            rm -f "${f}" 2>/dev/null && removed=$((removed + 1))
+        done
+        for f in "${LOGS_DIR}"/*.log; do
+            [ -e "${f}" ] || continue
+            : > "${f}" 2>/dev/null && truncated=$((truncated + 1))
+        done
+    fi
+    local new_size
+    new_size="$(du -sh "${LOGS_DIR}" 2>/dev/null | awk '{print $1}' || echo '0')"
+    echo "{\"ok\":true,\"removed\":${removed},\"truncated\":${truncated},\"logs_size\":\"$(json_escape "${new_size}")\"}"
+}
+
+cmd_clean_nuget() {
+    check_array
+    local out=""
+    if command -v dotnet >/dev/null 2>&1; then
+        out="$(dotnet nuget locals all --clear 2>&1 || true)"
+    elif [ -d "${NUGET_CACHE_DIR}" ]; then
+        rm -rf "${NUGET_CACHE_DIR:?}"/* 2>/dev/null || true
+        out="Cleared ${NUGET_CACHE_DIR}"
+    fi
+    local new_size
+    new_size="$(du -sh "${NUGET_CACHE_DIR}" 2>/dev/null | awk '{print $1}' || echo '0')"
+    echo "{\"ok\":true,\"nuget_size\":\"$(json_escape "${new_size}")\",\"log\":\"$(json_escape "${out}")\"}"
+}
+
+cmd_docker_networks() {
+    if ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then
+        echo '{"ok":true,"networks":""}'
+        exit 0
+    fi
+    local raw
+    raw="$(docker network ls --format '{{.Name}}|{{.Driver}}' 2>/dev/null || true)"
+    echo "{\"ok\":true,\"networks\":\"$(json_escape "${raw}")\"}"
+}
+
 case "${ACTION}" in
     status)
         cmd_status
+        ;;
+    aspire-version)
+        cmd_aspire_version
+        ;;
+    clean-logs)
+        cmd_clean_logs
+        ;;
+    clean-nuget)
+        cmd_clean_nuget
+        ;;
+    docker-networks)
+        cmd_docker_networks
         ;;
     docker-prune)
         cmd_docker_prune
