@@ -2305,6 +2305,7 @@ server {
       const pendingBadge = document.getElementById('hub-pending-badge');
       const meta = document.getElementById('hub-meta');
       const btnDash = document.getElementById('btn-hub-dashboard');
+      const btnCopyHubUrl = document.getElementById('btn-copy-hub-url');
       const btnStart = document.getElementById('btn-hub-start');
       const btnStop = document.getElementById('btn-hub-stop');
       const btnRestart = document.getElementById('btn-hub-restart');
@@ -2318,6 +2319,7 @@ server {
         btnRestart.className = res.reload_pending ? 'aspire-btn aspire-btn-primary' : 'aspire-btn aspire-btn-secondary';
         btnDash.href = res.dashboard_login_url;
         btnDash.style.display = 'inline-flex';
+        if (btnCopyHubUrl) { btnCopyHubUrl.dataset.url = res.dashboard_login_url; btnCopyHubUrl.style.display = 'inline-flex'; }
         btnStart.style.display = 'none';
         btnStop.style.display = 'inline-flex';
       } else {
@@ -2327,6 +2329,7 @@ server {
         pendingBadge.style.display = 'none';
         btnRestart.className = 'aspire-btn aspire-btn-secondary';
         btnDash.style.display = 'none';
+        if (btnCopyHubUrl) btnCopyHubUrl.style.display = 'none';
         btnStart.style.display = 'inline-flex';
         btnStop.style.display = 'none';
       }
@@ -2335,6 +2338,15 @@ server {
       document.getElementById('hub-meta').textContent = '获取 Hub 状态失败: ' + e.message;
     }
   }
+
+  document.getElementById('btn-copy-hub-url')?.addEventListener('click', async (e) => {
+    const u = e.currentTarget.dataset.url || '';
+    if (!u) return;
+    try {
+      await copyText(u);
+      showAlert('已复制统一 Aspire 仪表盘免密直达链接', 'success');
+    } catch { showAlert('复制失败，请手动复制', 'info'); }
+  });
 
   document.getElementById('btn-hub-start').addEventListener('click', (e) => {
     withBusy(e.currentTarget, '启动中...', async () => {

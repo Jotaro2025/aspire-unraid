@@ -93,6 +93,7 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
       <div class="aspire-hub-toolbar" id="hub-actions">
         <div class="aspire-action-group">
           <a id="btn-hub-dashboard" href="#" target="_blank" rel="noopener" class="aspire-btn aspire-btn-success" style="display:none;">打开 Aspire 仪表盘 ↗</a>
+          <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-copy-hub-url" style="display:none;" title="复制携带固定密钥的 Aspire 仪表盘直达链接">复制链接</button>
           <button type="button" class="aspire-btn aspire-btn-primary" id="btn-hub-start">启动统一 Hub</button>
           <button type="button" class="aspire-btn aspire-btn-danger" id="btn-hub-stop" style="display:none;">停止 Hub</button>
           <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-hub-restart" title="重新生成 apphost.cs 并重载 Hub 进程">同步编排并重载</button>
