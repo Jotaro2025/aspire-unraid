@@ -1063,6 +1063,20 @@
       });
     });
   }
+  document.getElementById('btn-browse-appdata')?.addEventListener('click', () => {
+    const inp = document.getElementById('cfg-appdata');
+    openDirBrowser(inp.value.trim() || '/mnt/user/appdata', (picked) => {
+      inp.value = picked;
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  });
+  document.getElementById('btn-browse-projects')?.addEventListener('click', () => {
+    const inp = document.getElementById('cfg-projects');
+    openDirBrowser(inp.value.trim() || '/mnt/user/appdata', (picked) => {
+      inp.value = picked;
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  });
 
   // NuGet.Config Editor Modal
   const NUGET_PRESETS = {

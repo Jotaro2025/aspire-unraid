@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.27.48">
+<!ENTITY version     "2026.12.27.49">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "1aa5103e8f310b4eaeaf3a219cbc8663">
+<!ENTITY pkgMD5      "eda38a3ccbb78134cd7d4493a25860c1">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,8 @@
         icon="code">
 
 <CHANGES>
+###2026.12.27.49
+- Wired the `/mnt` Directory Path Picker directly to `APPDATA_DIR` and `PROJECTS_DIR` inputs in Global Settings.
 ###2026.12.27.48
 - Added line-wrap toggle ("自动换行") in the Log Viewer toolbar for clean horizontal reading of wide CLI tables (`aspire ps`, `docker ps`, build logs).
 ###2026.12.27.47

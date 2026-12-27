@@ -596,12 +596,18 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
         <div class="aspire-field-row">
           <div class="aspire-field">
             <label>插件持久化数据目录 (<code>APPDATA_DIR</code>) *</label>
-            <input type="text" name="APPDATA_DIR" id="cfg-appdata" value="<?= htmlspecialchars($cfg['APPDATA_DIR'], ENT_QUOTES) ?>" required>
+            <div class="aspire-token-row">
+              <input type="text" name="APPDATA_DIR" id="cfg-appdata" value="<?= htmlspecialchars($cfg['APPDATA_DIR'], ENT_QUOTES) ?>" required>
+              <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-browse-appdata">浏览...</button>
+            </div>
             <small class="aspire-hint">存放 <code>dotnetup</code>、.NET SDK、<code>NuGet</code> 缓存与日志，须位于 <code>/mnt/</code> 下。</small>
           </div>
           <div class="aspire-field">
             <label>默认项目存放目录 (<code>PROJECTS_DIR</code>) *</label>
-            <input type="text" name="PROJECTS_DIR" id="cfg-projects" value="<?= htmlspecialchars($cfg['PROJECTS_DIR'], ENT_QUOTES) ?>" required>
+            <div class="aspire-token-row">
+              <input type="text" name="PROJECTS_DIR" id="cfg-projects" value="<?= htmlspecialchars($cfg['PROJECTS_DIR'], ENT_QUOTES) ?>" required>
+              <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-browse-projects">浏览...</button>
+            </div>
             <small class="aspire-hint">新建项目和 Git 克隆时的默认父目录。</small>
           </div>
         </div>
