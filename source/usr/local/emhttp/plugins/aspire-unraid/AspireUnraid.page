@@ -1130,6 +1130,13 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
       </div>
       <div style="padding:14px 16px;display:flex;flex-direction:column;gap:10px;">
         <div id="file-editor-path" class="aspire-muted" style="font-family:monospace;"></div>
+        <div id="file-editor-dockerfile-presets" class="aspire-preset-row" style="display:none;margin:0;">
+          <span class="aspire-muted">Dockerfile 模板：</span>
+          <button type="button" class="aspire-btn aspire-btn-sm btn-df-template" data-tpl="dotnet">.NET 10</button>
+          <button type="button" class="aspire-btn aspire-btn-sm btn-df-template" data-tpl="python">Python (uv)</button>
+          <button type="button" class="aspire-btn aspire-btn-sm btn-df-template" data-tpl="node">Node 22</button>
+          <button type="button" class="aspire-btn aspire-btn-sm btn-df-template" data-tpl="go">Go 1.24</button>
+        </div>
         <textarea id="file-editor-content" class="aspire-textarea" rows="18" spellcheck="false" style="min-height:320px;"></textarea>
         <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
           <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-validate-compose-file" style="display:none;">校验 YAML 语法</button>

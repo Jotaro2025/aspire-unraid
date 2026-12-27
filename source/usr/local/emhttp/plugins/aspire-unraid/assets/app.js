@@ -989,6 +989,8 @@
       if (valBtn) valBtn.style.display = kind === 'compose' ? 'inline-flex' : 'none';
       const fmtJsonBtn = document.getElementById('btn-format-json-file');
       if (fmtJsonBtn) fmtJsonBtn.style.display = kind === 'appsettings' ? 'inline-flex' : 'none';
+      const dfPresetRow = document.getElementById('file-editor-dockerfile-presets');
+      if (dfPresetRow) dfPresetRow.style.display = kind === 'dockerfile' ? 'flex' : 'none';
       const kindSel = document.getElementById('file-editor-kind-select');
       if (kindSel) {
         const kinds = Array.isArray(res.available_kinds) ? res.available_kinds : [];
@@ -1018,6 +1020,22 @@
     } catch (err) {
       showAlert('JSON 语法错误: ' + err.message, 'error');
     }
+  });
+  const DOCKERFILE_TEMPLATES = {
+    dotnet: `FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build\nWORKDIR /src\nCOPY . .\nRUN dotnet publish -c Release -o /app/publish\n\nFROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final\nWORKDIR /app\nEXPOSE 8080\nENV ASPNETCORE_URLS=http://+:8080\nCOPY --from=build /app/publish .\nENTRYPOINT ["dotnet", "App.dll"]\n`,
+    python: `FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim\nWORKDIR /app\nCOPY pyproject.toml uv.lock* ./\nRUN uv sync --frozen --no-dev || uv sync --no-dev\nCOPY . .\nEXPOSE 8000\nCMD ["uv", "run", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]\n`,
+    node: `FROM node:22-alpine AS build\nWORKDIR /app\nCOPY package*.json ./\nRUN npm ci\nCOPY . .\nRUN npm run build\n\nFROM node:22-alpine AS final\nWORKDIR /app\nENV NODE_ENV=production\nEXPOSE 3000\nCOPY --from=build /app .\nCMD ["node", "dist/index.js"]\n`,
+    go: `FROM golang:1.24-alpine AS build\nWORKDIR /src\nCOPY go.mod go.sum* ./\nRUN go mod download\nCOPY . .\nRUN CGO_ENABLED=0 go build -o /out/app .\n\nFROM alpine:3.21\nWORKDIR /app\nEXPOSE 8080\nCOPY --from=build /out/app ./app\nENTRYPOINT ["./app"]\n`,
+  };
+  document.querySelectorAll('.btn-df-template').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const tpl = DOCKERFILE_TEMPLATES[btn.dataset.tpl];
+      const ta = document.getElementById('file-editor-content');
+      if (!tpl || !ta) return;
+      if (ta.value.trim() !== '' && !(await showConfirmModal('替换 Dockerfile 内容', '当前编辑器已有内容，确认替换为所选多阶段 Dockerfile 模板吗？', '确认替换'))) return;
+      ta.value = tpl;
+      showAlert(`已填入 ${btn.textContent} 多阶段 Dockerfile 模板（点击「保存文件」生效）`, 'info');
+    });
   });
   function closeFileEditorModal() {
     document.getElementById('aspire-file-editor-modal').style.display = 'none';
