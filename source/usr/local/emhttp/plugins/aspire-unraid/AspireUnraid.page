@@ -772,6 +772,7 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
             <span class="aspire-badge hub">v<?= htmlspecialchars($pluginVer, ENT_QUOTES) ?></span>
             <button type="button" class="aspire-btn aspire-btn-secondary aspire-btn-sm" id="btn-run-diagnostics">一键环境诊断</button>
             <button type="button" class="aspire-btn aspire-btn-secondary aspire-btn-sm" id="btn-download-diag-bundle">下载诊断包</button>
+            <button type="button" class="aspire-btn aspire-btn-secondary aspire-btn-sm" id="btn-copy-md-summary" title="复制 Markdown 格式环境摘要，方便提交 Issue">复制摘要</button>
             <button type="button" class="aspire-btn aspire-btn-secondary aspire-btn-sm" id="btn-check-update">检查更新</button>
             <button type="button" class="aspire-btn aspire-btn-success aspire-btn-sm" id="btn-do-update" style="display:none;">立即在线更新</button>
           </div>

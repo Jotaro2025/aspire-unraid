@@ -4030,6 +4030,46 @@ server {
     });
   }
 
+  // Dirty-form unsaved indicator helper for Settings & Git Config forms
+  function wireDirtyForm(formId) {
+    const form = document.getElementById(formId);
+    if (!form) return;
+    const submitBtn = form.querySelector('button[type="submit"]');
+    if (!submitBtn) return;
+    const baseText = submitBtn.textContent.trim();
+    const markDirty = () => { submitBtn.textContent = baseText + ' • 未保存'; };
+    const clearDirty = () => { submitBtn.textContent = baseText; };
+    form.addEventListener('input', markDirty);
+    form.addEventListener('change', markDirty);
+    form.addEventListener('submit', () => setTimeout(clearDirty, 400));
+  }
+  wireDirtyForm('form-settings');
+  wireDirtyForm('form-git-config');
+
+  const copyMdSummaryBtn = document.getElementById('btn-copy-md-summary');
+  if (copyMdSummaryBtn) {
+    copyMdSummaryBtn.addEventListener('click', async () => {
+      const hubVal = document.getElementById('kpi-hub')?.textContent || '--';
+      const projVal = document.getElementById('kpi-projects')?.textContent || '--';
+      const tcVal = document.getElementById('kpi-toolchain')?.textContent || '--';
+      const stVal = document.getElementById('kpi-storage')?.textContent || '--';
+      const md = [
+        '| 项目 | 状态 |',
+        '| --- | --- |',
+        `| 统一 Hub | ${hubVal} |`,
+        `| 托管项目 | ${projVal} |`,
+        `| 工具链 | ${tcVal} |`,
+        `| 持久化存储 | ${stVal} |`,
+      ].join('\n');
+      try {
+        await copyText(md);
+        showAlert('已复制 Markdown 环境摘要表格到剪贴板', 'success');
+      } catch {
+        openLogModal('Markdown 环境摘要', md);
+      }
+    });
+  }
+
   document.getElementById('btn-refresh-all').addEventListener('click', () => {
     loadConfig();
     loadToolchain();
