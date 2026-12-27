@@ -296,6 +296,7 @@ switch ($action) {
         $newCfg['TELEMETRY_MAX_TRACE_COUNT'] = (string)max(100, (int)($input['TELEMETRY_MAX_TRACE_COUNT'] ?? $cfg['TELEMETRY_MAX_TRACE_COUNT']));
         $newCfg['TELEMETRY_MAX_METRICS_COUNT'] = (string)max(1000, (int)($input['TELEMETRY_MAX_METRICS_COUNT'] ?? $cfg['TELEMETRY_MAX_METRICS_COUNT']));
         $newCfg['ASPIRE_TELEMETRY_OPTOUT'] = (!empty($input['ASPIRE_TELEMETRY_OPTOUT']) && $input['ASPIRE_TELEMETRY_OPTOUT'] !== 'false') ? 'true' : 'false';
+        $newCfg['ASPIRE_APPHOST_SERVER_V2'] = (!empty($input['ASPIRE_APPHOST_SERVER_V2']) && $input['ASPIRE_APPHOST_SERVER_V2'] !== 'false') ? 'true' : 'false';
         $newCfg['ASPIRE_LOCALE_OVERRIDE'] = trim((string)($input['ASPIRE_LOCALE_OVERRIDE'] ?? $cfg['ASPIRE_LOCALE_OVERRIDE']));
         $newCfg['AUTO_START_PROJECTS'] = (!empty($input['AUTO_START_PROJECTS']) && $input['AUTO_START_PROJECTS'] !== 'false') ? 'true' : 'false';
         $newCfg['AUTO_START_HUB'] = (!isset($input['AUTO_START_HUB']) || ($input['AUTO_START_HUB'] !== 'false' && $input['AUTO_START_HUB'] !== false)) ? 'true' : 'false';
@@ -775,6 +776,7 @@ switch ($action) {
             $p['notes'] = (string)($p['notes'] ?? '');
             $p['tags'] = isset($p['tags']) && is_array($p['tags']) ? array_values($p['tags']) : [];
             $p['pinned'] = !empty($p['pinned']);
+            $p['enable_terminal'] = !empty($p['enable_terminal']);
             $p['hub_references'] = isset($p['hub_references']) && is_array($p['hub_references']) ? array_values($p['hub_references']) : [];
             $p['hub_wait_for'] = !array_key_exists('hub_wait_for', $p) || !empty($p['hub_wait_for']);
             $p['docker_stat'] = null;
@@ -837,6 +839,8 @@ switch ($action) {
         $sdkVersion = trim((string)($input['sdk_version'] ?? ''));
         $initGit = (!isset($input['init_git']) || ($input['init_git'] !== 'false' && $input['init_git'] !== false)) ? 'true' : 'false';
         $fixedToken = trim((string)($input['fixed_token'] ?? ''));
+        $templateRepo = trim((string)($input['template_repository'] ?? ''));
+        $templateRef = trim((string)($input['template_repository_ref'] ?? ''));
 
         if ($name === '' || !preg_match('/^[a-zA-Z0-9._-]+$/', $name)) {
             json_response(['ok' => false, 'error' => 'Invalid project name (use letters, numbers, ., _, -).'], 400);
@@ -846,7 +850,7 @@ switch ($action) {
         }
 
         $targetDir = $parentDir . '/' . $name;
-        $res = aspire_run_script('project.sh', ['new', $name, $template, $targetDir, $sdkVersion, $initGit]);
+        $res = aspire_run_script('project.sh', ['new', $name, $template, $targetDir, $sdkVersion, $initGit, $templateRepo, $templateRef]);
         if (empty($res['ok'])) {
             json_response($res, 500);
         }
@@ -1402,6 +1406,9 @@ switch ($action) {
                 }
                 if (isset($input['pinned'])) {
                     $p['pinned'] = ($input['pinned'] === true || $input['pinned'] === 'true' || $input['pinned'] === '1');
+                }
+                if (isset($input['enable_terminal'])) {
+                    $p['enable_terminal'] = ($input['enable_terminal'] === true || $input['enable_terminal'] === 'true' || $input['enable_terminal'] === '1');
                 }
                 if (isset($input['hub_references_json'])) {
                     $refList = json_decode((string)$input['hub_references_json'], true);

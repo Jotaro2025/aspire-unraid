@@ -197,6 +197,20 @@ cmd_describe() {
     echo '{"ok":true,"resources":[]}'
 }
 
+cmd_describe_mermaid() {
+    if ! command -v aspire >/dev/null 2>&1 || [ ! -f "${HUB_APPHOST}" ]; then
+        echo '{"ok":false,"error":"Aspire CLI 或 Hub apphost.cs 不可用。"}'
+        exit 1
+    fi
+    local out
+    if out="$(aspire describe --apphost "${HUB_APPHOST}" --format mermaid --non-interactive --nologo 2>&1 | strip_ansi)"; then
+        echo "{\"ok\":true,\"mermaid\":\"$(json_escape "${out}")\"}"
+    else
+        echo "{\"ok\":false,\"error\":\"导出 Mermaid 图失败（请确认统一 Hub 正在运行且 Aspire CLI >= 17.0）\",\"log\":\"$(json_escape "${out}")\"}"
+        exit 1
+    fi
+}
+
 cmd_resource() {
     local res_name="${1:-}"
     local res_cmd="${2:-}"
@@ -239,6 +253,7 @@ case "${ACTION}" in
     stop)          cmd_stop ;;
     logs)          cmd_logs "$@" ;;
     describe)      cmd_describe ;;
+    mermaid)       cmd_describe_mermaid ;;
     resource)      cmd_resource "$@" ;;
     resource-logs) cmd_resource_logs "$@" ;;
     *)

@@ -256,6 +256,8 @@ cmd_new() {
     local target_dir="${3:-}"
     local sdk_version="${4:-}"
     local init_git="${5:-true}"
+    local template_repo="${6:-}"
+    local template_ref="${7:-}"
 
     ensure_directories
 
@@ -297,7 +299,15 @@ cmd_new() {
 EOF
     fi
 
-    if aspire new "${template}" --name "${name}" --output "${target_dir}" --non-interactive > "${log_file}" 2>&1; then
+    local new_args=("new" "${template}" "--name" "${name}" "--output" "${target_dir}" "--non-interactive")
+    if [ -n "${template_repo}" ]; then
+        new_args+=("--template-repository" "${template_repo}")
+        if [ -n "${template_ref}" ]; then
+            new_args+=("--template-repository-ref" "${template_ref}")
+        fi
+    fi
+
+    if aspire "${new_args[@]}" > "${log_file}" 2>&1; then
         if [ "${init_git}" = "true" ] && command -v git >/dev/null 2>&1 && [ ! -d "${target_dir}/.git" ]; then
             write_default_gitignore "${target_dir}"
             (cd "${target_dir}" && (git init -b main >/dev/null 2>&1 || git init >/dev/null 2>&1)) || true
@@ -1092,6 +1102,27 @@ cmd_git_check_updates() {
     echo "{\"ok\":true,\"ahead\":${ahead:-0},\"behind\":${behind:-0},\"upstream\":\"$(json_escape "${upstream}")\"}"
 }
 
+cmd_aspire_update_project() {
+    local project_id="${1:-}"
+    local target_dir="${2:-}"
+    if ! command -v aspire >/dev/null 2>&1; then
+        echo '{"ok":false,"error":"Aspire CLI 未安装。"}'
+        exit 1
+    fi
+    if [ ! -d "${target_dir}" ]; then
+        echo '{"ok":false,"error":"项目目录不存在。"}'
+        exit 1
+    fi
+    ensure_directories
+    local log_file="${LOGS_DIR}/aspire-update-${project_id}.log"
+    if (cd "${target_dir}" && aspire update --non-interactive --nologo) > "${log_file}" 2>&1; then
+        echo "{\"ok\":true,\"log\":\"$(json_escape "$(tail -n 60 "${log_file}")")\"}"
+    else
+        echo "{\"ok\":false,\"error\":\"aspire update 失败\",\"log\":\"$(json_escape "$(tail -n 80 "${log_file}")")\"}"
+        exit 1
+    fi
+}
+
 cmd_compose_pull() {
     local project_id="${1:-}"
     local target_dir="${2:-}"
@@ -1448,6 +1479,7 @@ case "${ACTION}" in
     compose-service-restart) cmd_compose_service_restart "$@" ;;
     compose-validate)        cmd_compose_validate "$@" ;;
     compose-pull)            cmd_compose_pull "$@" ;;
+    aspire-update-project)   cmd_aspire_update_project "$@" ;;
     git-check-updates)       cmd_git_check_updates "$@" ;;
     git-status-detail)       cmd_git_status_detail "$@" ;;
     git-stash)               cmd_git_stash "$@" ;;

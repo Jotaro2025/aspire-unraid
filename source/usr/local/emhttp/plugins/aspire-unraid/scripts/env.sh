@@ -74,6 +74,7 @@ export GIT_CONFIG_GLOBAL="${GIT_CONFIG_DIR}/gitconfig"
 export GH_CONFIG_DIR="${GH_CONFIG_DIR}"
 export DOTNET_CLI_TELEMETRY_OPTOUT="1"
 export ASPIRE_CLI_TELEMETRY_OPTOUT="$( [ "${ASPIRE_TELEMETRY_OPTOUT}" = "true" ] && echo "1" || echo "0" )"
+export DASHBOARD_TELEMETRY_OPTOUT="${ASPIRE_TELEMETRY_OPTOUT:-true}"
 export ASPIRE_CONTAINER_RUNTIME="${ASPIRE_CONTAINER_RUNTIME:-docker}"
 export DASHBOARD__APPLICATIONNAME="${DASHBOARD_APP_NAME:-Unraid Aspire Hub}"
 export DASHBOARD__TELEMETRYLIMITS__MAXLOGCOUNT="${TELEMETRY_MAX_LOG_COUNT:-10000}"
@@ -106,6 +107,16 @@ fi
 
 # Prepend plugin-managed toolchains to PATH
 export PATH="${DOTNETUP_BIN_DIR}:${DOTNET_INSTALL_DIR}:${ASPIRE_HOME_DIR}/bin:${GH_BIN_DIR}:${DOTNET_CLI_HOME_DIR}/.dotnet/tools:${PATH}"
+
+# Aspire 17.0: Enable Bash shell completions automatically for interactive Unraid SSH/WebTerminal sessions
+if [[ $- == *i* ]] && [ -n "${BASH_VERSION:-}" ] && command -v aspire >/dev/null 2>&1; then
+    _aspire_comp_cache="${XDG_CACHE_HOME}/aspire-completion.bash"
+    if [ ! -s "${_aspire_comp_cache}" ] && [ -d "${XDG_CACHE_HOME}" ]; then
+        aspire completions script bash > "${_aspire_comp_cache}" 2>/dev/null || rm -f "${_aspire_comp_cache}"
+    fi
+    # shellcheck disable=SC1090
+    [ -s "${_aspire_comp_cache}" ] && source "${_aspire_comp_cache}" 2>/dev/null || true
+fi
 
 ensure_directories() {
     mkdir -p "${BOOT_CFG_DIR}" "${RUN_DIR}" 2>/dev/null || true

@@ -937,6 +937,7 @@
     document.getElementById('hub-cmd-args').value = proj.custom_args || '';
     document.getElementById('hub-cmd-workdir').value = proj.custom_workdir || '';
     document.getElementById('hub-cmd-health').value = proj.health_check_path || '';
+    document.getElementById('hub-cmd-terminal').checked = !!proj.enable_terminal;
     document.getElementById('aspire-hub-cmd-modal').style.display = 'flex';
   }
   function closeHubCmdModal() {
@@ -956,6 +957,7 @@
         custom_args: document.getElementById('hub-cmd-args').value.trim(),
         custom_workdir: document.getElementById('hub-cmd-workdir').value.trim(),
         health_check_path: document.getElementById('hub-cmd-health').value.trim(),
+        enable_terminal: document.getElementById('hub-cmd-terminal').checked,
       });
       closeHubCmdModal();
       showAlert(`已保存「${proj.name}」的启动命令与健康检查（点击「同步编排并重载」生效）`, 'success');
@@ -1759,6 +1761,17 @@ server {
     document.getElementById('aspire-topology-modal').style.display = 'flex';
   }
   document.getElementById('btn-hub-topology').addEventListener('click', openTopologyModal);
+  document.getElementById('btn-hub-mermaid').addEventListener('click', (e) => {
+    withBusy(e.currentTarget, '导出中...', async () => {
+      try {
+        const res = await apiCall('hub_mermaid');
+        openLogModal('Aspire 17 官方 Mermaid 资源拓扑图 (aspire describe --format mermaid)', res.mermaid || '');
+      } catch (err) {
+        showAlert('导出 Mermaid 失败: ' + err.message, 'error');
+        if (err.log) openLogModal('aspire describe --format mermaid 错误', err.log);
+      }
+    });
+  });
   document.getElementById('btn-close-topology-modal').addEventListener('click', () => {
     document.getElementById('aspire-topology-modal').style.display = 'none';
   });
@@ -1932,6 +1945,7 @@ server {
     document.getElementById('cfg-max-metrics').value = currentConfig.TELEMETRY_MAX_METRICS_COUNT || '50000';
     document.getElementById('cfg-unsecured').checked = currentConfig.ALLOW_UNSECURED_TRANSPORT === 'true';
     document.getElementById('cfg-telemetry-optout').checked = (currentConfig.ASPIRE_TELEMETRY_OPTOUT || 'true') === 'true';
+    document.getElementById('cfg-apphost-v2').checked = currentConfig.ASPIRE_APPHOST_SERVER_V2 === 'true';
     document.getElementById('cfg-autostart').checked = currentConfig.AUTO_START_PROJECTS === 'true';
     document.getElementById('cfg-autostart-hub').checked = (currentConfig.AUTO_START_HUB || 'true') === 'true';
     document.getElementById('cfg-unraid-notify').checked = currentConfig.UNRAID_NOTIFY_ENABLED === 'true';
@@ -2167,6 +2181,8 @@ server {
     document.getElementById('new-docker-advanced-wrap').style.display = isDockerImg ? 'block' : 'none';
     document.getElementById('new-code-advanced-wrap').style.display = (isDockerImg || isCompose) ? 'none' : 'block';
     document.getElementById('new-fixed-token-wrap').style.display = isStandalone ? 'block' : 'none';
+    const tplRepoWrap = document.getElementById('new-template-repo-wrap');
+    if (tplRepoWrap) tplRepoWrap.style.display = isStandalone ? 'grid' : 'none';
     document.getElementById('new-explicit-start-wrap').style.display = (isStandalone || isCompose) ? 'none' : 'block';
     const nameInput = document.getElementById('new-name');
     const nameLabel = document.getElementById('new-name-label');
@@ -2241,14 +2257,14 @@ server {
 
   // One-click popular Docker image presets
   const DOCKER_PRESETS = {
-    redis: { name: 'redis', image: 'redis:7-alpine', ports: '6379:6379/tcp', volumes: '/data', persistent: true, env: {} },
-    postgres: { name: 'postgres', image: 'postgres:17-alpine', ports: '5432:5432/tcp', volumes: '/var/lib/postgresql/data', persistent: true, env: { POSTGRES_PASSWORD: 'aspire-unraid', POSTGRES_USER: 'postgres' } },
+    redis: { name: 'redis', image: 'redis:8.10', ports: '6379:6379/tcp', volumes: '/data', persistent: true, env: {} },
+    postgres: { name: 'postgres', image: 'postgres:18.6', ports: '5432:5432/tcp', volumes: '/var/lib/postgresql/data', persistent: true, env: { POSTGRES_PASSWORD: 'aspire-unraid', POSTGRES_USER: 'postgres' } },
     mysql: { name: 'mysql', image: 'mysql:8.4', ports: '3306:3306/tcp', volumes: '/var/lib/mysql', persistent: true, env: { MYSQL_ROOT_PASSWORD: 'aspire-unraid' } },
-    mongodb: { name: 'mongodb', image: 'mongo:8', ports: '27017:27017/tcp', volumes: '/data/db', persistent: true, env: { MONGO_INITDB_ROOT_USERNAME: 'root', MONGO_INITDB_ROOT_PASSWORD: 'aspire-unraid' } },
+    mongodb: { name: 'mongodb', image: 'mongo:9.0', ports: '27017:27017/tcp', volumes: '/data/db', persistent: true, env: { MONGO_INITDB_ROOT_USERNAME: 'root', MONGO_INITDB_ROOT_PASSWORD: 'aspire-unraid' } },
     minio: { name: 'minio', image: 'minio/minio:latest', ports: '9000:9000/http, 9001:9001/http', volumes: '/data', persistent: true, env: { MINIO_ROOT_USER: 'admin', MINIO_ROOT_PASSWORD: 'aspire-unraid-minio' } },
-    qdrant: { name: 'qdrant', image: 'qdrant/qdrant:latest', ports: '6333:6333/http, 6334:6334/tcp', volumes: '/qdrant/storage', persistent: true, env: {} },
+    qdrant: { name: 'qdrant', image: 'qdrant/qdrant:v1.20.0', ports: '6333:6333/http, 6334:6334/tcp', volumes: '/qdrant/storage', persistent: true, env: {} },
     ollama: { name: 'ollama', image: 'ollama/ollama:latest', ports: '11434:11434/http', volumes: '/root/.ollama', persistent: true, env: {} },
-    rabbitmq: { name: 'rabbitmq', image: 'rabbitmq:4-management-alpine', ports: '5672:5672/tcp, 15672:15672/http', volumes: '/var/lib/rabbitmq', persistent: true, env: { RABBITMQ_DEFAULT_USER: 'admin', RABBITMQ_DEFAULT_PASS: 'aspire-unraid' } },
+    rabbitmq: { name: 'rabbitmq', image: 'rabbitmq:4.4-management-alpine', ports: '5672:5672/tcp, 15672:15672/http', volumes: '/var/lib/rabbitmq', persistent: true, env: { RABBITMQ_DEFAULT_USER: 'admin', RABBITMQ_DEFAULT_PASS: 'aspire-unraid' } },
     seq: { name: 'seq', image: 'datalust/seq:latest', ports: '5341:80/http', volumes: '/data', persistent: true, env: { ACCEPT_EULA: 'Y' } },
     nginx: { name: 'nginx', image: 'nginx:alpine', ports: '8080:80/http', volumes: '/usr/share/nginx/html', persistent: false, env: {} },
     adminer: { name: 'adminer', image: 'adminer:latest', ports: '8088:8080/http', volumes: '', persistent: false, env: {} },
@@ -2611,7 +2627,7 @@ server {
                   ${isCompose && p.dockerfile ? `<button type="button" class="aspire-btn aspire-btn-sm btn-switch-rt" data-rt="docker">改用 Dockerfile</button>` : ''}
                   ${p.git_branch ? `<button type="button" class="aspire-btn aspire-btn-sm btn-branch">分支</button><button type="button" class="aspire-btn aspire-btn-sm btn-git-log">历史</button><button type="button" class="aspire-btn aspire-btn-sm btn-git-check" title="检查远端是否有新提交">查更新</button>` : ''}
                   <button type="button" class="aspire-btn aspire-btn-sm btn-env">环境变量${envCount > 0 ? ` (${envCount})` : ''}</button>
-                  ${!isCompose ? `<button type="button" class="aspire-btn aspire-btn-sm btn-edit-key">端口/密钥</button>` : ''}
+                  ${!isCompose ? `<button type="button" class="aspire-btn aspire-btn-sm btn-edit-key">端口/密钥</button><button type="button" class="aspire-btn aspire-btn-sm btn-aspire-update" title="运行 aspire update 升级项目中的 Aspire 包">升级 Aspire 包</button>` : ''}
                   <button type="button" class="aspire-btn aspire-btn-sm btn-toggle-autostart">${p.auto_start ? '自启: 开' : '自启: 关'}</button>
                   ${p.path ? `<button type="button" class="aspire-btn aspire-btn-sm btn-redetect" title="重新扫描目录结构">重检</button>` : ''}
                   <button type="button" class="aspire-btn aspire-btn-sm btn-data-backup" title="打包备份 APP_DATA_DIR 持久化数据">数据备份</button>
@@ -2929,6 +2945,19 @@ server {
         });
 
         bind('.btn-edit-key', () => openKeyModal(proj));
+        bind('.btn-aspire-update', (_, btn) =>
+          withBusy(btn, '升级中...', async () => {
+            try {
+              showAlert(`正在后台运行 aspire update 升级「${proj.name}」的 Aspire 包...`, 'info');
+              await runAsyncTask('aspire_update_project', { id }, `升级 Aspire 包 — ${proj.name}`, () => {
+                showAlert(`「${proj.name}」Aspire 包升级完成！`, 'success');
+                loadProjects();
+              });
+            } catch (e) {
+              showAlert('升级 Aspire 包失败: ' + e.message, 'error');
+            }
+          })
+        );
         bind('.btn-delete', () => openDeleteModal(proj));
       });
     });
@@ -3065,6 +3094,29 @@ server {
     } catch (e) {
       showAlert('Aspire CLI 安装失败: ' + e.message, 'error');
     }
+  });
+
+  document.getElementById('btn-aspire-update-self').addEventListener('click', async () => {
+    try {
+      showAlert('正在后台执行 aspire update --self 升级 Aspire CLI...', 'info');
+      await runAsyncTask('aspire_update_self', {}, '更新 Aspire CLI (update --self)', (res) => {
+        showAlert('Aspire CLI 已更新: ' + (res.version || ''), 'success');
+        loadToolchain();
+      });
+    } catch (e) {
+      showAlert('更新 Aspire CLI 失败: ' + e.message, 'error');
+    }
+  });
+
+  document.getElementById('btn-aspire-doctor').addEventListener('click', (e) => {
+    withBusy(e.currentTarget, '诊断中...', async () => {
+      try {
+        const res = await apiCall('aspire_doctor');
+        openLogModal('Aspire 17 官方环境诊断 (aspire doctor)', res.log || '');
+      } catch (err) {
+        showAlert('执行 aspire doctor 失败: ' + err.message, 'error');
+      }
+    });
   });
 
   document.getElementById('btn-clean-logs').addEventListener('click', async (e) => {
@@ -3468,6 +3520,7 @@ server {
       TELEMETRY_MAX_METRICS_COUNT: document.getElementById('cfg-max-metrics').value.trim(),
       ALLOW_UNSECURED_TRANSPORT: document.getElementById('cfg-unsecured').checked,
       ASPIRE_TELEMETRY_OPTOUT: document.getElementById('cfg-telemetry-optout').checked,
+      ASPIRE_APPHOST_SERVER_V2: document.getElementById('cfg-apphost-v2').checked,
       AUTO_START_PROJECTS: document.getElementById('cfg-autostart').checked,
       AUTO_START_HUB: document.getElementById('cfg-autostart-hub').checked,
       UNRAID_NOTIFY_ENABLED: document.getElementById('cfg-unraid-notify').checked,

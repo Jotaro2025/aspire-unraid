@@ -199,6 +199,21 @@ function aspire_handle_extra_action(string $action, array $input, array $cfg, st
             } elseif ($kind === 'install_aspire') {
                 $res = aspire_run_script('async_task.sh', ['start', $taskId, "{$logsDir}/install-aspire.log", 'toolchain.sh', 'install-aspire']);
                 json_response($res, !empty($res['ok']) ? 200 : 500);
+            } elseif ($kind === 'aspire_update_self') {
+                $res = aspire_run_script('async_task.sh', ['start', $taskId, "{$logsDir}/update-aspire-self.log", 'toolchain.sh', 'aspire-update-self']);
+                json_response($res, !empty($res['ok']) ? 200 : 500);
+            } elseif ($kind === 'aspire_update_project') {
+                $id = (string)($input['id'] ?? '');
+                $projects = aspire_load_projects();
+                $target = null;
+                foreach ($projects as $p) {
+                    if ($p['id'] === $id) { $target = $p; break; }
+                }
+                if ($target === null) {
+                    json_response(['ok' => false, 'error' => 'Project not found.'], 404);
+                }
+                $res = aspire_run_script('async_task.sh', ['start', $taskId, "{$logsDir}/aspire-update-{$id}.log", 'project.sh', 'aspire-update-project', $id, $target['path'] ?? '']);
+                json_response($res, !empty($res['ok']) ? 200 : 500);
             } elseif ($kind === 'install_sdk') {
                 $channel = trim((string)($input['channel'] ?? 'latest'));
                 if (!preg_match('/^[a-zA-Z0-9._-]+$/', $channel)) {
@@ -944,6 +959,16 @@ function aspire_handle_extra_action(string $action, array $input, array $cfg, st
                 'filename' => 'aspire-unraid-diagnostics-' . date('Ymd-His') . '.txt',
                 'content' => implode("\n", $sections) . "\n",
             ]);
+        }
+
+        case 'hub_mermaid': {
+            $res = aspire_run_script('hub.sh', ['mermaid']);
+            json_response($res, !empty($res['ok']) ? 200 : 500);
+        }
+
+        case 'aspire_doctor': {
+            $res = aspire_run_script('toolchain.sh', ['aspire-doctor']);
+            json_response($res, !empty($res['ok']) ? 200 : 500);
         }
 
         default:

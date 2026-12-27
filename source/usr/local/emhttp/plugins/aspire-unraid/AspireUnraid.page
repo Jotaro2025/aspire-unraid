@@ -225,7 +225,8 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
                 <option value="aspire-empty" data-mode="standalone">aspire-empty — C# 空 Aspire AppHost</option>
                 <option value="aspire-ts-starter" data-mode="standalone">aspire-ts-starter — TypeScript + React</option>
                 <option value="aspire-py-starter" data-mode="standalone">aspire-py-starter — Python FastAPI + React</option>
-                <option value="aspire-go-starter" data-mode="standalone">aspire-go-starter — Go + React</option>
+                <option value="aspire-go-starter" data-mode="standalone">aspire-go-starter — Go + React (Aspire 17)</option>
+                <option value="aspire-go-empty" data-mode="standalone">aspire-go-empty — Go 空 Aspire AppHost (Aspire 17)</option>
               </optgroup>
             </select>
             <small class="aspire-hint">仅填核心项即可创建；其余路径、端口映射、数据卷挂载等均已自动探测或使用全局默认值。</small>
@@ -243,14 +244,14 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
             <input type="hidden" id="new-docker-preset-env" name="preset_env_json" value="">
             <div class="aspire-preset-row">
               <span class="aspire-muted">快捷预设：</span>
-              <button type="button" class="aspire-btn aspire-btn-sm btn-docker-preset" data-preset="redis">Redis 7</button>
-              <button type="button" class="aspire-btn aspire-btn-sm btn-docker-preset" data-preset="postgres">PostgreSQL 17</button>
-              <button type="button" class="aspire-btn aspire-btn-sm btn-docker-preset" data-preset="mysql">MySQL 8</button>
-              <button type="button" class="aspire-btn aspire-btn-sm btn-docker-preset" data-preset="mongodb">MongoDB 8</button>
+              <button type="button" class="aspire-btn aspire-btn-sm btn-docker-preset" data-preset="redis">Redis 8.10</button>
+              <button type="button" class="aspire-btn aspire-btn-sm btn-docker-preset" data-preset="postgres">PostgreSQL 18.6</button>
+              <button type="button" class="aspire-btn aspire-btn-sm btn-docker-preset" data-preset="mysql">MySQL 8.4</button>
+              <button type="button" class="aspire-btn aspire-btn-sm btn-docker-preset" data-preset="mongodb">MongoDB 9.0</button>
               <button type="button" class="aspire-btn aspire-btn-sm btn-docker-preset" data-preset="minio">MinIO S3</button>
-              <button type="button" class="aspire-btn aspire-btn-sm btn-docker-preset" data-preset="qdrant">Qdrant 向量库</button>
+              <button type="button" class="aspire-btn aspire-btn-sm btn-docker-preset" data-preset="qdrant">Qdrant 1.20</button>
               <button type="button" class="aspire-btn aspire-btn-sm btn-docker-preset" data-preset="ollama">Ollama</button>
-              <button type="button" class="aspire-btn aspire-btn-sm btn-docker-preset" data-preset="rabbitmq">RabbitMQ</button>
+              <button type="button" class="aspire-btn aspire-btn-sm btn-docker-preset" data-preset="rabbitmq">RabbitMQ 4.4</button>
               <button type="button" class="aspire-btn aspire-btn-sm btn-docker-preset" data-preset="seq">Seq 日志</button>
               <button type="button" class="aspire-btn aspire-btn-sm btn-docker-preset" data-preset="nginx">Nginx</button>
               <button type="button" class="aspire-btn aspire-btn-sm btn-docker-preset" data-preset="adminer">Adminer</button>
@@ -291,6 +292,16 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
                   <div class="aspire-field" id="new-fixed-token-wrap" style="display:none;">
                     <label>独立固定密钥 (仅二类独立项目)</label>
                     <input type="text" name="fixed_token" placeholder="留空继承全局固定密钥">
+                  </div>
+                </div>
+                <div class="aspire-field-row" id="new-template-repo-wrap" style="display:none;">
+                  <div class="aspire-field">
+                    <label>自定义模板 Git 仓库 (<code>--template-repository</code>，Aspire 17 可选)</label>
+                    <input type="text" name="template_repository" placeholder="如 https://github.com/Azure/aspire-templates">
+                  </div>
+                  <div class="aspire-field">
+                    <label>模板分支/标签 (<code>--template-repository-ref</code>，可选)</label>
+                    <input type="text" name="template_repository_ref" placeholder="留空使用默认分支">
                   </div>
                 </div>
                 <div class="aspire-field aspire-checkbox">
@@ -349,9 +360,13 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
         <button type="button" class="aspire-btn aspire-btn-primary" id="btn-install-dotnetup">安装 / 更新 dotnetup</button>
       </div>
       <div class="aspire-card">
-        <h4>Aspire CLI</h4>
+        <h4>Aspire CLI (17.0+)</h4>
         <p id="tc-aspire-status" class="aspire-status-text">检测中...</p>
-        <button type="button" class="aspire-btn aspire-btn-primary" id="btn-install-aspire">安装 / 更新 Aspire CLI</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="aspire-btn aspire-btn-primary" id="btn-install-aspire">安装 Aspire CLI</button>
+          <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-aspire-update-self">更新 CLI (update --self)</button>
+          <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-aspire-doctor">aspire doctor</button>
+        </div>
       </div>
       <div class="aspire-card">
         <h4>Git &amp; Docker</h4>
@@ -680,7 +695,13 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
         <div class="aspire-field aspire-checkbox">
           <label>
             <input type="checkbox" name="ASPIRE_TELEMETRY_OPTOUT" id="cfg-telemetry-optout" <?= ($cfg['ASPIRE_TELEMETRY_OPTOUT'] ?? 'true') === 'true' ? 'checked' : '' ?>>
-            启用 <code>ASPIRE_CLI_TELEMETRY_OPTOUT=1</code>（关闭微软 CLI 遥测上报）
+            启用 <code>ASPIRE_CLI_TELEMETRY_OPTOUT=1</code> 与 <code>DASHBOARD_TELEMETRY_OPTOUT=true</code>（关闭微软 CLI 与 Aspire 17 仪表盘遥测上报）
+          </label>
+        </div>
+        <div class="aspire-field aspire-checkbox">
+          <label>
+            <input type="checkbox" name="ASPIRE_APPHOST_SERVER_V2" id="cfg-apphost-v2" <?= ($cfg['ASPIRE_APPHOST_SERVER_V2'] ?? 'false') === 'true' ? 'checked' : '' ?>>
+            启用 Aspire 17 下一代 AppHost 服务器 v2（预览，写入 Hub <code>aspire.config.json</code>）
           </label>
         </div>
         <div class="aspire-field aspire-checkbox">
@@ -1110,6 +1131,12 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
           <label>HTTP 健康检查路径 (<code>WithHttpHealthCheck</code>，可选)</label>
           <input type="text" id="hub-cmd-health" placeholder="例如 /health 或 /ready">
         </div>
+        <div class="aspire-field aspire-checkbox">
+          <label>
+            <input type="checkbox" id="hub-cmd-terminal">
+            启用 Aspire 17 仪表盘交互式终端（生成稳定版 <code>.WithTerminal()</code>，显示在仪表盘 Terminals 页）
+          </label>
+        </div>
         <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
           <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-cancel-hub-cmd">取消</button>
           <button type="submit" class="aspire-btn aspire-btn-primary">保存配置</button>
@@ -1182,7 +1209,10 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
     <div class="aspire-modal-content" style="width:min(920px,96vw);">
       <div class="aspire-modal-header">
         <h4>统一 Aspire Hub 服务依赖拓扑图</h4>
-        <button type="button" class="aspire-btn aspire-btn-sm" id="btn-close-topology-modal">关闭</button>
+        <div style="display:flex;gap:6px;">
+          <button type="button" class="aspire-btn aspire-btn-sm aspire-btn-secondary" id="btn-hub-mermaid" title="调用 Aspire 17 官方命令导出 Mermaid 图表代码">导出官方 Mermaid</button>
+          <button type="button" class="aspire-btn aspire-btn-sm" id="btn-close-topology-modal">关闭</button>
+        </div>
       </div>
       <div style="padding:14px 16px;overflow:auto;">
         <p class="aspire-muted" style="margin-top:0;">

@@ -313,6 +313,34 @@ cmd_docker_prune() {
     echo "{\"ok\":true,\"log\":\"$(json_escape "${combined}")\"}"
 }
 
+cmd_aspire_doctor() {
+    if ! command -v aspire >/dev/null 2>&1; then
+        echo '{"ok":false,"error":"Aspire CLI 未安装。"}'
+        exit 1
+    fi
+    local out
+    out="$(aspire doctor --non-interactive --nologo 2>&1 | sed -E 's/\x1B\[[0-9;]*[a-zA-Z]//g' || true)"
+    echo "{\"ok\":true,\"log\":\"$(json_escape "${out:-'(无输出)'}")\"}"
+}
+
+cmd_aspire_update_self() {
+    check_array
+    if ! command -v aspire >/dev/null 2>&1; then
+        cmd_install_aspire
+        return
+    fi
+    local log_file="${LOGS_DIR}/update-aspire-self.log"
+    if aspire update --self --non-interactive --nologo > "${log_file}" 2>&1; then
+        rm -f "${XDG_CACHE_HOME}/aspire-completion.bash" 2>/dev/null || true
+        local ver
+        ver="$(aspire --version 2>/dev/null | head -n 1 || true)"
+        echo "{\"ok\":true,\"version\":\"$(json_escape "${ver}")\",\"log\":\"$(json_escape "$(tail -n 40 "${log_file}")")\"}"
+    else
+        echo "{\"ok\":false,\"error\":\"aspire update --self 失败\",\"log\":\"$(json_escape "$(tail -n 60 "${log_file}")")\"}"
+        exit 1
+    fi
+}
+
 cmd_aspire_version() {
     local ver=""
     if command -v aspire >/dev/null 2>&1; then
@@ -374,6 +402,12 @@ case "${ACTION}" in
         ;;
     aspire-version)
         cmd_aspire_version
+        ;;
+    aspire-doctor)
+        cmd_aspire_doctor
+        ;;
+    aspire-update-self)
+        cmd_aspire_update_self
         ;;
     clean-logs)
         cmd_clean_logs
