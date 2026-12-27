@@ -1016,6 +1016,8 @@
       if (fmtJsonBtn) fmtJsonBtn.style.display = kind === 'appsettings' ? 'inline-flex' : 'none';
       const dfPresetRow = document.getElementById('file-editor-dockerfile-presets');
       if (dfPresetRow) dfPresetRow.style.display = kind === 'dockerfile' ? 'flex' : 'none';
+      const csPresetRow = document.getElementById('file-editor-csharp-presets');
+      if (csPresetRow) csPresetRow.style.display = 'none';
       const kindSel = document.getElementById('file-editor-kind-select');
       if (kindSel) {
         const kinds = Array.isArray(res.available_kinds) ? res.available_kinds : [];
@@ -1060,6 +1062,22 @@
       if (ta.value.trim() !== '' && !(await showConfirmModal('替换 Dockerfile 内容', '当前编辑器已有内容，确认替换为所选多阶段 Dockerfile 模板吗？', '确认替换'))) return;
       ta.value = tpl;
       showAlert(`已填入 ${btn.textContent} 多阶段 Dockerfile 模板（点击「保存文件」生效）`, 'info');
+    });
+  });
+  const CSHARP_SNIPPETS = {
+    container: `\n// 自定义容器资源\nbuilder.AddContainer("my-service", "nginx", "alpine")\n    .WithHttpEndpoint(port: 8088, targetPort: 80, isProxied: false)\n    .WithExternalHttpEndpoints();\n`,
+    param: `\n// 机密参数（配合 aspire secret 使用）\nvar apiKey = builder.AddParameter("external-api-key", secret: true);\n`,
+    'compose-env': `\n// 添加 Docker Compose 发布环境（需先安装 Aspire.Hosting.Docker 集成）\n// builder.AddDockerComposeEnvironment("compose");\n`,
+    exec: `\n// 自定义命令行可执行资源\nbuilder.AddExecutable("my-worker", "python3", "/mnt/user/appdata", "worker.py")\n    .WithHttpHealthCheck("/health");\n`,
+  };
+  document.querySelectorAll('.btn-cs-snippet').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const snip = CSHARP_SNIPPETS[btn.dataset.snip];
+      const ta = document.getElementById('file-editor-content');
+      if (!snip || !ta) return;
+      ta.value = (ta.value ? ta.value.trimEnd() + '\n' : '') + snip;
+      ta.scrollTop = ta.scrollHeight;
+      showAlert(`已追加 ${btn.textContent} 示例片段（点击「保存文件」并「语法预检」）`, 'info');
     });
   });
   function closeFileEditorModal() {
@@ -1765,6 +1783,14 @@
       document.getElementById('file-editor-content').value = res.content || '';
       const valBtn = document.getElementById('btn-validate-compose-file');
       if (valBtn) valBtn.style.display = 'none';
+      const fmtBtn = document.getElementById('btn-format-json-file');
+      if (fmtBtn) fmtBtn.style.display = 'none';
+      const kindSel = document.getElementById('file-editor-kind-select');
+      if (kindSel) kindSel.style.display = 'none';
+      const dfRow = document.getElementById('file-editor-dockerfile-presets');
+      if (dfRow) dfRow.style.display = 'none';
+      const csRow = document.getElementById('file-editor-csharp-presets');
+      if (csRow) csRow.style.display = 'flex';
       document.getElementById('aspire-file-editor-modal').style.display = 'flex';
     } catch (e) { showAlert('读取 aspire.config.json 失败: ' + e.message, 'error'); }
   });
@@ -2869,6 +2895,14 @@ http:
       document.getElementById('file-editor-content').value = res.apphost_custom_cs || '';
       const valBtn = document.getElementById('btn-validate-compose-file');
       if (valBtn) valBtn.style.display = 'none';
+      const fmtBtn = document.getElementById('btn-format-json-file');
+      if (fmtBtn) fmtBtn.style.display = 'none';
+      const kindSel = document.getElementById('file-editor-kind-select');
+      if (kindSel) kindSel.style.display = 'none';
+      const dfRow = document.getElementById('file-editor-dockerfile-presets');
+      if (dfRow) dfRow.style.display = 'none';
+      const csRow = document.getElementById('file-editor-csharp-presets');
+      if (csRow) csRow.style.display = 'flex';
       document.getElementById('aspire-file-editor-modal').style.display = 'flex';
     } catch (e) {
       showAlert('读取自定义片段失败: ' + e.message, 'error');

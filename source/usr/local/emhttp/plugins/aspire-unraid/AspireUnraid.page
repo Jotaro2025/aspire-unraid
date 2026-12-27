@@ -1147,6 +1147,13 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
           <button type="button" class="aspire-btn aspire-btn-sm btn-df-template" data-tpl="node">Node 22</button>
           <button type="button" class="aspire-btn aspire-btn-sm btn-df-template" data-tpl="go">Go 1.24</button>
         </div>
+        <div id="file-editor-csharp-presets" class="aspire-preset-row" style="display:none;margin:0;">
+          <span class="aspire-muted">Aspire 17 常用片段：</span>
+          <button type="button" class="aspire-btn aspire-btn-sm btn-cs-snippet" data-snip="container">+ AddContainer</button>
+          <button type="button" class="aspire-btn aspire-btn-sm btn-cs-snippet" data-snip="param">+ AddParameter (机密)</button>
+          <button type="button" class="aspire-btn aspire-btn-sm btn-cs-snippet" data-snip="compose-env">+ Docker Compose 环境</button>
+          <button type="button" class="aspire-btn aspire-btn-sm btn-cs-snippet" data-snip="exec">+ AddExecutable</button>
+        </div>
         <textarea id="file-editor-content" class="aspire-textarea" rows="18" spellcheck="false" style="min-height:320px;"></textarea>
         <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
           <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-validate-compose-file" style="display:none;">校验 YAML 语法</button>
