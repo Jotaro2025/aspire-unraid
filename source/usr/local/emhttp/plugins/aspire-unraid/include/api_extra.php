@@ -894,6 +894,58 @@ function aspire_handle_extra_action(string $action, array $input, array $cfg, st
             json_response(['ok' => true, 'count' => count($clean)]);
         }
 
+        case 'download_diagnostics_bundle': {
+            $tc = aspire_run_script('toolchain.sh', ['status']);
+            $hubSt = aspire_run_script('hub.sh', ['status']);
+            $projects = aspire_load_projects();
+            $redactedCfg = $cfg;
+            if (!empty($redactedCfg['DEFAULT_DASHBOARD_TOKEN'])) {
+                $redactedCfg['DEFAULT_DASHBOARD_TOKEN'] = '***REDACTED***';
+            }
+            $projSummary = array_map(fn($p) => [
+                'name' => $p['name'] ?? '',
+                'mode' => $p['mode'] ?? '',
+                'type' => $p['project_type'] ?? '',
+                'tags' => $p['tags'] ?? [],
+                'auto_start' => !empty($p['auto_start']),
+                'env_count' => is_array($p['env_vars'] ?? null) ? count($p['env_vars']) : 0,
+            ], $projects);
+
+            $logsDir = rtrim($cfg['APPDATA_DIR'], '/') . '/logs';
+            $hubLog = is_file("{$logsDir}/hub.log") ? (string)@shell_exec('tail -n 120 ' . escapeshellarg("{$logsDir}/hub.log") . ' 2>/dev/null') : '(no hub.log)';
+            $wdLog = is_file("{$logsDir}/watchdog.log") ? (string)@shell_exec('tail -n 60 ' . escapeshellarg("{$logsDir}/watchdog.log") . ' 2>/dev/null') : '(no watchdog.log)';
+
+            $sections = [
+                '============================================================',
+                'Aspire & .NET Toolchain Manager for Unraid - Diagnostics Bundle',
+                'Generated: ' . date('c') . ' | Version: ' . aspire_get_plugin_version() . ' | PHP: ' . PHP_VERSION,
+                '============================================================',
+                '',
+                '=== 1. Redacted Config ===',
+                json_encode($redactedCfg, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+                '',
+                '=== 2. Toolchain Status ===',
+                json_encode($tc, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+                '',
+                '=== 3. Hub Status ===',
+                json_encode($hubSt, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+                '',
+                '=== 4. Registered Projects Summary (' . count($projSummary) . ') ===',
+                json_encode($projSummary, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+                '',
+                '=== 5. Hub Log (last 120 lines) ===',
+                $hubLog,
+                '',
+                '=== 6. Watchdog Log (last 60 lines) ===',
+                $wdLog,
+            ];
+            json_response([
+                'ok' => true,
+                'filename' => 'aspire-unraid-diagnostics-' . date('Ymd-His') . '.txt',
+                'content' => implode("\n", $sections) . "\n",
+            ]);
+        }
+
         default:
             return false;
     }

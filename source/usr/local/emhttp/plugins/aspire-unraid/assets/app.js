@@ -3636,6 +3636,29 @@ server {
     });
   }
 
+  const dlDiagBtn = document.getElementById('btn-download-diag-bundle');
+  if (dlDiagBtn) {
+    dlDiagBtn.addEventListener('click', (e) => {
+      withBusy(e.currentTarget, '打包中...', async () => {
+        try {
+          const res = await apiCall('download_diagnostics_bundle');
+          const blob = new Blob([res.content || ''], { type: 'text/plain;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = res.filename || 'aspire-unraid-diagnostics.txt';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          showAlert(`已生成并下载脱敏诊断包 (${res.filename})`, 'success');
+        } catch (err) {
+          showAlert('生成诊断包失败: ' + err.message, 'error');
+        }
+      });
+    });
+  }
+
   document.getElementById('btn-refresh-all').addEventListener('click', () => {
     loadConfig();
     loadToolchain();
