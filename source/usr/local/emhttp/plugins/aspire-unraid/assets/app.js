@@ -1416,58 +1416,74 @@
   });
 
   // Git Commit History & Rollback Modal
-  async function openGitLogModal(proj) {
-    document.getElementById('git-log-modal-title').textContent = `Git 提交历史 — ${proj.name}`;
+  let cachedGitLogCommits = [];
+  let activeGitLogProj = null;
+  function renderGitLogCommits() {
     const listEl = document.getElementById('git-log-list');
-    listEl.innerHTML = '<div class="aspire-empty">正在读取提交记录...</div>';
-    document.getElementById('aspire-git-log-modal').style.display = 'flex';
-    try {
-      const res = await apiCall('git_log', { id: proj.id, limit: 20 });
-      const commits = res.commits || [];
-      if (commits.length === 0) {
-        listEl.innerHTML = '<div class="aspire-empty">暂无提交历史。</div>';
-        return;
-      }
-      listEl.innerHTML = commits
-        .map(
-          (c, i) => `
+    const q = (document.getElementById('git-log-search')?.value || '').trim().toLowerCase();
+    const filtered = cachedGitLogCommits.filter((c) => !q || `${c.hash || ''} ${c.author || ''} ${c.subject || ''}`.toLowerCase().includes(q));
+    if (filtered.length === 0) {
+      listEl.innerHTML = `<div class="aspire-empty">${cachedGitLogCommits.length ? '未找到匹配的提交记录。' : '暂无提交历史。'}</div>`;
+      return;
+    }
+    listEl.innerHTML = filtered
+      .map(
+        (c) => {
+          const isHead = cachedGitLogCommits[0] && c.hash === cachedGitLogCommits[0].hash;
+          return `
           <div class="aspire-sdk-item">
             <div style="min-width:0;">
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                 <code>${escapeHtml(c.hash)}</code>
-                ${i === 0 ? '<span class="aspire-badge running">HEAD</span>' : ''}
+                ${isHead ? '<span class="aspire-badge running">HEAD</span>' : ''}
                 <span class="aspire-muted">${escapeHtml(c.ago)} · ${escapeHtml(c.author)}</span>
               </div>
               <div style="font-size:12.5px;margin-top:3px;word-break:break-word;">${escapeHtml(c.subject)}</div>
             </div>
             <div style="display:flex;gap:6px;flex-shrink:0;">
               <button type="button" class="aspire-btn aspire-btn-sm btn-copy-commit" data-hash="${escapeHtml(c.hash)}">复制</button>
-              ${i > 0 ? `<button type="button" class="aspire-btn aspire-btn-sm aspire-btn-secondary btn-checkout-commit" data-hash="${escapeHtml(c.hash)}">切换至此提交</button>` : ''}
+              ${!isHead ? `<button type="button" class="aspire-btn aspire-btn-sm aspire-btn-secondary btn-checkout-commit" data-hash="${escapeHtml(c.hash)}">切换至此提交</button>` : ''}
             </div>
           </div>
-        `
-        )
-        .join('');
-      listEl.querySelectorAll('.btn-copy-commit').forEach((b) => {
-        b.addEventListener('click', async () => {
-          try { await copyText(b.dataset.hash); showAlert(`已复制提交哈希 ${b.dataset.hash}`, 'success'); } catch {}
-        });
+        `;
+        }
+      )
+      .join('');
+    listEl.querySelectorAll('.btn-copy-commit').forEach((b) => {
+      b.addEventListener('click', async () => {
+        try { await copyText(b.dataset.hash); showAlert(`已复制提交哈希 ${b.dataset.hash}`, 'success'); } catch {}
       });
-      listEl.querySelectorAll('.btn-checkout-commit').forEach((b) => {
-        b.addEventListener('click', async () => {
-          const hash = b.dataset.hash;
-          if (!(await showConfirmModal('切换到历史提交', `确认将「${proj.name}」切换到历史提交 ${hash}（detached HEAD）吗？切换后可点击「重构」生效，随时可通过「分支」切回主分支。`, '确认切换'))) return;
-          try {
-            await apiCall('checkout_branch', { id: proj.id, branch: hash });
-            document.getElementById('aspire-git-log-modal').style.display = 'none';
-            showAlert(`已将「${proj.name}」切换到提交 ${hash}`, 'success');
-            loadProjects();
-          } catch (err) {
-            showAlert('切换失败: ' + err.message, 'error');
-            if (err.log) openLogModal('Git Checkout 错误', err.log);
-          }
-        });
+    });
+    listEl.querySelectorAll('.btn-checkout-commit').forEach((b) => {
+      b.addEventListener('click', async () => {
+        if (!activeGitLogProj) return;
+        const hash = b.dataset.hash;
+        if (!(await showConfirmModal('切换到历史提交', `确认将「${activeGitLogProj.name}」切换到历史提交 ${hash}（detached HEAD）吗？切换后可点击「重构」生效，随时可通过「分支」切回主分支。`, '确认切换'))) return;
+        try {
+          await apiCall('checkout_branch', { id: activeGitLogProj.id, branch: hash });
+          document.getElementById('aspire-git-log-modal').style.display = 'none';
+          showAlert(`已将「${activeGitLogProj.name}」切换到提交 ${hash}`, 'success');
+          loadProjects();
+        } catch (err) {
+          showAlert('切换失败: ' + err.message, 'error');
+          if (err.log) openLogModal('Git Checkout 错误', err.log);
+        }
       });
+    });
+  }
+  document.getElementById('git-log-search')?.addEventListener('input', renderGitLogCommits);
+  async function openGitLogModal(proj) {
+    activeGitLogProj = proj;
+    document.getElementById('git-log-modal-title').textContent = `Git 提交历史 — ${proj.name}`;
+    const searchEl = document.getElementById('git-log-search');
+    if (searchEl) searchEl.value = '';
+    const listEl = document.getElementById('git-log-list');
+    listEl.innerHTML = '<div class="aspire-empty">正在读取提交记录...</div>';
+    document.getElementById('aspire-git-log-modal').style.display = 'flex';
+    try {
+      const res = await apiCall('git_log', { id: proj.id, limit: 40 });
+      cachedGitLogCommits = res.commits || [];
+      renderGitLogCommits();
     } catch (e) {
       listEl.innerHTML = `<div class="aspire-empty">读取提交历史失败: ${escapeHtml(e.message)}</div>`;
     }

@@ -1391,6 +1391,7 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
       </div>
       <div style="padding:14px 16px;overflow:auto;max-height:70vh;">
         <p class="aspire-muted" style="margin-top:0;">点击「切换至此提交」可将仓库检出到对应历史版本（回滚后点「重构 / 重建」即可生效；随时可通过「分支」切回主分支）。</p>
+        <input type="text" id="git-log-search" class="aspire-search-input" style="width:100%;margin-bottom:10px !important;" placeholder="筛选提交信息 / 作者 / 哈希...">
         <div id="git-log-list" class="aspire-sdk-list"></div>
       </div>
     </div>
