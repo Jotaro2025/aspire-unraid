@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.27.36">
+<!ENTITY version     "2026.12.27.37">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "14181b26ce32e787384a55ef49aa2550">
+<!ENTITY pkgMD5      "a4f4aa7da86e146ac97f7da088379750">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,8 @@
         icon="code">
 
 <CHANGES>
+###2026.12.27.37
+- Added one-click "Copy Exec Shell Command" (`docker compose exec <service> sh`) inside the Compose Single-Service Action modal.
 ###2026.12.27.36
 - Added subtle live green pulse indicator dot to running status badges for immediate visual scanning across Hub, projects, and services.
 ###2026.12.27.35

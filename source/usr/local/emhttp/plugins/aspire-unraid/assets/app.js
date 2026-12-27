@@ -1086,6 +1086,19 @@
   }
   const closeComposeSvcModal = () => { document.getElementById('aspire-compose-svc-modal').style.display = 'none'; activeComposeSvc = null; };
   document.getElementById('btn-close-compose-svc-modal').addEventListener('click', closeComposeSvcModal);
+  document.getElementById('btn-compose-svc-shell')?.addEventListener('click', async () => {
+    if (!activeComposeSvc) return;
+    const { proj, svcName } = activeComposeSvc;
+    const safeId = String(proj.id || '').toLowerCase().replace(/[^a-z0-9_-]+/g, '_');
+    const cmd = `cd "${proj.path}" && docker compose -p aspire_${safeId} -f "${proj.compose_file}" exec ${svcName} sh`;
+    try {
+      await copyText(cmd);
+      closeComposeSvcModal();
+      showAlert(`已复制进入「${svcName}」终端命令，可在 Unraid WebTerminal 粘贴运行`, 'success');
+    } catch {
+      showAlert(`终端命令：${cmd}`, 'info');
+    }
+  });
   document.getElementById('btn-compose-svc-logs').addEventListener('click', async () => {
     if (!activeComposeSvc) return;
     const { proj, svcName } = activeComposeSvc;

@@ -1213,6 +1213,7 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
       <div style="padding:16px;">
         <p id="compose-svc-modal-desc" class="aspire-muted" style="margin:0 0 14px 0;"></p>
         <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+          <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-compose-svc-shell">复制进入终端命令</button>
           <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-compose-svc-logs">查看服务日志</button>
           <button type="button" class="aspire-btn aspire-btn-primary" id="btn-compose-svc-restart">单独重启该服务</button>
         </div>
