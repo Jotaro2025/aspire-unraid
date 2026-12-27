@@ -1660,6 +1660,11 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
         <div id="storage-modal-categories" style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px;"></div>
         <h4 style="margin:0 0 8px 0;font-size:13.5px;">占用最高的项目源码与业务数据目录 (Top 12)</h4>
         <div id="storage-modal-top" class="aspire-sdk-list"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px solid rgba(128,128,128,0.2);">
+          <button type="button" class="aspire-btn aspire-btn-secondary aspire-btn-sm" id="btn-storage-clean-logs">清理历史日志</button>
+          <button type="button" class="aspire-btn aspire-btn-secondary aspire-btn-sm" id="btn-storage-clean-nuget">清理 NuGet 缓存</button>
+          <button type="button" class="aspire-btn aspire-btn-secondary aspire-btn-sm" id="btn-storage-clean-docker">清理 Docker 悬空镜像</button>
+        </div>
       </div>
     </div>
   </div>

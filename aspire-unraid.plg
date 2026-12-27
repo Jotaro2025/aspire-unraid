@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.28.12">
+<!ENTITY version     "2026.12.28.13">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "5ce2162026a05e1629a9f93a0c262382">
+<!ENTITY pkgMD5      "e82785d763f0b5b4d523b164d7a2fc7d">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,8 @@
         icon="code">
 
 <CHANGES>
+###2026.12.28.13
+- Added direct quick-clean buttons ("清理历史日志", "清理 NuGet 缓存", "清理 Docker 悬空镜像") with automatic re-scan inside the Storage Breakdown modal.
 ###2026.12.28.12
 - Added direct per-container live logs viewer (`managed_container_logs` API and "日志" button) inside the Managed Docker Containers Overview modal.
 ###2026.12.28.11

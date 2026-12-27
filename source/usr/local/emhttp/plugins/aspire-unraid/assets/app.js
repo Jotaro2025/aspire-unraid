@@ -2362,6 +2362,36 @@ http:
   document.getElementById('btn-close-storage-modal')?.addEventListener('click', () => {
     document.getElementById('aspire-storage-modal').style.display = 'none';
   });
+  document.getElementById('btn-storage-clean-logs')?.addEventListener('click', async (e) => {
+    if (!(await showConfirmModal('清理历史日志', '确认清理插件 logs 目录下的历史日志文件吗？', '确认清理'))) return;
+    await withBusy(e.currentTarget, '清理中...', async () => {
+      try {
+        await apiCall('clean_logs');
+        showAlert('历史日志清理完成', 'success');
+        openStorageBreakdownModal();
+      } catch (err) { showAlert('清理失败: ' + err.message, 'error'); }
+    });
+  });
+  document.getElementById('btn-storage-clean-nuget')?.addEventListener('click', async (e) => {
+    if (!(await showConfirmModal('清理 NuGet 缓存', '确认清理插件隔离的 NuGet 包缓存目录吗？（下次构建时会自动重新下载所需包）', '确认清理'))) return;
+    await withBusy(e.currentTarget, '清理中...', async () => {
+      try {
+        await apiCall('clean_nuget');
+        showAlert('NuGet 缓存清理完成', 'success');
+        openStorageBreakdownModal();
+      } catch (err) { showAlert('清理失败: ' + err.message, 'error'); }
+    });
+  });
+  document.getElementById('btn-storage-clean-docker')?.addEventListener('click', async (e) => {
+    if (!(await showConfirmModal('清理 Docker 悬空镜像', '确认清理无标签的悬空 Docker 镜像与无效构建缓存吗？', '确认清理'))) return;
+    await withBusy(e.currentTarget, '清理中...', async () => {
+      try {
+        await apiCall('docker_prune');
+        showAlert('Docker 悬空镜像与缓存清理完成', 'success');
+        openStorageBreakdownModal();
+      } catch (err) { showAlert('清理失败: ' + err.message, 'error'); }
+    });
+  });
 
   // Project Rename, Notes & Tags Modal
   let editingNotesProject = null;
