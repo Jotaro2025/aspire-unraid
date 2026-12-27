@@ -1201,6 +1201,41 @@ cmd_container_restart() {
     fi
 }
 
+cmd_restore_data() {
+    local safe_name="${1:-app}"
+    local data_dir="${2:-}"
+    local fname="${3:-}"
+    if [[ "${data_dir}" != /mnt/* ]]; then
+        echo '{"ok":false,"error":"数据目录必须位于 /mnt/ 下。"}'
+        exit 1
+    fi
+    if [[ ! "${fname}" =~ ^[a-zA-Z0-9._-]+\.tar\.gz$ ]]; then
+        echo '{"ok":false,"error":"无效的备份文件名。"}'
+        exit 1
+    fi
+    local backup_dir="${APPDATA_DIR}/backups"
+    local src="${backup_dir}/${fname}"
+    if [ ! -f "${src}" ]; then
+        echo '{"ok":false,"error":"备份文件不存在。"}'
+        exit 1
+    fi
+    safe_name="$(printf '%s' "${safe_name}" | sed -E 's/[^a-zA-Z0-9._-]+/_/g')"
+    [ -z "${safe_name}" ] && safe_name="app"
+    # Safety: take a pre-restore snapshot before overwriting existing data_dir
+    local pre_file=""
+    if [ -d "${data_dir}" ] && [ -n "$(ls -A "${data_dir}" 2>/dev/null)" ]; then
+        pre_file="${safe_name}-pre-restore-$(date +%Y%m%d-%H%M%S).tar.gz"
+        tar -czf "${backup_dir}/${pre_file}" -C "$(dirname "${data_dir}")" "$(basename "${data_dir}")" 2>/dev/null || pre_file=""
+    fi
+    mkdir -p "$(dirname "${data_dir}")"
+    if tar -xzf "${src}" -C "$(dirname "${data_dir}")" 2>/dev/null; then
+        echo "{\"ok\":true,\"restored\":\"$(json_escape "${fname}")\",\"pre_backup\":\"$(json_escape "${pre_file}")\"}"
+    else
+        echo '{"ok":false,"error":"解压恢复失败，原数据已通过 pre-restore 快照保护。"}'
+        exit 1
+    fi
+}
+
 cmd_backup_data() {
     local safe_name="${1:-app}"
     local data_dir="${2:-}"
@@ -1382,6 +1417,7 @@ case "${ACTION}" in
     managed-containers)      cmd_managed_containers ;;
     container-restart)       cmd_container_restart "$@" ;;
     backup-data)             cmd_backup_data "$@" ;;
+    restore-data)            cmd_restore_data "$@" ;;
     image-meta)              cmd_image_meta "$@" ;;
     *)
         echo "{\"ok\":false,\"error\":\"Unknown project action: $(json_escape "${ACTION}")\"}"

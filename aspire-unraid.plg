@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.27.15">
+<!ENTITY version     "2026.12.27.16">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "fd38b4df01a44800b030ba607ef41190">
+<!ENTITY pkgMD5      "1721df789313fa40f8047db59186d2ab">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,8 @@
         icon="code">
 
 <CHANGES>
+###2026.12.27.16
+- Added one-click APP_DATA_DIR snapshot restore in Data Backup modal with automatic pre-restore safety snapshot before extraction.
 ###2026.12.27.15
 - Added automatic pruning of stale async task files in RAM tmpfs (/var/run/aspire-unraid) and extended log cleanup to prune expired cache files.
 - Completed full DOM/API cross-audit, syntax verification across all JS/Bash files, and synced README documentation.

@@ -707,6 +707,7 @@ function aspire_handle_extra_action(string $action, array $input, array $cfg, st
         }
 
         case 'backup_project_data':
+        case 'restore_project_data':
         case 'list_project_backups':
         case 'delete_project_backup':
         case 'download_project_backup': {
@@ -748,6 +749,12 @@ function aspire_handle_extra_action(string $action, array $input, array $cfg, st
             if ($action === 'backup_project_data') {
                 $dataDir = aspire_project_data_dir($target, $cfg);
                 $res = aspire_run_script('project.sh', ['backup-data', $safeName, $dataDir]);
+                json_response($res, !empty($res['ok']) ? 200 : 500);
+            }
+            if ($action === 'restore_project_data') {
+                $fname = basename(trim((string)($input['file'] ?? '')));
+                $dataDir = aspire_project_data_dir($target, $cfg);
+                $res = aspire_run_script('project.sh', ['restore-data', $safeName, $dataDir, $fname]);
                 json_response($res, !empty($res['ok']) ? 200 : 500);
             }
             $list = [];

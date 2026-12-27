@@ -1354,6 +1354,7 @@
               <span class="aspire-muted"> · ${escapeHtml(b.size)} · ${escapeHtml(b.mtime)}</span>
             </div>
             <div style="display:flex;gap:6px;">
+              <button type="button" class="aspire-btn aspire-btn-sm aspire-btn-secondary btn-restore-backup" data-file="${escapeHtml(b.file)}">恢复</button>
               <a href="${API_URL}?action=download_project_backup&file=${encodeURIComponent(b.file)}" class="aspire-btn aspire-btn-sm aspire-btn-success">下载</a>
               <button type="button" class="aspire-btn aspire-btn-sm aspire-btn-danger btn-del-backup" data-file="${escapeHtml(b.file)}">删除</button>
             </div>
@@ -1361,6 +1362,21 @@
         `
         )
         .join('');
+      listEl.querySelectorAll('.btn-restore-backup').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const f = btn.dataset.file;
+          if (!(await showConfirmModal('恢复数据快照', `确认将「${activeBackupProj.name}」的 APP_DATA_DIR 恢复到快照 ${f} 吗？\n\n恢复前将自动先保存一份 pre-restore 安全快照以防误操作（建议先停止该服务后再恢复）。`, '确认恢复'))) return;
+          await withBusy(btn, '恢复中...', async () => {
+            try {
+              const res = await apiCall('restore_project_data', { id: activeBackupProj.id, file: f });
+              showAlert(`已恢复快照 ${res.restored}${res.pre_backup ? `（已自动生成保护快照 ${res.pre_backup}）` : ''}`, 'success');
+              loadProjectBackups();
+            } catch (e) {
+              showAlert('恢复失败: ' + e.message, 'error');
+            }
+          });
+        });
+      });
       listEl.querySelectorAll('.btn-del-backup').forEach((btn) => {
         btn.addEventListener('click', async () => {
           const f = btn.dataset.file;
