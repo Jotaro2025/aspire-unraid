@@ -247,19 +247,38 @@ switch ($action) {
             json_response(['ok' => false, 'error' => '未找到 Unraid 官方 plugin 更新命令。'], 500);
         }
         $envPrefix = '';
+        $proxyArg = '';
         if (($cfg['PROXY_ENABLED'] ?? 'false') === 'true') {
             $pHttp = trim((string)($cfg['HTTP_PROXY_URL'] ?? ''));
             $pHttps = trim((string)($cfg['HTTPS_PROXY_URL'] ?? '')) ?: $pHttp;
             if ($pHttp !== '') $envPrefix .= 'HTTP_PROXY=' . escapeshellarg($pHttp) . ' http_proxy=' . escapeshellarg($pHttp) . ' ';
-            if ($pHttps !== '') $envPrefix .= 'HTTPS_PROXY=' . escapeshellarg($pHttps) . ' https_proxy=' . escapeshellarg($pHttps) . ' ';
+            if ($pHttps !== '') {
+                $envPrefix .= 'HTTPS_PROXY=' . escapeshellarg($pHttps) . ' https_proxy=' . escapeshellarg($pHttps) . ' ';
+                $proxyArg = ' -x ' . escapeshellarg($pHttps);
+            } elseif ($pHttp !== '') {
+                $proxyArg = ' -x ' . escapeshellarg($pHttp);
+            }
         }
+        // Unraid's `plugin update <name>.plg` reads the downloaded manifest from /tmp/plugins/<name>.plg.
+        // Without refreshing /tmp/plugins/<name>.plg first, it compares the installed .plg against itself
+        // and aborts with "Not reinstalling same version".
+        @mkdir('/tmp/plugins', 0755, true);
+        $tmpPlg = '/tmp/plugins/' . ASPIRE_PLUGIN_NAME . '.plg';
+        $freshPlgUrl = ASPIRE_PLUGIN_PLG_URL . (strpos(ASPIRE_PLUGIN_PLG_URL, '?') === false ? '?' : '&') . 't=' . time();
+        $dlCmd = 'curl -fsSL --max-time 20 -H "Cache-Control: no-cache" -H "Pragma: no-cache"' . $proxyArg . ' -o ' . escapeshellarg($tmpPlg) . ' ' . escapeshellarg($freshPlgUrl) . ' 2>&1';
+        $dlOut = [];
+        $dlCode = 0;
+        exec($dlCmd, $dlOut, $dlCode);
+        if ($dlCode !== 0 || !is_file($tmpPlg) || filesize($tmpPlg) < 100) {
+            json_response(['ok' => false, 'error' => '下载最新 .plg 清单失败', 'log' => implode("\n", $dlOut)], 502);
+        }
+
         $plgBootFile = '/boot/config/plugins/' . ASPIRE_PLUGIN_NAME . '.plg';
         if (is_file($plgBootFile)) {
             $cmd = $envPrefix . escapeshellcmd($pluginBin) . ' update ' . escapeshellarg(ASPIRE_PLUGIN_NAME . '.plg') . ' 2>&1';
         } else {
-            // If originally installed via upgradepkg (.txz) without a .plg on flash, use `plugin install <url>` to register & upgrade
-            $installUrl = ASPIRE_PLUGIN_PLG_URL . (strpos(ASPIRE_PLUGIN_PLG_URL, '?') === false ? '?' : '&') . 't=' . time();
-            $cmd = $envPrefix . escapeshellcmd($pluginBin) . ' install ' . escapeshellarg($installUrl) . ' 2>&1';
+            // If originally installed via upgradepkg (.txz) without a .plg on flash, install from the freshly downloaded manifest
+            $cmd = $envPrefix . escapeshellcmd($pluginBin) . ' install ' . escapeshellarg($tmpPlg) . ' 2>&1';
         }
         $out = [];
         $code = 0;

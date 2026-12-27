@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.27.60">
+<!ENTITY version     "2026.12.27.61">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "cd5ee674d43a1df1e14b2fd469c3cf6e">
+<!ENTITY pkgMD5      "2c9bd1ca92d0c86bd3863390ff36caef">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,8 @@
         icon="code">
 
 <CHANGES>
+###2026.12.27.61
+- Fixed in-app one-click plugin update (`update_plugin_now`) failing with "Not reinstalling same version": now downloads the fresh `.plg` manifest (with CDN cache-busting and proxy support) to `/tmp/plugins/aspire-unraid.plg` before invoking Unraid `plugin update`.
 ###2026.12.27.60
 - Milestone v2026.12.27.60 release: MIT license and open-source polish, batch start for auto-start standalone projects, Aspire 17 `aspire publish` manifest export, persistent Storage Breakdown analysis modal, global `Ctrl+K` Command Palette, live process uptime reporting, and stopped/unhealthy project filter.
 - Full automated audit passed: 405 DOM IDs, 116 API actions, JS/Bash syntax, and strict `.plg` XML validation with zero errors.
