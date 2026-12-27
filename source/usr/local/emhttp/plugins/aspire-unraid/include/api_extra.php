@@ -248,6 +248,87 @@ function aspire_handle_extra_action(string $action, array $input, array $cfg, st
             json_response($res, !empty($res['ok']) ? 200 : 400);
         }
 
+        case 'check_port_conflicts': {
+            $selfId = (string)($input['id'] ?? '');
+            $portsRaw = trim((string)($input['ports'] ?? ''));
+            $ports = array_values(array_unique(array_filter(array_map('intval', preg_split('/[\s,;]+/', $portsRaw)), fn($p) => $p >= 1 && $p <= 65535)));
+            $projects = aspire_load_projects();
+            $hubPort = (int)($cfg['DEFAULT_DASHBOARD_PORT_BASE'] ?? 18888);
+            $conflicts = [];
+
+            foreach ($ports as $port) {
+                $reasons = [];
+                if ($port === $hubPort) {
+                    $reasons[] = '与统一 Aspire Hub 固定端口冲突';
+                }
+                if ($port === 80 || $port === 443) {
+                    $reasons[] = '可能与 Unraid WebGUI 默认端口 (80/443) 冲突';
+                }
+                foreach ($projects as $p) {
+                    if ($p['id'] === $selfId) continue;
+                    $pName = $p['name'] ?? $p['id'];
+                    if (($p['mode'] ?? 'standalone') !== 'hub' && ($p['project_type'] ?? '') !== 'docker-compose' && (int)($p['dashboard_port'] ?? 0) === $port) {
+                        $reasons[] = "与独立项目「{$pName}」仪表盘端口冲突";
+                    }
+                    if (!empty($p['docker_ports']) && is_array($p['docker_ports'])) {
+                        foreach ($p['docker_ports'] as $dp) {
+                            if ((int)($dp['host'] ?? 0) === $port) {
+                                $reasons[] = "与项目「{$pName}」的宿主机映射端口冲突";
+                                break;
+                            }
+                        }
+                    }
+                }
+                if (empty($reasons) && aspire_probe_port($port, 0.08)) {
+                    $reasons[] = '宿主机当前已有进程监听该端口（如非本项目自身监听，可能导致冲突）';
+                }
+                if (!empty($reasons)) {
+                    $conflicts[] = ['port' => $port, 'reasons' => $reasons];
+                }
+            }
+            json_response(['ok' => true, 'conflicts' => $conflicts]);
+        }
+
+        case 'stop_all_standalone': {
+            $projects = aspire_load_projects();
+            $stopped = 0;
+            foreach ($projects as $p) {
+                if (($p['mode'] ?? 'standalone') === 'hub') continue;
+                if (($p['project_type'] ?? '') === 'docker-compose') {
+                    $r = aspire_run_script('project.sh', ['compose-stop', $p['id'], $p['path'] ?? '', $p['compose_file'] ?? '']);
+                } else {
+                    $r = aspire_run_script('project.sh', ['stop', $p['id']]);
+                }
+                if (!empty($r['ok'])) $stopped++;
+            }
+            json_response(['ok' => true, 'stopped' => $stopped]);
+        }
+
+        case 'get_env_example': {
+            $id = (string)($input['id'] ?? '');
+            $projects = aspire_load_projects();
+            $target = null;
+            foreach ($projects as $p) {
+                if ($p['id'] === $id) { $target = $p; break; }
+            }
+            if ($target === null || empty($target['path']) || !is_dir($target['path'])) {
+                json_response(['ok' => false, 'error' => '项目目录不存在。'], 404);
+            }
+            $dir = rtrim((string)$target['path'], '/');
+            $foundFile = '';
+            foreach (['.env.example', '.env.sample', '.env.template', 'env.example'] as $cand) {
+                if (is_file($dir . '/' . $cand)) {
+                    $foundFile = $dir . '/' . $cand;
+                    break;
+                }
+            }
+            if ($foundFile === '') {
+                json_response(['ok' => false, 'error' => '项目根目录未找到 .env.example / .env.sample / .env.template。'], 404);
+            }
+            $parsed = aspire_parse_env_file($foundFile);
+            json_response(['ok' => true, 'file' => basename($foundFile), 'env' => $parsed]);
+        }
+
         default:
             return false;
     }

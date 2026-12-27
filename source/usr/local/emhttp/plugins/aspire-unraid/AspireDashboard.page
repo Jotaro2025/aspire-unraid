@@ -24,6 +24,7 @@ $hubCount = 0;
 $dockerCount = 0;
 $standaloneCount = 0;
 $standaloneRunning = 0;
+$runningQuickLinks = [];
 foreach ($projects as $p) {
     $pType = $p['project_type'] ?? '';
     if (in_array($pType, ['docker-dockerfile', 'docker-image', 'docker-compose'], true)) {
@@ -33,18 +34,43 @@ foreach ($projects as $p) {
         $hubCount++;
     } else {
         $standaloneCount++;
+        $isRun = false;
         if ($pType === 'docker-compose') {
             $compFile = '/var/run/' . ASPIRE_PLUGIN_NAME . '/' . ($p['id'] ?? '') . '.compose';
             if (is_file($compFile)) {
                 $standaloneRunning++;
+                $isRun = true;
             }
         } else {
             $spidFile = '/var/run/' . ASPIRE_PLUGIN_NAME . '/' . ($p['id'] ?? '') . '.pid';
             $spid = is_file($spidFile) ? (int)trim((string)@file_get_contents($spidFile)) : 0;
             if ($spid > 0 && is_dir("/proc/{$spid}")) {
                 $standaloneRunning++;
+                $isRun = true;
             }
         }
+        if ($isRun && count($runningQuickLinks) < 3) {
+            $pName = htmlspecialchars((string)($p['name'] ?? 'App'), ENT_QUOTES);
+            if ($pType === 'docker-compose') {
+                $runningQuickLinks[] = "<span style='color:#22c55e;'>{$pName}</span>";
+            } else {
+                $pPort = (int)($p['dashboard_port'] ?? 18889);
+                $pTok = !empty($p['fixed_token']) ? $p['fixed_token'] : $token;
+                $pUrl = (!$isUnsecured && $pTok !== '')
+                    ? "http://{$host}:{$pPort}/login?t=" . rawurlencode($pTok)
+                    : "http://{$host}:{$pPort}";
+                $runningQuickLinks[] = "<a href='" . htmlspecialchars($pUrl, ENT_QUOTES) . "' target='_blank' rel='noopener' style='color:#ff8c2f;'>{$pName} ↗</a>";
+            }
+        }
+    }
+}
+
+$freeStr = '';
+if (is_dir($cfg['APPDATA_DIR'])) {
+    $freeBytes = @disk_free_space($cfg['APPDATA_DIR']);
+    if ($freeBytes !== false) {
+        $gb = round($freeBytes / 1073741824, 1);
+        $freeStr = "（可用 {$gb} GB）";
     }
 }
 
@@ -57,6 +83,9 @@ $dashLinkHtml = $hubRunning
     : '';
 $appdataDir = htmlspecialchars($cfg['APPDATA_DIR'], ENT_QUOTES);
 $dockerSummary = $dockerCount > 0 ? "（含 Docker <b>{$dockerCount}</b>）" : '';
+$runningLinksRow = !empty($runningQuickLinks)
+    ? "<span class=\"w26\">运行中独立项</span><span class=\"w72\">" . implode(' · ', $runningQuickLinks) . "</span><br>"
+    : '';
 
 $mytiles[$pluginname]['column2'] =
 <<<EOT
@@ -67,7 +96,7 @@ $mytiles[$pluginname]['column2'] =
 <tr><td>
 <span class="w26">统一 Hub</span><span class="w72">{$hubStateHtml}{$dashLinkHtml}</span><br>
 <span class="w26">托管项目</span><span class="w72">一类 Hub: <b>{$hubCount}</b> 个 · 二类独立: <b>{$standaloneRunning}/{$standaloneCount}</b> 运行中{$dockerSummary}</span><br>
-<span class="w26">数据路径</span><span class="w72"><code>{$appdataDir}</code></span>
+{$runningLinksRow}<span class="w26">数据路径</span><span class="w72"><code>{$appdataDir}</code>{$freeStr}</span>
 </td></tr>
 </tbody>
 EOT;

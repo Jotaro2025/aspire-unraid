@@ -10,6 +10,40 @@
   let currentLogRefreshFn = null;
   let logAutoRefreshTimer = null;
   let asyncTaskPollTimer = null;
+  let rawModalLogText = '';
+
+  function applyModalLogFilter(scrollToBottom = false) {
+    const pre = document.getElementById('modal-log-body');
+    const filterInput = document.getElementById('modal-log-filter');
+    const countEl = document.getElementById('modal-log-filter-count');
+    if (!pre) return;
+    const q = (filterInput ? filterInput.value : '').trim().toLowerCase();
+    const atBottom = scrollToBottom || (pre.scrollHeight - pre.scrollTop - pre.clientHeight < 40);
+    if (!q) {
+      pre.textContent = rawModalLogText || '(无日志输出)';
+      if (countEl) countEl.textContent = '';
+    } else {
+      const allLines = (rawModalLogText || '').split('\n');
+      const matched = allLines.filter((l) => l.toLowerCase().includes(q));
+      pre.textContent = matched.length ? matched.join('\n') : `(未匹配到包含 "${q}" 的日志行)`;
+      if (countEl) countEl.textContent = `匹配 ${matched.length} / ${allLines.length} 行`;
+    }
+    if (atBottom) pre.scrollTop = pre.scrollHeight;
+  }
+
+  async function confirmPortConflicts(projectId, portsArr) {
+    const valid = portsArr.filter((n) => Number.isInteger(n) && n >= 1 && n <= 65535);
+    if (valid.length === 0) return true;
+    try {
+      const res = await apiCall('check_port_conflicts', { id: projectId || '', ports: valid.join(',') });
+      const conflicts = res.conflicts || [];
+      if (conflicts.length === 0) return true;
+      const lines = conflicts.map((c) => `• 端口 ${c.port}: ${(c.reasons || []).join('；')}`).join('\n');
+      return await showConfirmModal('检测到宿主机端口冲突风险', `${lines}\n\n是否仍要强制保存该端口配置？`, '仍要保存');
+    } catch {
+      return true;
+    }
+  }
 
   function stopLogAutoRefresh() {
     if (logAutoRefreshTimer) {
@@ -36,9 +70,8 @@
           const p = await apiCall('poll_async_task', { task_id: taskId, lines: 200 });
           const pre = document.getElementById('modal-log-body');
           if (pre) {
-            const atBottom = pre.scrollHeight - pre.scrollTop - pre.clientHeight < 40;
-            pre.textContent = p.log || (p.result && p.result.log) || '(等待输出...)';
-            if (atBottom) pre.scrollTop = pre.scrollHeight;
+            rawModalLogText = p.log || (p.result && p.result.log) || '(等待输出...)';
+            applyModalLogFilter(false);
           }
           if (p.done) {
             finished = true;
@@ -47,8 +80,8 @@
             const ok = p.exit_code === 0 && r.ok !== false;
             document.getElementById('modal-title').textContent = `${title}（${ok ? '已完成' : '失败'}）`;
             if (r.log && pre && (!p.log || r.log.length > p.log.length)) {
-              pre.textContent = r.log;
-              pre.scrollTop = pre.scrollHeight;
+              rawModalLogText = r.log;
+              applyModalLogFilter(true);
             }
             if (ok) {
               if (onSuccess) onSuccess(r);
@@ -160,18 +193,34 @@
   function openLogModal(title, content, refreshFn = null) {
     stopLogAutoRefresh();
     currentLogRefreshFn = refreshFn;
+    rawModalLogText = content || '(无日志输出)';
     document.getElementById('modal-title').textContent = title;
-    const pre = document.getElementById('modal-log-body');
-    pre.textContent = content || '(无日志输出)';
+    const filterInput = document.getElementById('modal-log-filter');
+    if (filterInput) filterInput.value = '';
+    applyModalLogFilter(true);
     const refreshBtn = document.getElementById('btn-refresh-modal-log');
     const autoWrap = document.getElementById('wrap-auto-refresh-log');
     if (refreshBtn) refreshBtn.style.display = refreshFn ? 'inline-flex' : 'none';
     if (autoWrap) autoWrap.style.display = refreshFn ? 'inline-flex' : 'none';
     document.getElementById('aspire-modal').style.display = 'flex';
     requestAnimationFrame(() => {
-      pre.scrollTop = pre.scrollHeight;
+      const pre = document.getElementById('modal-log-body');
+      if (pre) pre.scrollTop = pre.scrollHeight;
     });
   }
+
+  const logFilterInput = document.getElementById('modal-log-filter');
+  if (logFilterInput) {
+    logFilterInput.addEventListener('input', () => applyModalLogFilter(false));
+  }
+  document.querySelectorAll('.btn-log-filter-chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      if (logFilterInput) {
+        logFilterInput.value = chip.dataset.q || '';
+        applyModalLogFilter(false);
+      }
+    });
+  });
 
   document.getElementById('chk-auto-refresh-log').addEventListener('change', (e) => {
     if (logAutoRefreshTimer) {
@@ -187,10 +236,8 @@
         try {
           const nextLog = await currentLogRefreshFn();
           if (typeof nextLog === 'string') {
-            const pre = document.getElementById('modal-log-body');
-            const atBottom = pre.scrollHeight - pre.scrollTop - pre.clientHeight < 40;
-            pre.textContent = nextLog || '(无日志输出)';
-            if (atBottom) pre.scrollTop = pre.scrollHeight;
+            rawModalLogText = nextLog || '(无日志输出)';
+            applyModalLogFilter(false);
           }
         } catch {
           // ignore transient poll error
@@ -228,9 +275,8 @@
     await withBusy(e.currentTarget, '刷新中', async () => {
       const nextLog = await currentLogRefreshFn();
       if (typeof nextLog === 'string') {
-        const pre = document.getElementById('modal-log-body');
-        pre.textContent = nextLog || '(无日志输出)';
-        pre.scrollTop = pre.scrollHeight;
+        rawModalLogText = nextLog || '(无日志输出)';
+        applyModalLogFilter(true);
       }
     });
   });
@@ -379,6 +425,7 @@
     const proj = editingKeyProject;
     const newPort = parseInt(document.getElementById('key-modal-port').value, 10) || 18889;
     const newToken = document.getElementById('key-modal-token').value.trim();
+    if (!(await confirmPortConflicts(proj.id, [newPort]))) return;
     closeKeyModal();
     try {
       await apiCall('update_project', { id: proj.id, dashboard_port: newPort, fixed_token: newToken });
@@ -449,6 +496,8 @@
   function openEnvModal(proj) {
     editingEnvProjectId = proj.id;
     document.getElementById('env-modal-title').textContent = `环境变量 — ${proj.name}`;
+    const importExBtn = document.getElementById('btn-import-env-example');
+    if (importExBtn) importExBtn.style.display = proj.path ? 'inline-flex' : 'none';
     const rowsEl = document.getElementById('env-rows');
     rowsEl.innerHTML = '';
     const entries = Object.entries(proj.env_vars || {});
@@ -458,6 +507,37 @@
       entries.forEach(([k, v]) => addEnvRow(k, v));
     }
     document.getElementById('aspire-env-modal').style.display = 'flex';
+  }
+  const importEnvExBtn = document.getElementById('btn-import-env-example');
+  if (importEnvExBtn) {
+    importEnvExBtn.addEventListener('click', async (e) => {
+      if (!editingEnvProjectId) return;
+      await withBusy(e.currentTarget, '读取中...', async () => {
+        try {
+          const res = await apiCall('get_env_example', { id: editingEnvProjectId });
+          const exEnv = res.env || {};
+          const existing = {};
+          document.querySelectorAll('#env-rows > div').forEach((row) => {
+            const k = row.querySelector('.env-key').value.trim();
+            const v = row.querySelector('.env-val').value;
+            if (k) existing[k] = v;
+          });
+          let added = 0;
+          Object.entries(exEnv).forEach(([k, v]) => {
+            if (!(k in existing)) {
+              existing[k] = v;
+              added++;
+            }
+          });
+          const rowsEl = document.getElementById('env-rows');
+          rowsEl.innerHTML = '';
+          Object.entries(existing).forEach(([k, v]) => addEnvRow(k, v));
+          showAlert(`已从 ${res.file} 补充导入 ${added} 条新变量（已有变量保持不变），点击「保存环境变量」生效`, 'success');
+        } catch (err) {
+          showAlert(err.message, 'info');
+        }
+      });
+    });
   }
   document.getElementById('btn-close-env-modal').addEventListener('click', () => {
     document.getElementById('aspire-env-modal').style.display = 'none';
@@ -651,6 +731,8 @@
       payload.docker_image = document.getElementById('docker-modal-image').value.trim();
       payload.docker_tag = document.getElementById('docker-modal-tag').value.trim() || 'latest';
     }
+    const hostPortsToCheck = ports.map((p) => p.host).filter((h) => h > 0);
+    if (!(await confirmPortConflicts(proj.id, hostPortsToCheck))) return;
     try {
       await apiCall('update_project', payload);
       closeDockerModal();
@@ -860,6 +942,168 @@
         loadProjects();
       } catch (err) {
         showAlert('重启服务失败: ' + err.message, 'error');
+      }
+    });
+  });
+
+  // Project Notes Modal
+  let editingNotesProject = null;
+  function openNotesModal(proj) {
+    editingNotesProject = proj;
+    document.getElementById('notes-modal-title').textContent = `项目备注 — ${proj.name}`;
+    document.getElementById('notes-modal-text').value = proj.notes || '';
+    document.getElementById('aspire-notes-modal').style.display = 'flex';
+  }
+  const closeNotesModal = () => { document.getElementById('aspire-notes-modal').style.display = 'none'; editingNotesProject = null; };
+  document.getElementById('btn-close-notes-modal').addEventListener('click', closeNotesModal);
+  document.getElementById('btn-cancel-notes').addEventListener('click', closeNotesModal);
+  document.getElementById('form-project-notes').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!editingNotesProject) return;
+    const proj = editingNotesProject;
+    const notes = document.getElementById('notes-modal-text').value.trim();
+    try {
+      await apiCall('update_project', { id: proj.id, notes });
+      closeNotesModal();
+      showAlert(`已更新「${proj.name}」的备注`, 'success');
+      loadProjects();
+    } catch (err) {
+      showAlert('保存备注失败: ' + err.message, 'error');
+    }
+  });
+
+  // Hub Dependency Topology SVG Modal
+  function openTopologyModal() {
+    const hubProjs = cachedProjects.filter((p) => (p.mode || 'standalone') === 'hub');
+    const wrap = document.getElementById('topology-svg-wrap');
+    if (hubProjs.length === 0) {
+      wrap.innerHTML = '<div class="aspire-empty">当前统一 Hub 中暂无项目。</div>';
+      document.getElementById('aspire-topology-modal').style.display = 'flex';
+      return;
+    }
+    const byId = new Map(hubProjs.map((p) => [p.id, p]));
+    const depth = new Map();
+    const getDepth = (id, visiting = new Set()) => {
+      if (depth.has(id)) return depth.get(id);
+      if (visiting.has(id)) return 0;
+      visiting.add(id);
+      const p = byId.get(id);
+      const refs = (p && Array.isArray(p.hub_references) ? p.hub_references : []).filter((r) => byId.has(r));
+      const d = refs.length === 0 ? 0 : 1 + Math.max(...refs.map((r) => getDepth(r, new Set(visiting))));
+      depth.set(id, d);
+      return d;
+    };
+    hubProjs.forEach((p) => getDepth(p.id));
+    const maxD = Math.max(0, ...Array.from(depth.values()));
+    // Place dependents on left (col 0) -> dependencies on right (col maxD)
+    const cols = Array.from({ length: maxD + 1 }, () => []);
+    hubProjs.forEach((p) => cols[maxD - (depth.get(p.id) || 0)].push(p));
+
+    const nodeW = 178, nodeH = 62, gapX = 72, gapY = 24, pad = 24;
+    const maxRows = Math.max(1, ...cols.map((c) => c.length));
+    const svgW = Math.max(540, pad * 2 + cols.length * nodeW + Math.max(0, cols.length - 1) * gapX);
+    const svgH = Math.max(220, pad * 2 + maxRows * nodeH + Math.max(0, maxRows - 1) * gapY);
+    const pos = new Map();
+    cols.forEach((col, ci) => {
+      const colH = col.length * nodeH + Math.max(0, col.length - 1) * gapY;
+      const startY = (svgH - colH) / 2;
+      col.forEach((p, ri) => {
+        pos.set(p.id, { x: pad + ci * (nodeW + gapX), y: startY + ri * (nodeH + gapY) });
+      });
+    });
+
+    const edges = [];
+    hubProjs.forEach((p) => {
+      const src = pos.get(p.id);
+      const refs = (Array.isArray(p.hub_references) ? p.hub_references : []).filter((r) => pos.has(r));
+      refs.forEach((rid) => {
+        const dst = pos.get(rid);
+        const x1 = src.x + nodeW, y1 = src.y + nodeH / 2;
+        const x2 = dst.x, y2 = dst.y + nodeH / 2;
+        const mx = (x1 + x2) / 2;
+        const dash = p.hub_wait_for === false ? 'stroke-dasharray="5,4"' : '';
+        const stroke = p.hub_wait_for === false ? '#94a3b8' : '#ff8c2f';
+        edges.push(`<path d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}" fill="none" stroke="${stroke}" stroke-width="2" ${dash} marker-end="url(#topo-arrow)"/>`);
+      });
+    });
+
+    const nodes = hubProjs.map((p) => {
+      const pt = pos.get(p.id);
+      const isDocker = p.project_type === 'docker-image' || p.project_type === 'docker-dockerfile';
+      const isRun = p.hub_state === 'Running';
+      const dotColor = isRun ? '#22c55e' : (p.hub_state === 'Starting' ? '#eab308' : '#64748b');
+      const borderColor = isDocker ? '#38bdf8' : '#a78bfa';
+      const sub = (p.project_type_label || p.project_type || '').slice(0, 22);
+      return `
+        <g transform="translate(${pt.x},${pt.y})">
+          <rect width="${nodeW}" height="${nodeH}" rx="8" fill="rgba(30,41,59,0.88)" stroke="${borderColor}" stroke-width="1.5"/>
+          <circle cx="14" cy="22" r="5" fill="${dotColor}"/>
+          <text x="26" y="26" fill="#f8fafc" font-size="13" font-weight="600">${escapeHtml(p.name.slice(0, 18))}</text>
+          <text x="14" y="46" fill="#94a3b8" font-size="11">${escapeHtml(sub)}</text>
+        </g>
+      `;
+    });
+
+    wrap.innerHTML = `
+      <svg width="${svgW}" height="${svgH}" viewBox="0 0 ${svgW} ${svgH}" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="topo-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="#ff8c2f"/>
+          </marker>
+        </defs>
+        ${edges.join('')}
+        ${nodes.join('')}
+      </svg>
+    `;
+    document.getElementById('aspire-topology-modal').style.display = 'flex';
+  }
+  document.getElementById('btn-hub-topology').addEventListener('click', openTopologyModal);
+  document.getElementById('btn-close-topology-modal').addEventListener('click', () => {
+    document.getElementById('aspire-topology-modal').style.display = 'none';
+  });
+
+  // Bulk Actions: Check all Git repos & Stop all standalone projects
+  document.getElementById('btn-check-all-git').addEventListener('click', async (e) => {
+    const gitProjs = cachedProjects.filter((p) => !!p.git_branch);
+    if (gitProjs.length === 0) {
+      showAlert('当前没有可检查更新的 Git 项目', 'info');
+      return;
+    }
+    await withBusy(e.currentTarget, '批量检查中...', async () => {
+      let outdated = [];
+      let failed = 0;
+      for (const p of gitProjs) {
+        try {
+          const res = await apiCall('git_check_updates', { id: p.id });
+          const item = document.querySelector(`.aspire-project-item[data-id="${CSS.escape(p.id)}"]`);
+          const bEl = item ? item.querySelector('.git-update-badge') : null;
+          if (res.behind > 0) {
+            outdated.push(`${p.name} (+${res.behind})`);
+            if (bEl) bEl.innerHTML = `<span class="aspire-badge starting">远端有 ${res.behind} 个新提交</span>`;
+          } else if (bEl) {
+            bEl.innerHTML = `<span class="aspire-badge running">已是最新</span>`;
+          }
+        } catch {
+          failed++;
+        }
+      }
+      if (outdated.length > 0) {
+        showAlert(`检查完成：${outdated.length} 个项目有远端更新：${outdated.join('、')}`, 'info');
+      } else {
+        showAlert(`检查完成：全部 ${gitProjs.length - failed} 个 Git 项目均为最新${failed ? `（${failed} 个检查失败）` : ''}`, 'success');
+      }
+    });
+  });
+
+  document.getElementById('btn-stop-all-standalone').addEventListener('click', async (e) => {
+    if (!(await showConfirmModal('停止全部独立项目', '确认停止所有正在运行的二类独立 Aspire 解决方案与 Docker Compose 栈吗？（不会影响一类统一 Hub）', '全部停止'))) return;
+    await withBusy(e.currentTarget, '停止中...', async () => {
+      try {
+        const res = await apiCall('stop_all_standalone');
+        showAlert(`已向 ${res.stopped || 0} 个独立项目发送停止指令`, 'success');
+        loadProjects();
+      } catch (err) {
+        showAlert('批量停止失败: ' + err.message, 'error');
       }
     });
   });
@@ -1333,7 +1577,7 @@
         if (!isRun) return false;
       }
       if (!q) return true;
-      return [p.name, p.project_type, p.project_type_label, p.git_branch, p.path, p.docker_image, p.docker_tag].some((v) =>
+      return [p.name, p.notes, p.project_type, p.project_type_label, p.git_branch, p.path, p.docker_image, p.docker_tag].some((v) =>
         String(v || '').toLowerCase().includes(q)
       );
     });
@@ -1402,6 +1646,7 @@
                 </div>
                 <div class="aspire-project-details">
                   ${p.path ? `<div>源码目录: <code>${escapeHtml(p.path)}</code></div>` : ''}
+                  ${p.notes ? `<div style="color:#fbbf24;">备注: ${escapeHtml(p.notes)}</div>` : ''}
                   <div>数据目录 (<code>APP_DATA_DIR</code>): <code>${escapeHtml(p.data_dir || '')}</code></div>
                   <div>${isDockerImg ? 'Docker 镜像' : (isDockerfile ? 'Dockerfile' : '入口项目')}: <code>${escapeHtml(entryFile)}</code>${isDockerHub && portsSummary ? ` · 端口: <code>${escapeHtml(portsSummary)}</code>` : ''}${isDockerHub && volsCount > 0 ? ` · 挂载卷: <b>${volsCount}</b>` : ''}${p.custom_command ? ` · 自定义命令: <code>${escapeHtml(p.custom_command)}</code>` : ''}${p.health_check_path ? ` · 健康检查: <code>${escapeHtml(p.health_check_path)}</code>` : ''}</div>
                   <div>${gitInfo} <span class="git-update-badge"></span> ${p.sdk_version ? '· SDK: ' + escapeHtml(p.sdk_version) : ''} ${envCount > 0 ? `· 环境变量: <b>${envCount}</b>` : ''} ${refNames.length > 0 ? `· 依赖: <code>${escapeHtml(refNames.join(', '))}</code>` : ''}</div>
@@ -1435,6 +1680,7 @@
                   <button type="button" class="aspire-btn aspire-btn-sm btn-toggle-explicit">${p.explicit_start ? '改为自启' : '按需启动'}</button>
                   ${!isDockerHub ? `<button type="button" class="aspire-btn aspire-btn-sm btn-toggle-proxy">${p.disable_proxy ? '直绑' : '代理'}</button>` : ''}
                   ${p.path ? `<button type="button" class="aspire-btn aspire-btn-sm btn-redetect" title="重新扫描目录结构">重检</button>` : ''}
+                  <button type="button" class="aspire-btn aspire-btn-sm btn-notes">备注</button>
                   <button type="button" class="aspire-btn aspire-btn-sm aspire-btn-danger btn-delete">移除</button>
                 </div>
               </div>
@@ -1483,6 +1729,7 @@
                 </div>
                 <div class="aspire-project-details">
                   <div>源码目录: <code>${escapeHtml(p.path)}</code></div>
+                  ${p.notes ? `<div style="color:#fbbf24;">备注: ${escapeHtml(p.notes)}</div>` : ''}
                   <div>数据目录 (<code>APP_DATA_DIR</code>): <code>${escapeHtml(p.data_dir || '')}</code></div>
                   ${
                     isCompose
@@ -1515,6 +1762,7 @@
                   ${!isCompose ? `<button type="button" class="aspire-btn aspire-btn-sm btn-edit-key">端口/密钥</button>` : ''}
                   <button type="button" class="aspire-btn aspire-btn-sm btn-toggle-autostart">${p.auto_start ? '自启: 开' : '自启: 关'}</button>
                   ${p.path ? `<button type="button" class="aspire-btn aspire-btn-sm btn-redetect" title="重新扫描目录结构">重检</button>` : ''}
+                  <button type="button" class="aspire-btn aspire-btn-sm btn-notes">备注</button>
                   <button type="button" class="aspire-btn aspire-btn-sm aspire-btn-danger btn-delete">移除</button>
                 </div>
               </div>
@@ -1582,6 +1830,7 @@
         );
 
         bind('.btn-env', () => openEnvModal(proj));
+        bind('.btn-notes', () => openNotesModal(proj));
         bind('.btn-branch', () => openBranchModal(proj));
         bind('.btn-docker-cfg', () => openDockerModal(proj));
         bind('.btn-hub-cmd', () => openHubCmdModal(proj));

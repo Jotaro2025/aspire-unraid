@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.27.1">
+<!ENTITY version     "2026.12.27.2">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "fb828308540daed1c2134efc8774a4f0">
+<!ENTITY pkgMD5      "a2c828307bf8605e629f026a550ef679">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,12 @@
         icon="code">
 
 <CHANGES>
+###2026.12.27.2
+- Added Hub interactive SVG dependency topology graph (WithReference / WaitFor DAG visualization).
+- Added real-time log viewer keyword search &amp; Error/Warn filter chips (live compatible with streaming async logs).
+- Added pre-save host port conflict detector for Docker container mappings and standalone Aspire Dashboard ports.
+- Added bulk actions: batch check all Git repos for remote updates &amp; one-click stop all standalone projects.
+- Added per-project notes (searchable), one-click .env.example import in env editor, and enhanced Unraid Home Dashboard tile with free disk space &amp; running standalone quick links.
 ###2026.12.27.1
 - Performance: fast Aspire version check in Hub sync, single-call batch Docker Compose status, and async cached Docker CPU/Memory stats.
 - Async background task runner with 2s live log streaming for dotnetup, Aspire CLI, .NET SDK installs, and project/Docker builds (prevents Nginx 504 timeouts).
