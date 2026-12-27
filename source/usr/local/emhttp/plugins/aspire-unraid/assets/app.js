@@ -1655,7 +1655,8 @@ server {
     document.getElementById('aspire-topology-modal').style.display = 'none';
   });
 
-  // Bulk Actions: Check all Git repos & Stop all standalone projects
+  // Bulk Actions: Check all Git repos, batch pull-rebuild outdated, & Stop all standalone projects
+  let outdatedGitProjectIds = [];
   document.getElementById('btn-check-all-git').addEventListener('click', async (e) => {
     const gitProjs = cachedProjects.filter((p) => !!p.git_branch);
     if (gitProjs.length === 0) {
@@ -1664,6 +1665,7 @@ server {
     }
     await withBusy(e.currentTarget, '批量检查中...', async () => {
       let outdated = [];
+      outdatedGitProjectIds = [];
       let failed = 0;
       for (const p of gitProjs) {
         try {
@@ -1672,6 +1674,7 @@ server {
           const bEl = item ? item.querySelector('.git-update-badge') : null;
           if (res.behind > 0) {
             outdated.push(`${p.name} (+${res.behind})`);
+            outdatedGitProjectIds.push(p.id);
             if (bEl) bEl.innerHTML = `<span class="aspire-badge starting">远端有 ${res.behind} 个新提交</span>`;
           } else if (bEl) {
             bEl.innerHTML = `<span class="aspire-badge running">已是最新</span>`;
@@ -1680,11 +1683,46 @@ server {
           failed++;
         }
       }
+      const pullAllBtn = document.getElementById('btn-pull-all-outdated');
+      if (pullAllBtn) {
+        if (outdatedGitProjectIds.length > 0) {
+          pullAllBtn.textContent = `一键拉取重建 (${outdatedGitProjectIds.length})`;
+          pullAllBtn.style.display = 'inline-flex';
+        } else {
+          pullAllBtn.style.display = 'none';
+        }
+      }
       if (outdated.length > 0) {
         showAlert(`检查完成：${outdated.length} 个项目有远端更新：${outdated.join('、')}`, 'info');
       } else {
         showAlert(`检查完成：全部 ${gitProjs.length - failed} 个 Git 项目均为最新${failed ? `（${failed} 个检查失败）` : ''}`, 'success');
       }
+    });
+  });
+
+  document.getElementById('btn-pull-all-outdated').addEventListener('click', async (e) => {
+    if (outdatedGitProjectIds.length === 0) return;
+    const ids = outdatedGitProjectIds.slice();
+    if (!(await showConfirmModal('批量拉取并重建', `确认依次对 ${ids.length} 个有远端更新的 Git 项目执行 pull & rebuild 吗？`, '开始批量更新'))) return;
+    await withBusy(e.currentTarget, '批量更新中...', async () => {
+      const logs = [];
+      let okCnt = 0;
+      for (const pid of ids) {
+        const p = cachedProjects.find((x) => x.id === pid);
+        const name = p ? p.name : pid;
+        try {
+          const r = await apiCall('pull_and_rebuild', { id: pid });
+          okCnt++;
+          logs.push(`[✓] ${name}: 更新至 ${r.branch} @ ${r.commit}`);
+        } catch (err) {
+          logs.push(`[✗] ${name}: 失败 - ${err.message}`);
+        }
+      }
+      outdatedGitProjectIds = [];
+      document.getElementById('btn-pull-all-outdated').style.display = 'none';
+      showAlert(`批量更新完成：成功 ${okCnt} / ${ids.length}`, okCnt === ids.length ? 'success' : 'info');
+      openLogModal('批量拉取与重建结果汇总', logs.join('\n'));
+      loadProjects();
     });
   });
 
@@ -2273,9 +2311,10 @@ server {
           const state = p.hub_state || '';
           const isResRunning = state === 'Running';
           const stateBadgeClass = isResRunning ? 'running' : (state === 'Starting' ? 'starting' : 'stopped');
-          const stateLabel = state
-            ? `${state}${p.hub_health ? ' · ' + p.hub_health : ''}`
-            : (p.hub_running ? '待重载同步' : 'Hub 未运行');
+          const stateLabel = state || (p.hub_running ? '待重载同步' : 'Hub 未运行');
+          const healthBadge = p.hub_health
+            ? `<span class="aspire-badge ${p.hub_health === 'Healthy' ? 'running' : (p.hub_health === 'Unhealthy' ? 'unhealthy' : 'starting')}">${escapeHtml(p.hub_health)}</span>`
+            : '';
           const urlLinks = (p.hub_urls || [])
             .map((u) => `<a href="${escapeHtml(u)}" target="_blank" rel="noopener" class="aspire-btn aspire-btn-success aspire-btn-sm">${escapeHtml(u.replace(/^https?:\/\//, ''))} ↗</a>`)
             .join(' ');
@@ -2296,6 +2335,7 @@ server {
                   <strong>${escapeHtml(p.name)}</strong>
                   ${p.project_type_label ? `<span class="aspire-badge ${isDockerHub ? 'docker' : 'stopped'}">${escapeHtml(p.project_type_label)}</span>` : ''}
                   <span class="aspire-badge ${stateBadgeClass}">${escapeHtml(stateLabel)}</span>
+                  ${healthBadge}
                   <span class="aspire-badge hub">${p.explicit_start ? '按需启动' : '随 Hub 自启'}</span>
                   ${(p.tags || []).map((t) => `<span class="aspire-badge tag">#${escapeHtml(t)}</span>`).join('')}
                   ${isDockerHub && p.docker_persistent ? `<span class="aspire-badge running">常驻容器</span>` : ''}

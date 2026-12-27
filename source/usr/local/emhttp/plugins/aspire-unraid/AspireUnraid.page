@@ -109,6 +109,7 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
           </div>
           <input type="text" id="projects-search" class="aspire-search-input" placeholder="筛选项目名 / 镜像 / 备注 / 分支...">
           <button type="button" class="aspire-btn aspire-btn-secondary aspire-btn-sm" id="btn-check-all-git" title="批量检查全部 Git 项目是否有远端新提交">检查全部 Git 更新</button>
+          <button type="button" class="aspire-btn aspire-btn-primary aspire-btn-sm" id="btn-pull-all-outdated" style="display:none;">一键更新全部过期仓库</button>
         </div>
       </div>
       <div id="projects-tag-bar" class="aspire-preset-row" style="display:none;margin:0 0 10px 0;"></div>
