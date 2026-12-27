@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.27.27">
+<!ENTITY version     "2026.12.27.28">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "5f052ae258b161c326b95253aef75c24">
+<!ENTITY pkgMD5      "281cb6e939fdb1a0a9a2179e5068740d">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,9 @@
         icon="code">
 
 <CHANGES>
+###2026.12.27.28
+- Added graphical Aspire 17 hosting integration installer (`aspire add`) modal with popular presets (Redis, PostgreSQL, MongoDB, Qdrant, RabbitMQ, Docker Compose, Kubernetes, Python, Node.js) running as async background tasks.
+- Upgraded Aspire CLI Config modal to support interactive `aspire config set/delete` (including `containerTunnel.baseImage` &amp; `features.appHostServerV2`) and added online Hub `aspire.config.json` JSON editor.
 ###2026.12.27.27
 - Added Aspire 17.0 Environment-Specific Secrets manager (`aspire secret list/set/delete --environment` using `--envvar` so secrets never leak in CLI args) for both Unified Hub and standalone Aspire solutions.
 - Added `aspire ps` viewer (inspect all running AppHosts on host), `aspire config list` viewer, `aspire publish` async deployment artifact exporter, and red non-zero `exitCode` badges on Hub resources.

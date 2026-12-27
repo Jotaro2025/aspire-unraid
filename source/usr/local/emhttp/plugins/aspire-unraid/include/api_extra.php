@@ -228,6 +228,22 @@ function aspire_handle_extra_action(string $action, array $input, array $cfg, st
                 $outDir = rtrim($cfg['APPDATA_DIR'], '/') . '/publish/' . $safeName;
                 $res = aspire_run_script('async_task.sh', ['start', $taskId, "{$logsDir}/publish-{$id}.log", 'project.sh', 'aspire-publish', $id, $target['path'] ?? '', $outDir]);
                 json_response($res, !empty($res['ok']) ? 200 : 500);
+            } elseif ($kind === 'aspire_add') {
+                $id = (string)($input['id'] ?? '');
+                $pkg = trim((string)($input['package'] ?? ''));
+                if ($pkg === '' || !preg_match('/^[a-zA-Z0-9._\/@-]+$/', $pkg)) {
+                    json_response(['ok' => false, 'error' => '集成包名称不合法。'], 400);
+                }
+                $projects = aspire_load_projects();
+                $target = null;
+                foreach ($projects as $p) {
+                    if ($p['id'] === $id) { $target = $p; break; }
+                }
+                if ($target === null) {
+                    json_response(['ok' => false, 'error' => 'Project not found.'], 404);
+                }
+                $res = aspire_run_script('async_task.sh', ['start', $taskId, "{$logsDir}/aspire-add-{$id}.log", 'project.sh', 'aspire-add', $id, $target['path'] ?? '', $pkg]);
+                json_response($res, !empty($res['ok']) ? 200 : 500);
             } elseif ($kind === 'install_sdk') {
                 $channel = trim((string)($input['channel'] ?? 'latest'));
                 if (!preg_match('/^[a-zA-Z0-9._-]+$/', $channel)) {
@@ -1025,6 +1041,24 @@ function aspire_handle_extra_action(string $action, array $input, array $cfg, st
             }
             $res = aspire_run_script('project.sh', ['aspire-secret', $targetDir, $subcmd, $envName, $key, $val]);
             json_response($res, !empty($res['ok']) ? 200 : 400);
+        }
+
+        case 'hub_aspire_config': {
+            $hubDir = rtrim($cfg['APPDATA_DIR'], '/') . '/hub';
+            $cfgFile = $hubDir . '/aspire.config.json';
+            $mode = trim((string)($input['mode'] ?? 'get'));
+            if ($mode === 'save') {
+                $content = (string)($input['content'] ?? '');
+                $dec = json_decode($content, true);
+                if (!is_array($dec)) {
+                    json_response(['ok' => false, 'error' => 'aspire.config.json 不是合法的 JSON 格式。'], 400);
+                }
+                @mkdir($hubDir, 0755, true);
+                file_put_contents($cfgFile, json_encode($dec, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n", LOCK_EX);
+                json_response(['ok' => true, 'path' => $cfgFile]);
+            }
+            $content = is_file($cfgFile) ? (string)@file_get_contents($cfgFile) : json_encode(['appHost' => ['path' => 'apphost.cs']], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n";
+            json_response(['ok' => true, 'path' => $cfgFile, 'content' => $content]);
         }
 
         default:

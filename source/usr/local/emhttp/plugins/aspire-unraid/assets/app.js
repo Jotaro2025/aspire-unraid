@@ -919,6 +919,13 @@
         loadHubStatus();
         return;
       }
+      if (kind === 'hub-aspire-config') {
+        await apiCall('hub_aspire_config', { mode: 'save', content });
+        closeFileEditorModal();
+        showAlert('已保存 Hub aspire.config.json（重载 Hub 后生效）', 'success');
+        loadHubStatus();
+        return;
+      }
       await apiCall('save_project_file', { id, kind, content });
       closeFileEditorModal();
       const hint = kind === 'compose' ? 'Compose 配置（点击「重建更新」生效）' : (kind === 'dotenv' ? '.env 文件（重启 Compose 后生效）' : 'Dockerfile（点击「重建镜像」生效）');
@@ -1359,13 +1366,86 @@
     });
   });
 
-  document.getElementById('btn-aspire-config')?.addEventListener('click', (e) => {
-    withBusy(e.currentTarget, '读取中...', async () => {
-      try {
-        const res = await apiCall('aspire_config_list');
-        openLogModal('Aspire CLI 全局配置 (aspire config list)', res.log || '');
-      } catch (err) { showAlert('读取 CLI 配置失败: ' + err.message, 'error'); }
+  // Aspire 17 Add Integration Modal (aspire add)
+  let activeAspireAddProj = null;
+  function openAspireAddModal(proj) {
+    activeAspireAddProj = proj;
+    document.getElementById('aspire-add-modal-title').textContent = `添加 Aspire 17 托管集成 — ${proj.name}`;
+    document.getElementById('aspire-add-pkg').value = '';
+    document.getElementById('aspire-add-modal').style.display = 'flex';
+  }
+  const closeAspireAddModal = () => { document.getElementById('aspire-add-modal').style.display = 'none'; activeAspireAddProj = null; };
+  document.getElementById('btn-close-aspire-add-modal')?.addEventListener('click', closeAspireAddModal);
+  document.getElementById('btn-cancel-aspire-add')?.addEventListener('click', closeAspireAddModal);
+  document.querySelectorAll('.btn-aspire-add-chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      const inp = document.getElementById('aspire-add-pkg');
+      if (inp) inp.value = chip.dataset.pkg || '';
     });
+  });
+  document.getElementById('form-aspire-add')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!activeAspireAddProj) return;
+    const proj = activeAspireAddProj;
+    const pkg = document.getElementById('aspire-add-pkg').value.trim();
+    if (!pkg) return;
+    closeAspireAddModal();
+    try {
+      showAlert(`正在后台为「${proj.name}」安装集成 ${pkg}...`, 'info');
+      await runAsyncTask('aspire_add', { id: proj.id, package: pkg }, `aspire add ${pkg} — ${proj.name}`, () => {
+        showAlert(`已为「${proj.name}」成功添加集成 ${pkg}`, 'success');
+      });
+    } catch (err) {
+      showAlert('aspire add 失败: ' + err.message, 'error');
+    }
+  });
+
+  // Aspire 17 Global CLI Config Modal (aspire config list / set)
+  async function loadCliConfigModal() {
+    const pre = document.getElementById('cli-config-list-body');
+    pre.textContent = '正在读取 aspire config list...';
+    try {
+      const res = await apiCall('aspire_config_list');
+      pre.textContent = res.log || '(无自定义配置)';
+    } catch (e) { pre.textContent = '读取失败: ' + e.message; }
+  }
+  document.getElementById('btn-aspire-config')?.addEventListener('click', () => {
+    document.getElementById('aspire-cli-config-modal').style.display = 'flex';
+    loadCliConfigModal();
+  });
+  document.getElementById('btn-refresh-cli-config')?.addEventListener('click', loadCliConfigModal);
+  document.getElementById('btn-close-cli-config-modal')?.addEventListener('click', () => {
+    document.getElementById('aspire-cli-config-modal').style.display = 'none';
+  });
+  document.querySelectorAll('.btn-cli-cfg-chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      document.getElementById('cli-config-key').value = chip.dataset.k || '';
+    });
+  });
+  document.getElementById('form-cli-config-set')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const key = document.getElementById('cli-config-key').value.trim();
+    const value = document.getElementById('cli-config-val').value.trim();
+    if (!key) return;
+    try {
+      await apiCall('aspire_config_set', { key, value });
+      showAlert(value ? `已设置全局 CLI 配置 ${key} = ${value}` : `已删除全局 CLI 配置 ${key}`, 'success');
+      document.getElementById('cli-config-val').value = '';
+      loadCliConfigModal();
+    } catch (err) { showAlert('更新配置失败: ' + err.message, 'error'); }
+  });
+
+  document.getElementById('btn-hub-aspire-config')?.addEventListener('click', async () => {
+    try {
+      const res = await apiCall('hub_aspire_config', { mode: 'get' });
+      editingFileCtx = { id: 'hub', name: 'Unified Hub', kind: 'hub-aspire-config' };
+      document.getElementById('file-editor-title').textContent = '编辑 Hub aspire.config.json';
+      document.getElementById('file-editor-path').textContent = res.path || '';
+      document.getElementById('file-editor-content').value = res.content || '';
+      const valBtn = document.getElementById('btn-validate-compose-file');
+      if (valBtn) valBtn.style.display = 'none';
+      document.getElementById('aspire-file-editor-modal').style.display = 'flex';
+    } catch (e) { showAlert('读取 aspire.config.json 失败: ' + e.message, 'error'); }
   });
 
   // Local Docker Image Manager Modal
@@ -2711,7 +2791,7 @@ server {
                   ${isCompose && p.dockerfile ? `<button type="button" class="aspire-btn aspire-btn-sm btn-switch-rt" data-rt="docker">改用 Dockerfile</button>` : ''}
                   ${p.git_branch ? `<button type="button" class="aspire-btn aspire-btn-sm btn-branch">分支</button><button type="button" class="aspire-btn aspire-btn-sm btn-git-log">历史</button><button type="button" class="aspire-btn aspire-btn-sm btn-git-check" title="检查远端是否有新提交">查更新</button>` : ''}
                   <button type="button" class="aspire-btn aspire-btn-sm btn-env">环境变量${envCount > 0 ? ` (${envCount})` : ''}</button>
-                  ${!isCompose ? `<button type="button" class="aspire-btn aspire-btn-sm btn-edit-key">端口/密钥</button><button type="button" class="aspire-btn aspire-btn-sm btn-aspire-secrets">机密</button><button type="button" class="aspire-btn aspire-btn-sm btn-aspire-update" title="运行 aspire update 升级项目中的 Aspire 包">升级 Aspire 包</button><button type="button" class="aspire-btn aspire-btn-sm btn-aspire-publish" title="运行 aspire publish 导出部署工件">发布工件</button>` : ''}
+                  ${!isCompose ? `<button type="button" class="aspire-btn aspire-btn-sm btn-edit-key">端口/密钥</button><button type="button" class="aspire-btn aspire-btn-sm btn-aspire-secrets">机密</button><button type="button" class="aspire-btn aspire-btn-sm btn-aspire-add" title="运行 aspire add 安装 Aspire 17 托管集成">添加集成</button><button type="button" class="aspire-btn aspire-btn-sm btn-aspire-update" title="运行 aspire update 升级项目中的 Aspire 包">升级 Aspire 包</button><button type="button" class="aspire-btn aspire-btn-sm btn-aspire-publish" title="运行 aspire publish 导出部署工件">发布工件</button>` : ''}
                   <button type="button" class="aspire-btn aspire-btn-sm btn-toggle-autostart">${p.auto_start ? '自启: 开' : '自启: 关'}</button>
                   ${p.path ? `<button type="button" class="aspire-btn aspire-btn-sm btn-redetect" title="重新扫描目录结构">重检</button>` : ''}
                   <button type="button" class="aspire-btn aspire-btn-sm btn-data-backup" title="打包备份 APP_DATA_DIR 持久化数据">数据备份</button>
@@ -3030,6 +3110,7 @@ server {
 
         bind('.btn-edit-key', () => openKeyModal(proj));
         bind('.btn-aspire-secrets', () => openSecretsModal(id, proj.name));
+        bind('.btn-aspire-add', () => openAspireAddModal(proj));
         bind('.btn-aspire-publish', (_, btn) =>
           withBusy(btn, '发布中...', async () => {
             try {

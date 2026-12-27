@@ -90,6 +90,7 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
         <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-hub-restart">同步编排并重载</button>
         <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-hub-inspect">查看 apphost.cs</button>
         <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-hub-custom">自定义 C# 片段</button>
+        <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-hub-aspire-config" title="在线编辑 Hub aspire.config.json (integrationSources / skillSources / features)">aspire.config.json</button>
         <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-hub-secrets">Hub 机密</button>
         <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-hub-topology">依赖拓扑图</button>
         <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-port-map">端口总览</button>
@@ -1424,6 +1425,72 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
           <div style="display:flex;justify-content:flex-end;gap:8px;">
             <button type="button" class="aspire-btn aspire-btn-danger" id="btn-delete-secret">删除该键</button>
             <button type="submit" class="aspire-btn aspire-btn-primary">设置机密</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ASPIRE 17 ADD INTEGRATION MODAL -->
+  <div id="aspire-add-modal" class="aspire-modal" style="display:none;">
+    <div class="aspire-modal-content" style="width:min(640px,96vw);">
+      <div class="aspire-modal-header">
+        <h4 id="aspire-add-modal-title">添加 Aspire 17 托管集成 (<code>aspire add</code>)</h4>
+        <button type="button" class="aspire-btn aspire-btn-sm" id="btn-close-aspire-add-modal">关闭</button>
+      </div>
+      <form id="form-aspire-add" class="aspire-form" style="padding:16px;">
+        <div class="aspire-field">
+          <label>集成包名或短名 *</label>
+          <input type="text" id="aspire-add-pkg" placeholder="如 Aspire.Hosting.Redis / Aspire.Hosting.Docker / Aspire.Hosting.Kubernetes" required>
+          <div class="aspire-preset-row">
+            <span class="aspire-muted">常用集成：</span>
+            <button type="button" class="aspire-btn aspire-btn-sm btn-aspire-add-chip" data-pkg="Aspire.Hosting.Redis">Redis</button>
+            <button type="button" class="aspire-btn aspire-btn-sm btn-aspire-add-chip" data-pkg="Aspire.Hosting.PostgreSQL">PostgreSQL</button>
+            <button type="button" class="aspire-btn aspire-btn-sm btn-aspire-add-chip" data-pkg="Aspire.Hosting.MongoDB">MongoDB</button>
+            <button type="button" class="aspire-btn aspire-btn-sm btn-aspire-add-chip" data-pkg="Aspire.Hosting.Qdrant">Qdrant</button>
+            <button type="button" class="aspire-btn aspire-btn-sm btn-aspire-add-chip" data-pkg="Aspire.Hosting.RabbitMQ">RabbitMQ</button>
+            <button type="button" class="aspire-btn aspire-btn-sm btn-aspire-add-chip" data-pkg="Aspire.Hosting.Docker">Docker Compose</button>
+            <button type="button" class="aspire-btn aspire-btn-sm btn-aspire-add-chip" data-pkg="Aspire.Hosting.Kubernetes">Kubernetes</button>
+            <button type="button" class="aspire-btn aspire-btn-sm btn-aspire-add-chip" data-pkg="Aspire.Hosting.Python">Python</button>
+            <button type="button" class="aspire-btn aspire-btn-sm btn-aspire-add-chip" data-pkg="Aspire.Hosting.NodeJs">Node.js</button>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-cancel-aspire-add">取消</button>
+          <button type="submit" class="aspire-btn aspire-btn-primary">后台执行 aspire add</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ASPIRE 17 GLOBAL CLI CONFIG MODAL -->
+  <div id="aspire-cli-config-modal" class="aspire-modal" style="display:none;">
+    <div class="aspire-modal-content" style="width:min(680px,96vw);">
+      <div class="aspire-modal-header">
+        <h4>Aspire 17 全局 CLI 配置 (<code>aspire config</code>)</h4>
+        <button type="button" class="aspire-btn aspire-btn-sm" id="btn-close-cli-config-modal">关闭</button>
+      </div>
+      <div style="padding:14px 16px;display:flex;flex-direction:column;gap:12px;">
+        <pre id="cli-config-list-body" class="aspire-log-pre" style="max-height:200px;"></pre>
+        <form id="form-cli-config-set" class="aspire-form" style="border-top:1px solid rgba(128,128,128,0.2);padding-top:10px;">
+          <div class="aspire-field-row">
+            <div class="aspire-field">
+              <label>配置键 (Key)</label>
+              <input type="text" id="cli-config-key" placeholder="如 containerTunnel.baseImage" required>
+            </div>
+            <div class="aspire-field">
+              <label>配置值 (留空则删除该全局配置)</label>
+              <input type="text" id="cli-config-val" placeholder="如 ghcr.io/mirror/alpine:3.20">
+            </div>
+          </div>
+          <div class="aspire-preset-row" style="margin-top:0;margin-bottom:10px;">
+            <span class="aspire-muted">快捷填入：</span>
+            <button type="button" class="aspire-btn aspire-btn-sm btn-cli-cfg-chip" data-k="containerTunnel.baseImage">containerTunnel.baseImage</button>
+            <button type="button" class="aspire-btn aspire-btn-sm btn-cli-cfg-chip" data-k="features.appHostServerV2">features.appHostServerV2</button>
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:8px;">
+            <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-refresh-cli-config">刷新</button>
+            <button type="submit" class="aspire-btn aspire-btn-primary">应用配置</button>
           </div>
         </form>
       </div>
