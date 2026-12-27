@@ -413,6 +413,11 @@
   padding: 1px 5px;
   border-radius: 4px;
   background: rgba(128, 128, 128, 0.12);
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+.aspire-project-details code:hover {
+  background: rgba(255, 140, 47, 0.22);
 }
 
 .aspire-project-actions-col {

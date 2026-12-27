@@ -319,11 +319,19 @@
     document.getElementById('aspire-modal').style.display = 'none';
   });
 
-  // Close open card "More" menus when clicking outside
-  document.addEventListener('click', (e) => {
+  // Close open card "More" menus when clicking outside; click-to-copy on project card <code> chips
+  document.addEventListener('click', async (e) => {
     document.querySelectorAll('.aspire-more-menu[open]').forEach((det) => {
       if (!det.contains(e.target)) det.open = false;
     });
+    const codeEl = e.target && e.target.closest ? e.target.closest('.aspire-project-details code') : null;
+    if (codeEl && codeEl.textContent.trim()) {
+      const txt = codeEl.textContent.trim();
+      try {
+        await copyText(txt);
+        showAlert(`已复制: ${txt.length > 60 ? txt.slice(0, 60) + '...' : txt}`, 'success');
+      } catch {}
+    }
   });
 
   // Global UX: Escape closes modals; '/' focuses search; 'r' refreshes; '1'-'6' switch tabs; '?' opens shortcuts
