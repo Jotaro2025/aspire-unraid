@@ -4,7 +4,8 @@
     and updates version + MD5 in aspire-unraid.plg (works natively on Windows).
 #>
 param(
-    [string]$Version = (Get-Date -Format "yyyy.MM.dd")
+    [string]$Version = (Get-Date -Format "yyyy.MM.dd"),
+    [int]$KeepArchives = 10
 )
 
 $ErrorActionPreference = "Stop"
@@ -66,4 +67,12 @@ try {
 }
 
 Remove-Item -Recurse -Force $StageDir
+if ($KeepArchives -gt 0) {
+    $oldPkgs = Get-ChildItem -Path $ArchiveDir -Filter "$PluginName-*-x86_64-1.txz" |
+        Sort-Object LastWriteTime -Descending |
+        Select-Object -Skip $KeepArchives
+    foreach ($op in $oldPkgs) {
+        if ($op.FullName -ne $PkgPath) { Remove-Item -Force $op.FullName }
+    }
+}
 Write-Host "Updated $PluginName.plg with version=$Version and pkgMD5=$Md5 (XML validated)"
