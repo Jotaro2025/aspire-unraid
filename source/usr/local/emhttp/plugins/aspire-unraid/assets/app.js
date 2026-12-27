@@ -18,16 +18,30 @@
     const filterInput = document.getElementById('modal-log-filter');
     const countEl = document.getElementById('modal-log-filter-count');
     if (!pre) return;
-    const q = (filterInput ? filterInput.value : '').trim().toLowerCase();
+    const qRaw = (filterInput ? filterInput.value : '').trim();
+    const q = qRaw.toLowerCase();
+    const useRegex = !!document.getElementById('chk-log-regex')?.checked;
+    const invert = !!document.getElementById('chk-log-invert')?.checked;
     const atBottom = scrollToBottom || (pre.scrollHeight - pre.scrollTop - pre.clientHeight < 40);
-    if (!q) {
+    const allLines = (rawModalLogText || '').split('\n');
+    if (!qRaw) {
       pre.textContent = rawModalLogText || '(无日志输出)';
-      if (countEl) countEl.textContent = '';
+      if (countEl) countEl.textContent = rawModalLogText ? `共 ${allLines.length} 行` : '';
     } else {
-      const allLines = (rawModalLogText || '').split('\n');
-      const matched = allLines.filter((l) => l.toLowerCase().includes(q));
-      pre.textContent = matched.length ? matched.join('\n') : `(未匹配到包含 "${q}" 的日志行)`;
-      if (countEl) countEl.textContent = `匹配 ${matched.length} / ${allLines.length} 行`;
+      let matcher = (l) => l.toLowerCase().includes(q);
+      if (useRegex) {
+        try {
+          const re = new RegExp(qRaw, 'i');
+          matcher = (l) => re.test(l);
+        } catch (err) {
+          pre.textContent = `(无效正则表达式: ${err.message})`;
+          if (countEl) countEl.textContent = '正则语法错误';
+          return;
+        }
+      }
+      const matched = allLines.filter((l) => (invert ? !matcher(l) : matcher(l)));
+      pre.textContent = matched.length ? matched.join('\n') : `(未匹配到${invert ? '排除' : '包含'} "${qRaw}" 的日志行)`;
+      if (countEl) countEl.textContent = `${invert ? '保留' : '匹配'} ${matched.length} / ${allLines.length} 行`;
     }
     if (atBottom) pre.scrollTop = pre.scrollHeight;
   }
@@ -237,6 +251,16 @@
       pre.style.wordBreak = logWrapChk.checked ? 'break-all' : 'normal';
     });
   }
+  document.getElementById('chk-log-regex')?.addEventListener('change', () => renderModalLog(false));
+  document.getElementById('chk-log-invert')?.addEventListener('change', () => renderModalLog(false));
+  document.getElementById('btn-log-scroll-top')?.addEventListener('click', () => {
+    const pre = document.getElementById('modal-log-body');
+    if (pre) pre.scrollTop = 0;
+  });
+  document.getElementById('btn-log-scroll-bottom')?.addEventListener('click', () => {
+    const pre = document.getElementById('modal-log-body');
+    if (pre) pre.scrollTop = pre.scrollHeight;
+  });
 
   document.getElementById('chk-auto-refresh-log').addEventListener('change', (e) => {
     if (logAutoRefreshTimer) {
