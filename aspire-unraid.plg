@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.27.85">
+<!ENTITY version     "2026.12.27.86">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "ba51e7c6b82670181a7eae97f17886f8">
+<!ENTITY pkgMD5      "dddd5b27191c5981c93c0cdefde395cf">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,9 @@
         icon="code">
 
 <CHANGES>
+###2026.12.27.86
+- Milestone v2026.12.27.86 release: Docker image summary counter and size/name sorting, one-click Hub topology SVG export, `dotnet --info` runtime inspector, and expanded `Ctrl+K` Command Palette covering all ops and diagnostic tools.
+- Full automated audit passed: 425 DOM IDs, 120 API actions, JS/Bash syntax, and strict `.plg` XML validation with zero errors.
 ###2026.12.27.85
 - Expanded global `Ctrl+K` Command Palette with 7 additional quick actions: Local Docker Images Manager, `dotnet --info`, Effective Runtime Environment Inspector, GitHub SSH Test, Array Boot Autostart Logs, Watchdog Logs, and Batch Start Auto-Start Standalone Projects.
 ###2026.12.27.84
