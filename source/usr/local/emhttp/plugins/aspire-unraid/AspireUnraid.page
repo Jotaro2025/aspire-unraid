@@ -1353,6 +1353,15 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
         </div>
       </div>
       <div style="padding:14px 16px;overflow:auto;max-height:70vh;">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;">
+          <input type="text" id="port-map-search" class="aspire-search-input" style="flex:1;min-width:180px;" placeholder="筛选端口号 / 项目名 / 监听进程...">
+          <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;cursor:pointer;">
+            <input type="checkbox" id="chk-port-map-listening"> 仅看监听中
+          </label>
+          <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;cursor:pointer;">
+            <input type="checkbox" id="chk-port-map-conflict"> 仅看冲突
+          </label>
+        </div>
         <div id="port-map-body" class="aspire-sdk-list"></div>
       </div>
     </div>

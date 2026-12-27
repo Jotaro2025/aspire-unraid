@@ -1279,19 +1279,25 @@
   });
 
   // Port Allocation Map Modal
-  async function loadPortMap() {
+  let cachedPortMapRows = [];
+  function renderPortMapRows() {
     const body = document.getElementById('port-map-body');
-    body.innerHTML = '<div class="aspire-empty">正在扫描端口占用...</div>';
-    try {
-      const res = await apiCall('port_map');
-      const rows = res.ports || [];
-      if (rows.length === 0) {
-        body.innerHTML = '<div class="aspire-empty">暂无已分配的宿主机端口。</div>';
-        return;
-      }
-      body.innerHTML = rows
-        .map(
-          (r) => `
+    const q = (document.getElementById('port-map-search')?.value || '').trim().toLowerCase();
+    const onlyListen = !!document.getElementById('chk-port-map-listening')?.checked;
+    const onlyConflict = !!document.getElementById('chk-port-map-conflict')?.checked;
+    const rows = cachedPortMapRows.filter((r) => {
+      if (onlyListen && !r.listening) return false;
+      if (onlyConflict && !r.conflict) return false;
+      if (!q) return true;
+      return `${r.port} ${r.owner || ''} ${r.category || ''} ${r.scheme || ''} ${r.target || ''} ${r.process || ''}`.toLowerCase().includes(q);
+    });
+    if (rows.length === 0) {
+      body.innerHTML = `<div class="aspire-empty">${cachedPortMapRows.length ? '未找到匹配的端口记录。' : '暂无已分配的宿主机端口。'}</div>`;
+      return;
+    }
+    body.innerHTML = rows
+      .map(
+        (r) => `
           <div class="aspire-sdk-item"${r.conflict ? ' style="border-color:rgba(234,179,8,0.6);background:rgba(234,179,8,0.06);"' : ''}>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <code style="font-size:13px;font-weight:700;">:${r.port}</code>
@@ -1308,19 +1314,30 @@
             </div>
           </div>
         `
-        )
-        .join('');
-      body.querySelectorAll('.btn-probe-port').forEach((b) => {
-        b.addEventListener('click', () => withBusy(b, '探测中', async () => {
-          const outSpan = b.parentElement.querySelector('.probe-result');
-          try {
-            const pr = await apiCall('probe_http_port', { port: b.dataset.port, scheme: b.dataset.scheme });
-            if (outSpan) outSpan.innerHTML = `<span class="aspire-badge running">HTTP ${pr.http_code} · ${pr.latency_ms}ms</span>`;
-          } catch (e) {
-            if (outSpan) outSpan.innerHTML = `<span class="aspire-badge stopped">无响应</span>`;
-          }
-        }));
-      });
+      )
+      .join('');
+    body.querySelectorAll('.btn-probe-port').forEach((b) => {
+      b.addEventListener('click', () => withBusy(b, '探测中', async () => {
+        const outSpan = b.parentElement.querySelector('.probe-result');
+        try {
+          const pr = await apiCall('probe_http_port', { port: b.dataset.port, scheme: b.dataset.scheme });
+          if (outSpan) outSpan.innerHTML = `<span class="aspire-badge running">HTTP ${pr.http_code} · ${pr.latency_ms}ms</span>`;
+        } catch (e) {
+          if (outSpan) outSpan.innerHTML = `<span class="aspire-badge stopped">无响应</span>`;
+        }
+      }));
+    });
+  }
+  document.getElementById('port-map-search')?.addEventListener('input', renderPortMapRows);
+  document.getElementById('chk-port-map-listening')?.addEventListener('change', renderPortMapRows);
+  document.getElementById('chk-port-map-conflict')?.addEventListener('change', renderPortMapRows);
+  async function loadPortMap() {
+    const body = document.getElementById('port-map-body');
+    body.innerHTML = '<div class="aspire-empty">正在扫描端口占用...</div>';
+    try {
+      const res = await apiCall('port_map');
+      cachedPortMapRows = res.ports || [];
+      renderPortMapRows();
     } catch (e) {
       body.innerHTML = `<div class="aspire-empty">读取端口总览失败: ${escapeHtml(e.message)}</div>`;
     }
