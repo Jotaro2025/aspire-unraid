@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.27.32">
+<!ENTITY version     "2026.12.27.33">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "db3f28dffc46c2893a046cafc2a1b7d1">
+<!ENTITY pkgMD5      "f407bf3e748b255d338b2a8dd0a23f88">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,8 @@
         icon="code">
 
 <CHANGES>
+###2026.12.27.33
+- Added keyboard shortcuts quick-reference modal (press `?` or click header `?` button) and numeric `1`-`6` tab switching shortcuts.
 ###2026.12.27.32
 - Added a 5-step Environment Readiness Checklist strip at the top of the Toolchain tab (dotnetup → .NET 10+ SDK → Aspire 17 CLI → Docker → Git).
 - Upgraded empty states in Hub and Standalone project lists with actionable quick-start buttons (Create/Clone, Scan PROJECTS_DIR, and Reset Filters).

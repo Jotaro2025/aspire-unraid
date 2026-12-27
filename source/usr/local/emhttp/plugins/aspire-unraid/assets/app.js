@@ -326,12 +326,18 @@
     });
   });
 
-  // Global UX: Escape closes modals; '/' focuses search; 'r' refreshes
+  // Global UX: Escape closes modals; '/' focuses search; 'r' refreshes; '1'-'6' switch tabs; '?' opens shortcuts
   document.addEventListener('keydown', (e) => {
     const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
     const isTyping = tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable);
     if (!isTyping && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      if (e.key === '/') {
+      const anyOpen = Array.from(document.querySelectorAll('.aspire-modal')).some((m) => m.style.display !== 'none');
+      if (e.key === '?' && !anyOpen) {
+        e.preventDefault();
+        document.getElementById('aspire-shortcuts-modal').style.display = 'flex';
+        return;
+      }
+      if (e.key === '/' && !anyOpen) {
         const s = document.getElementById('projects-search');
         if (s && s.offsetParent !== null) {
           e.preventDefault();
@@ -340,12 +346,15 @@
         }
         return;
       }
-      if (e.key === 'r' || e.key === 'R') {
-        const anyOpen = Array.from(document.querySelectorAll('.aspire-modal')).some((m) => m.style.display !== 'none');
-        if (!anyOpen) {
-          document.getElementById('btn-refresh-all')?.click();
-          return;
-        }
+      if ((e.key === 'r' || e.key === 'R') && !anyOpen) {
+        document.getElementById('btn-refresh-all')?.click();
+        return;
+      }
+      if (!anyOpen && e.key >= '1' && e.key <= '6') {
+        const tabs = document.querySelectorAll('.aspire-tab');
+        const idx = parseInt(e.key, 10) - 1;
+        if (tabs[idx]) tabs[idx].click();
+        return;
       }
     }
     if (e.key !== 'Escape') return;
@@ -3936,6 +3945,13 @@ server {
       });
     });
   }
+
+  document.getElementById('btn-shortcuts-help')?.addEventListener('click', () => {
+    document.getElementById('aspire-shortcuts-modal').style.display = 'flex';
+  });
+  document.getElementById('btn-close-shortcuts-modal')?.addEventListener('click', () => {
+    document.getElementById('aspire-shortcuts-modal').style.display = 'none';
+  });
 
   const actLogBtn = document.getElementById('btn-activity-log');
   if (actLogBtn) {
