@@ -864,6 +864,36 @@ function aspire_handle_extra_action(string $action, array $input, array $cfg, st
             ]);
         }
 
+        case 'get_global_env':
+        case 'save_global_env': {
+            $gFile = ASPIRE_BOOT_DIR . '/global_env.json';
+            if ($action === 'get_global_env') {
+                $env = [];
+                if (is_file($gFile)) {
+                    $dec = json_decode((string)@file_get_contents($gFile), true);
+                    if (is_array($dec)) $env = $dec;
+                }
+                json_response(['ok' => true, 'env' => $env]);
+            }
+            $decoded = json_decode((string)($input['env_json'] ?? '{}'), true);
+            if (!is_array($decoded)) {
+                json_response(['ok' => false, 'error' => 'Invalid env_json payload.'], 400);
+            }
+            $clean = [];
+            foreach ($decoded as $k => $v) {
+                $key = trim((string)$k);
+                if ($key === '') continue;
+                if (!preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/', $key)) {
+                    json_response(['ok' => false, 'error' => "环境变量名不合法: {$key}"], 400);
+                }
+                $clean[$key] = (string)$v;
+            }
+            @mkdir(ASPIRE_BOOT_DIR, 0755, true);
+            file_put_contents($gFile, json_encode($clean, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n", LOCK_EX);
+            @chmod($gFile, 0600);
+            json_response(['ok' => true, 'count' => count($clean)]);
+        }
+
         default:
             return false;
     }

@@ -542,9 +542,12 @@
     editingEnvProjectId = proj.id;
     editingEnvProjectName = proj.name || 'project';
     envValuesMasked = false;
-    document.getElementById('env-modal-title').textContent = `环境变量 — ${proj.name}`;
+    const isGlobal = proj.id === '__GLOBAL__';
+    document.getElementById('env-modal-title').textContent = isGlobal ? '全局共享环境变量库（供各项目一键导入）' : `环境变量 — ${proj.name}`;
     const importExBtn = document.getElementById('btn-import-env-example');
-    if (importExBtn) importExBtn.style.display = proj.path ? 'inline-flex' : 'none';
+    const importGlBtn = document.getElementById('btn-import-global-env');
+    if (importExBtn) importExBtn.style.display = (!isGlobal && proj.path) ? 'inline-flex' : 'none';
+    if (importGlBtn) importGlBtn.style.display = isGlobal ? 'none' : 'inline-flex';
     const rowsEl = document.getElementById('env-rows');
     rowsEl.innerHTML = '';
     const entries = Object.entries(proj.env_vars || {});
@@ -555,6 +558,38 @@
     }
     document.getElementById('aspire-env-modal').style.display = 'flex';
   }
+  document.getElementById('btn-edit-global-env')?.addEventListener('click', async () => {
+    try {
+      const res = await apiCall('get_global_env');
+      openEnvModal({ id: '__GLOBAL__', name: 'global-shared', env_vars: res.env || {} });
+    } catch (e) { showAlert('读取全局环境变量失败: ' + e.message, 'error'); }
+  });
+  document.getElementById('btn-import-global-env')?.addEventListener('click', async (e) => {
+    await withBusy(e.currentTarget, '读取中', async () => {
+      try {
+        const res = await apiCall('get_global_env');
+        const gEnv = res.env || {};
+        if (Object.keys(gEnv).length === 0) {
+          showAlert('全局共享环境变量库为空，请先在「设置」页配置', 'info');
+          return;
+        }
+        const existing = {};
+        document.querySelectorAll('#env-rows > div').forEach((row) => {
+          const k = row.querySelector('.env-key').value.trim();
+          const v = row.querySelector('.env-val').value;
+          if (k) existing[k] = v;
+        });
+        let added = 0;
+        Object.entries(gEnv).forEach(([k, v]) => {
+          if (!(k in existing)) { existing[k] = v; added++; }
+        });
+        const rowsEl = document.getElementById('env-rows');
+        rowsEl.innerHTML = '';
+        Object.entries(existing).forEach(([k, v]) => addEnvRow(k, v));
+        showAlert(`已从全局共享库补充导入 ${added} 条变量（已有变量保持不变）`, 'success');
+      } catch (err) { showAlert('导入失败: ' + err.message, 'error'); }
+    });
+  });
   const toggleEnvMaskBtn = document.getElementById('btn-toggle-env-mask');
   if (toggleEnvMaskBtn) {
     toggleEnvMaskBtn.addEventListener('click', () => {
@@ -671,6 +706,12 @@
       if (k) envObj[k] = v;
     });
     try {
+      if (editingEnvProjectId === '__GLOBAL__') {
+        const res = await apiCall('save_global_env', { env_json: JSON.stringify(envObj) });
+        document.getElementById('aspire-env-modal').style.display = 'none';
+        showAlert(`已保存 ${res.count} 条全局共享环境变量（600 权限隔离存储）`, 'success');
+        return;
+      }
       const res = await apiCall('save_project_env', { id: editingEnvProjectId, env_json: JSON.stringify(envObj) });
       document.getElementById('aspire-env-modal').style.display = 'none';
       showAlert(`已保存 ${res.count} 条环境变量（Hub 项目请点「同步编排并重载」，独立项目重启后生效）`, 'success');

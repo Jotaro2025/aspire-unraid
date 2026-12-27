@@ -713,6 +713,7 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
         </div>
         <div class="aspire-actions" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
           <button type="submit" class="aspire-btn aspire-btn-primary">保存配置到 U 盘</button>
+          <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-edit-global-env">全局共享环境变量库</button>
           <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-export-backup">导出配置与项目清单 (JSON 备份)</button>
           <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;cursor:pointer;">
             <input type="checkbox" id="chk-export-redact"> 脱敏导出（隐藏密钥与环境变量值）
@@ -854,6 +855,7 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
         <div style="display:flex;justify-content:space-between;margin-top:14px;gap:8px;flex-wrap:wrap;">
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-add-env-row">+ 添加环境变量</button>
+            <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-import-global-env">导入全局变量</button>
             <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-import-env-example" style="display:none;">从 .env.example 导入</button>
             <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-toggle-env-mask">隐藏/显示值</button>
             <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-export-env-file">导出 .env</button>
