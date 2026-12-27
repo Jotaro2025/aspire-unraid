@@ -3241,7 +3241,7 @@ server {
                 <div class="aspire-project-actions">
                   ${
                     p.running
-                      ? `${!isCompose ? `<a href="${escapeHtml(p.dashboard_login_url)}" target="_blank" rel="noopener" class="aspire-btn aspire-btn-success">打开独立仪表盘 ↗</a>` : ''}
+                      ? `${!isCompose ? `<a href="${escapeHtml(p.dashboard_login_url)}" target="_blank" rel="noopener" class="aspire-btn aspire-btn-success">打开独立仪表盘 ↗</a><button type="button" class="aspire-btn aspire-btn-secondary btn-copy-dash-url" data-url="${escapeHtml(p.dashboard_login_url)}" title="复制携带固定密钥的独立仪表盘直达链接">复制链接</button>` : ''}
                          <button type="button" class="aspire-btn aspire-btn-danger btn-stop">停止</button>`
                       : `<button type="button" class="aspire-btn aspire-btn-primary btn-start">启动</button>`
                   }
@@ -3342,6 +3342,16 @@ server {
         );
 
         bind('.btn-env', () => openEnvModal(proj));
+        bind('.btn-copy-dash-url', async (btn) => {
+          const u = btn.dataset.url || proj.dashboard_login_url || '';
+          if (!u) return;
+          try {
+            await copyText(u);
+            showAlert(`已复制 ${proj.name} 仪表盘直达链接`, 'success');
+          } catch {
+            showAlert('复制失败，请右键「打开独立仪表盘」复制链接', 'error');
+          }
+        });
         bind('.btn-edit-appsettings', () => openFileEditorModal(proj, 'appsettings'));
         bind('.btn-copy-cli-cmd', async () => {
           const envLoad = 'source /usr/local/emhttp/plugins/aspire-unraid/scripts/env.sh';
