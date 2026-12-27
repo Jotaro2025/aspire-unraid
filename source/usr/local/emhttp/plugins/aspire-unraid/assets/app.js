@@ -243,16 +243,41 @@
   });
 
   const logWrapChk = document.getElementById('chk-log-wrap');
+  const logRegexChk = document.getElementById('chk-log-regex');
+  const logLinesPrefSel = document.getElementById('modal-log-lines');
+  const applyLogWrapStyle = () => {
+    const pre = document.getElementById('modal-log-body');
+    if (!pre || !logWrapChk) return;
+    pre.style.whiteSpace = logWrapChk.checked ? 'pre-wrap' : 'pre';
+    pre.style.wordBreak = logWrapChk.checked ? 'break-all' : 'normal';
+  };
+  try {
+    if (logWrapChk && localStorage.getItem('aspire_log_wrap') !== null) {
+      logWrapChk.checked = localStorage.getItem('aspire_log_wrap') === '1';
+      applyLogWrapStyle();
+    }
+    if (logRegexChk && localStorage.getItem('aspire_log_regex') === '1') {
+      logRegexChk.checked = true;
+    }
+    const savedLines = localStorage.getItem('aspire_log_lines');
+    if (logLinesPrefSel && savedLines && ['100', '200', '500'].includes(savedLines)) {
+      logLinesPrefSel.value = savedLines;
+    }
+  } catch {}
   if (logWrapChk) {
     logWrapChk.addEventListener('change', () => {
-      const pre = document.getElementById('modal-log-body');
-      if (!pre) return;
-      pre.style.whiteSpace = logWrapChk.checked ? 'pre-wrap' : 'pre';
-      pre.style.wordBreak = logWrapChk.checked ? 'break-all' : 'normal';
+      applyLogWrapStyle();
+      try { localStorage.setItem('aspire_log_wrap', logWrapChk.checked ? '1' : '0'); } catch {}
     });
   }
-  document.getElementById('chk-log-regex')?.addEventListener('change', () => renderModalLog(false));
-  document.getElementById('chk-log-invert')?.addEventListener('change', () => renderModalLog(false));
+  logRegexChk?.addEventListener('change', () => {
+    try { localStorage.setItem('aspire_log_regex', logRegexChk.checked ? '1' : '0'); } catch {}
+    applyModalLogFilter(false);
+  });
+  logLinesPrefSel?.addEventListener('change', () => {
+    try { localStorage.setItem('aspire_log_lines', logLinesPrefSel.value); } catch {}
+  });
+  document.getElementById('chk-log-invert')?.addEventListener('change', () => applyModalLogFilter(false));
   document.getElementById('btn-log-scroll-top')?.addEventListener('click', () => {
     const pre = document.getElementById('modal-log-body');
     if (pre) pre.scrollTop = 0;
