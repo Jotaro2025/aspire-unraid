@@ -809,6 +809,7 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
             <button type="button" class="aspire-btn aspire-btn-secondary aspire-btn-sm" id="btn-storage-breakdown">磁盘空间分析</button>
             <button type="button" class="aspire-btn aspire-btn-secondary aspire-btn-sm" id="btn-download-diag-bundle">下载诊断包</button>
             <button type="button" class="aspire-btn aspire-btn-secondary aspire-btn-sm" id="btn-copy-md-summary" title="复制 Markdown 格式环境摘要，方便提交 Issue">复制摘要</button>
+            <a href="/Plugins" class="aspire-btn aspire-btn-secondary aspire-btn-sm" title="前往 Unraid 原生 Plugins 页面检查与更新插件">Unraid 插件页 ↗</a>
           </div>
         </div>
         <div class="aspire-project-details" style="font-size:13px;line-height:2;">
@@ -823,7 +824,8 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
           <label>Unraid 插件安装 URL (<code>.plg</code>)</label>
           <div class="aspire-token-row">
             <input type="text" id="about-plg-url" value="<?= htmlspecialchars(ASPIRE_PLUGIN_PLG_URL, ENT_QUOTES) ?>" readonly>
-            <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-copy-plg-url">复制</button>
+            <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-copy-plg-url">复制 URL</button>
+            <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-copy-plg-cli" title="复制可在 Unraid 终端直接执行的 plugin install 升级命令">复制终端命令</button>
           </div>
         </div>
       </div>

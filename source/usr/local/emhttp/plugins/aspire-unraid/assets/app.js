@@ -4792,6 +4792,18 @@ http:
     }
   });
 
+  document.getElementById('btn-copy-plg-cli')?.addEventListener('click', async () => {
+    const url = (document.getElementById('about-plg-url')?.value || '').trim();
+    if (!url) return;
+    const cmd = `plugin install "${url}?t=$(date +%s)"`;
+    try {
+      await copyText(cmd);
+      showAlert('已复制 Unraid 终端安装/升级命令', 'success');
+    } catch {
+      openLogModal('Unraid 终端安装/升级命令', cmd);
+    }
+  });
+
   document.getElementById('btn-shortcuts-help')?.addEventListener('click', () => {
     document.getElementById('aspire-shortcuts-modal').style.display = 'flex';
   });
