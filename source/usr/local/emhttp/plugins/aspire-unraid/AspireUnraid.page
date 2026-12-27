@@ -26,11 +26,11 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
         基于 <code>Aspire 17</code> + <code>dotnetup</code> + <code>Git</code> + <code>Docker / Compose</code> 的 Unraid 原生编排管理插件 · 遵循 <code>/mnt/user/appdata</code> 持久化规范
       </p>
     </div>
-    <div class="aspire-header-actions" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+    <div class="aspire-header-actions">
       <span id="header-disk-badge" class="aspire-badge stopped">存储检测中...</span>
       <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-shortcuts-help" title="查看键盘快捷键 (按 ?)">?</button>
       <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-activity-log" title="查看本次会话最近 40 条操作与系统提示">操作记录</button>
-      <select id="auto-refresh-interval" title="自动刷新状态间隔（后台标签页自动暂停）" style="padding:5px 8px;border-radius:5px;border:1px solid rgba(128,128,128,0.38);background:rgba(128,128,128,0.1);color:inherit;font-size:12px;">
+      <select id="auto-refresh-interval" class="aspire-select-compact" title="自动刷新状态间隔（后台标签页自动暂停）">
         <option value="15000">自动刷新: 15s</option>
         <option value="30000">自动刷新: 30s</option>
         <option value="60000">自动刷新: 60s</option>
@@ -125,7 +125,7 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
             <button type="button" class="aspire-btn aspire-btn-sm" data-filter="running">运行中</button>
           </div>
           <input type="text" id="projects-search" class="aspire-search-input" placeholder="筛选名称 / 端口 / 标签 / 备注 (按 / 聚焦)">
-          <select id="projects-sort" style="padding:5px 8px;border-radius:5px;border:1px solid rgba(128,128,128,0.35);background:rgba(128,128,128,0.08);color:inherit;font-size:12px;">
+          <select id="projects-sort" class="aspire-select-compact">
             <option value="default">排序: 置顶优先</option>
             <option value="name">排序: 名称 A-Z</option>
             <option value="running">排序: 运行中优先</option>
@@ -783,9 +783,9 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
   <section id="tab-about" class="aspire-tab-panel">
     <div class="aspire-grid-2">
       <div class="aspire-card">
-        <div class="aspire-card-header">
-          <h3>关于插件 (<code>aspire-unraid</code>)</h3>
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <div class="aspire-card-header" style="flex-wrap:wrap;gap:8px;">
+          <h3 style="white-space:nowrap;">关于插件 (<code>aspire-unraid</code>)</h3>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
             <span class="aspire-badge hub">v<?= htmlspecialchars($pluginVer, ENT_QUOTES) ?></span>
             <button type="button" class="aspire-btn aspire-btn-secondary aspire-btn-sm" id="btn-run-diagnostics">一键环境诊断</button>
             <button type="button" class="aspire-btn aspire-btn-secondary aspire-btn-sm" id="btn-download-diag-bundle">下载诊断包</button>
@@ -862,7 +862,7 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
       <div class="aspire-modal-header">
         <h4 id="modal-title">运行日志</h4>
         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-          <select id="modal-log-lines" style="display:none;padding:3px 6px;border-radius:5px;border:1px solid rgba(128,128,128,0.3);background:rgba(128,128,128,0.1);color:inherit;font-size:12px;">
+          <select id="modal-log-lines" class="aspire-select-compact" style="display:none;height:26px;font-size:12px;">
             <option value="100">100 行</option>
             <option value="200" selected>200 行</option>
             <option value="500">500 行</option>
@@ -1443,7 +1443,7 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
       <div style="padding:14px 16px;display:flex;flex-direction:column;gap:12px;">
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
           <label style="font-size:12.5px;font-weight:600;">目标环境 (<code>--environment</code>)：</label>
-          <select id="secrets-modal-env" style="padding:5px 8px;border-radius:5px;border:1px solid rgba(128,128,128,0.35);">
+          <select id="secrets-modal-env" class="aspire-select-compact">
             <option value="Development">Development</option>
             <option value="Staging">Staging</option>
             <option value="Production">Production</option>
@@ -1547,7 +1547,7 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
       <div style="padding:14px 16px;display:flex;flex-direction:column;gap:10px;">
         <form id="form-aspire-docs-search" class="aspire-inline-form">
           <input type="text" id="aspire-docs-query" placeholder="输入 API 关键字，如 WithHttpHealthCheck / AddRedis / WithTerminal" required>
-          <select id="aspire-docs-lang" style="padding:6px 8px;border-radius:5px;border:1px solid rgba(128,128,128,0.35);">
+          <select id="aspire-docs-lang" class="aspire-select-compact">
             <option value="csharp">C#</option>
             <option value="go">Go</option>
             <option value="typescript">TypeScript</option>
