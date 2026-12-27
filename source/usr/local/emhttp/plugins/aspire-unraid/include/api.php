@@ -806,6 +806,7 @@ switch ($action) {
                     $lr = $liveResources[$resName];
                     $p['hub_state'] = $lr['state'] ?? '';
                     $p['hub_health'] = $lr['healthStatus'] ?? '';
+                    $p['hub_exit_code'] = isset($lr['exitCode']) ? $lr['exitCode'] : ($lr['properties']['resource.exitCode'] ?? null);
                     $p['hub_pid'] = $lr['properties']['executable.pid'] ?? 0;
                     $urls = [];
                     foreach (($lr['urls'] ?? []) as $u) {

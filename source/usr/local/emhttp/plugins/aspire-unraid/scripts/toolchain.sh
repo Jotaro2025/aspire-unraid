@@ -313,6 +313,46 @@ cmd_docker_prune() {
     echo "{\"ok\":true,\"log\":\"$(json_escape "${combined}")\"}"
 }
 
+cmd_aspire_ps() {
+    if ! command -v aspire >/dev/null 2>&1; then
+        echo '{"ok":false,"error":"Aspire CLI 未安装。"}'
+        exit 1
+    fi
+    local out
+    out="$(aspire ps --non-interactive --nologo 2>&1 | sed -E 's/\x1B\[[0-9;]*[a-zA-Z]//g' || true)"
+    echo "{\"ok\":true,\"log\":\"$(json_escape "${out:-'(当前无运行中的 Aspire AppHost)'}")\"}"
+}
+
+cmd_aspire_config_list() {
+    if ! command -v aspire >/dev/null 2>&1; then
+        echo '{"ok":false,"error":"Aspire CLI 未安装。"}'
+        exit 1
+    fi
+    local out
+    out="$(aspire config list --non-interactive --nologo 2>&1 | sed -E 's/\x1B\[[0-9;]*[a-zA-Z]//g' || true)"
+    echo "{\"ok\":true,\"log\":\"$(json_escape "${out:-'(无自定义 Aspire CLI 配置)'}")\"}"
+}
+
+cmd_aspire_config_set() {
+    local key="${1:-}"
+    local val="${2:-}"
+    if [[ ! "${key}" =~ ^[a-zA-Z0-9._-]+$ ]]; then
+        echo '{"ok":false,"error":"Invalid config key."}'
+        exit 1
+    fi
+    if ! command -v aspire >/dev/null 2>&1; then
+        echo '{"ok":false,"error":"Aspire CLI 未安装。"}'
+        exit 1
+    fi
+    local out
+    if [ -z "${val}" ]; then
+        out="$(aspire config delete "${key}" -g --non-interactive --nologo 2>&1 | sed -E 's/\x1B\[[0-9;]*[a-zA-Z]//g' || true)"
+    else
+        out="$(aspire config set "${key}" "${val}" -g --non-interactive --nologo 2>&1 | sed -E 's/\x1B\[[0-9;]*[a-zA-Z]//g' || true)"
+    fi
+    echo "{\"ok\":true,\"log\":\"$(json_escape "${out}")\"}"
+}
+
 cmd_aspire_doctor() {
     if ! command -v aspire >/dev/null 2>&1; then
         echo '{"ok":false,"error":"Aspire CLI 未安装。"}'
@@ -405,6 +445,15 @@ case "${ACTION}" in
         ;;
     aspire-doctor)
         cmd_aspire_doctor
+        ;;
+    aspire-ps)
+        cmd_aspire_ps
+        ;;
+    aspire-config-list)
+        cmd_aspire_config_list
+        ;;
+    aspire-config-set)
+        cmd_aspire_config_set "$@"
         ;;
     aspire-update-self)
         cmd_aspire_update_self

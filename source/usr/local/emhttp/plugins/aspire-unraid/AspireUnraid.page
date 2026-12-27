@@ -90,9 +90,11 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
         <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-hub-restart">同步编排并重载</button>
         <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-hub-inspect">查看 apphost.cs</button>
         <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-hub-custom">自定义 C# 片段</button>
+        <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-hub-secrets">Hub 机密</button>
         <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-hub-topology">依赖拓扑图</button>
         <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-port-map">端口总览</button>
         <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-containers-overview">容器总览</button>
+        <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-aspire-ps" title="执行 aspire ps 查看宿主机所有运行中的 AppHost">运行中 AppHost</button>
         <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-hub-logs">Hub 日志</button>
       </div>
       <div class="aspire-card-header" style="margin-top:4px;padding-top:10px;border-top:1px solid rgba(128,128,128,0.2);gap:10px;flex-wrap:wrap;">
@@ -366,6 +368,7 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
           <button type="button" class="aspire-btn aspire-btn-primary" id="btn-install-aspire">安装 Aspire CLI</button>
           <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-aspire-update-self">更新 CLI (update --self)</button>
           <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-aspire-doctor">aspire doctor</button>
+          <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-aspire-config">CLI 配置</button>
         </div>
       </div>
       <div class="aspire-card">
@@ -1385,6 +1388,44 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
       <div style="padding:14px 16px;display:flex;flex-direction:column;gap:10px;max-height:70vh;overflow:auto;">
         <input type="text" id="images-modal-search" class="aspire-search-input" style="width:100%;" placeholder="筛选镜像名称或标签...">
         <div id="images-modal-list" class="aspire-sdk-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ASPIRE 17 ENVIRONMENT-SPECIFIC SECRETS MODAL -->
+  <div id="aspire-secrets-modal" class="aspire-modal" style="display:none;">
+    <div class="aspire-modal-content" style="width:min(680px,96vw);">
+      <div class="aspire-modal-header">
+        <h4 id="secrets-modal-title">Aspire 17 环境机密管理 (<code>aspire secret</code>)</h4>
+        <button type="button" class="aspire-btn aspire-btn-sm" id="btn-close-secrets-modal">关闭</button>
+      </div>
+      <div style="padding:14px 16px;display:flex;flex-direction:column;gap:12px;">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <label style="font-size:12.5px;font-weight:600;">目标环境 (<code>--environment</code>)：</label>
+          <select id="secrets-modal-env" style="padding:5px 8px;border-radius:5px;border:1px solid rgba(128,128,128,0.35);">
+            <option value="Development">Development</option>
+            <option value="Staging">Staging</option>
+            <option value="Production">Production</option>
+          </select>
+          <button type="button" class="aspire-btn aspire-btn-secondary aspire-btn-sm" id="btn-refresh-secrets">刷新列表</button>
+        </div>
+        <pre id="secrets-modal-list" class="aspire-log-pre" style="max-height:200px;"></pre>
+        <form id="form-set-secret" class="aspire-form" style="border-top:1px solid rgba(128,128,128,0.2);padding-top:10px;">
+          <div class="aspire-field-row">
+            <div class="aspire-field">
+              <label>机密键名 (如 <code>Parameters:db-password</code>)</label>
+              <input type="text" id="secret-key-input" placeholder="Parameters:api-key" required>
+            </div>
+            <div class="aspire-field">
+              <label>机密值（通过 <code>--envvar</code> 安全写入，不经命令行参数）</label>
+              <input type="password" id="secret-val-input" placeholder="输入机密值（删除时可留空）">
+            </div>
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:8px;">
+            <button type="button" class="aspire-btn aspire-btn-danger" id="btn-delete-secret">删除该键</button>
+            <button type="submit" class="aspire-btn aspire-btn-primary">设置机密</button>
+          </div>
+        </form>
       </div>
     </div>
   </div>

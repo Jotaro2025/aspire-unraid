@@ -214,6 +214,20 @@ function aspire_handle_extra_action(string $action, array $input, array $cfg, st
                 }
                 $res = aspire_run_script('async_task.sh', ['start', $taskId, "{$logsDir}/aspire-update-{$id}.log", 'project.sh', 'aspire-update-project', $id, $target['path'] ?? '']);
                 json_response($res, !empty($res['ok']) ? 200 : 500);
+            } elseif ($kind === 'aspire_publish') {
+                $id = (string)($input['id'] ?? '');
+                $projects = aspire_load_projects();
+                $target = null;
+                foreach ($projects as $p) {
+                    if ($p['id'] === $id) { $target = $p; break; }
+                }
+                if ($target === null) {
+                    json_response(['ok' => false, 'error' => 'Project not found.'], 404);
+                }
+                $safeName = preg_replace('/[^a-zA-Z0-9._-]+/', '_', (string)($target['name'] ?? $id)) ?: $id;
+                $outDir = rtrim($cfg['APPDATA_DIR'], '/') . '/publish/' . $safeName;
+                $res = aspire_run_script('async_task.sh', ['start', $taskId, "{$logsDir}/publish-{$id}.log", 'project.sh', 'aspire-publish', $id, $target['path'] ?? '', $outDir]);
+                json_response($res, !empty($res['ok']) ? 200 : 500);
             } elseif ($kind === 'install_sdk') {
                 $channel = trim((string)($input['channel'] ?? 'latest'));
                 if (!preg_match('/^[a-zA-Z0-9._-]+$/', $channel)) {
@@ -969,6 +983,48 @@ function aspire_handle_extra_action(string $action, array $input, array $cfg, st
         case 'aspire_doctor': {
             $res = aspire_run_script('toolchain.sh', ['aspire-doctor']);
             json_response($res, !empty($res['ok']) ? 200 : 500);
+        }
+
+        case 'aspire_ps': {
+            $res = aspire_run_script('toolchain.sh', ['aspire-ps']);
+            json_response($res, !empty($res['ok']) ? 200 : 500);
+        }
+
+        case 'aspire_config_list': {
+            $res = aspire_run_script('toolchain.sh', ['aspire-config-list']);
+            json_response($res, !empty($res['ok']) ? 200 : 500);
+        }
+
+        case 'aspire_config_set': {
+            $key = trim((string)($input['key'] ?? ''));
+            $val = trim((string)($input['value'] ?? ''));
+            $res = aspire_run_script('toolchain.sh', ['aspire-config-set', $key, $val]);
+            json_response($res, !empty($res['ok']) ? 200 : 400);
+        }
+
+        case 'aspire_secret': {
+            $id = (string)($input['id'] ?? '');
+            $subcmd = trim((string)($input['subcmd'] ?? 'list'));
+            $envName = trim((string)($input['environment'] ?? 'Development')) ?: 'Development';
+            $key = trim((string)($input['key'] ?? ''));
+            $val = (string)($input['value'] ?? '');
+
+            $targetDir = '';
+            if ($id === '__HUB__') {
+                $targetDir = rtrim($cfg['APPDATA_DIR'], '/') . '/hub';
+            } else {
+                foreach (aspire_load_projects() as $p) {
+                    if ($p['id'] === $id) {
+                        $targetDir = !empty($p['apphost']) && is_file($p['apphost']) ? dirname((string)$p['apphost']) : (string)($p['path'] ?? '');
+                        break;
+                    }
+                }
+            }
+            if ($targetDir === '' || !is_dir($targetDir)) {
+                json_response(['ok' => false, 'error' => 'AppHost 目录不存在。'], 404);
+            }
+            $res = aspire_run_script('project.sh', ['aspire-secret', $targetDir, $subcmd, $envName, $key, $val]);
+            json_response($res, !empty($res['ok']) ? 200 : 400);
         }
 
         default:

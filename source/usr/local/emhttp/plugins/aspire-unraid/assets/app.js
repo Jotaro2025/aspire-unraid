@@ -1287,6 +1287,87 @@
     });
   });
 
+  // Aspire 17 Environment-Specific Secrets Modal
+  let activeSecretsId = null;
+  async function loadAspireSecrets() {
+    if (!activeSecretsId) return;
+    const envName = document.getElementById('secrets-modal-env').value || 'Development';
+    const pre = document.getElementById('secrets-modal-list');
+    pre.textContent = '正在读取机密列表...';
+    try {
+      const res = await apiCall('aspire_secret', { id: activeSecretsId, subcmd: 'list', environment: envName });
+      pre.textContent = res.log || '(暂无已配置机密)';
+    } catch (e) {
+      pre.textContent = '读取失败: ' + e.message;
+    }
+  }
+  function openSecretsModal(id, name) {
+    activeSecretsId = id;
+    document.getElementById('secrets-modal-title').textContent = `Aspire 17 环境机密 — ${name}`;
+    document.getElementById('secret-key-input').value = '';
+    document.getElementById('secret-val-input').value = '';
+    document.getElementById('aspire-secrets-modal').style.display = 'flex';
+    loadAspireSecrets();
+  }
+  document.getElementById('btn-hub-secrets')?.addEventListener('click', () => openSecretsModal('__HUB__', '统一 Aspire Hub'));
+  document.getElementById('btn-close-secrets-modal')?.addEventListener('click', () => {
+    document.getElementById('aspire-secrets-modal').style.display = 'none';
+    activeSecretsId = null;
+  });
+  document.getElementById('secrets-modal-env')?.addEventListener('change', loadAspireSecrets);
+  document.getElementById('btn-refresh-secrets')?.addEventListener('click', loadAspireSecrets);
+  document.getElementById('form-set-secret')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!activeSecretsId) return;
+    const envName = document.getElementById('secrets-modal-env').value || 'Development';
+    const key = document.getElementById('secret-key-input').value.trim();
+    const val = document.getElementById('secret-val-input').value;
+    if (!key || !val) {
+      showAlert('请输入机密键名与机密值', 'info');
+      return;
+    }
+    try {
+      await apiCall('aspire_secret', { id: activeSecretsId, subcmd: 'set', environment: envName, key, value: val });
+      document.getElementById('secret-val-input').value = '';
+      showAlert(`已安全写入机密 ${key} (${envName})`, 'success');
+      loadAspireSecrets();
+    } catch (err) {
+      showAlert('设置机密失败: ' + err.message, 'error');
+    }
+  });
+  document.getElementById('btn-delete-secret')?.addEventListener('click', async () => {
+    if (!activeSecretsId) return;
+    const envName = document.getElementById('secrets-modal-env').value || 'Development';
+    const key = document.getElementById('secret-key-input').value.trim();
+    if (!key) { showAlert('请先在左侧输入要删除的机密键名', 'info'); return; }
+    if (!(await showConfirmModal('删除机密', `确认从 ${envName} 环境删除机密键 "${key}" 吗？`, '确认删除'))) return;
+    try {
+      await apiCall('aspire_secret', { id: activeSecretsId, subcmd: 'delete', environment: envName, key });
+      showAlert(`已删除机密 ${key} (${envName})`, 'success');
+      loadAspireSecrets();
+    } catch (err) {
+      showAlert('删除机密失败: ' + err.message, 'error');
+    }
+  });
+
+  document.getElementById('btn-aspire-ps')?.addEventListener('click', (e) => {
+    withBusy(e.currentTarget, '查询中...', async () => {
+      try {
+        const res = await apiCall('aspire_ps');
+        openLogModal('宿主机运行中的全部 Aspire AppHost (aspire ps)', res.log || '');
+      } catch (err) { showAlert('执行 aspire ps 失败: ' + err.message, 'error'); }
+    });
+  });
+
+  document.getElementById('btn-aspire-config')?.addEventListener('click', (e) => {
+    withBusy(e.currentTarget, '读取中...', async () => {
+      try {
+        const res = await apiCall('aspire_config_list');
+        openLogModal('Aspire CLI 全局配置 (aspire config list)', res.log || '');
+      } catch (err) { showAlert('读取 CLI 配置失败: ' + err.message, 'error'); }
+    });
+  });
+
   // Local Docker Image Manager Modal
   let cachedLocalImagesList = [];
   function renderImagesModalList() {
@@ -2479,6 +2560,9 @@ server {
           const healthBadge = p.hub_health
             ? `<span class="aspire-badge ${p.hub_health === 'Healthy' ? 'running' : (p.hub_health === 'Unhealthy' ? 'unhealthy' : 'starting')}">${escapeHtml(p.hub_health)}</span>`
             : '';
+          const exitCodeBadge = (p.hub_exit_code !== null && p.hub_exit_code !== undefined && Number(p.hub_exit_code) !== 0)
+            ? `<span class="aspire-badge unhealthy">Exit ${escapeHtml(p.hub_exit_code)}</span>`
+            : '';
           const urlLinks = (p.hub_urls || [])
             .map((u) => `<a href="${escapeHtml(u)}" target="_blank" rel="noopener" class="aspire-btn aspire-btn-success aspire-btn-sm">${escapeHtml(u.replace(/^https?:\/\//, ''))} ↗</a>`)
             .join(' ');
@@ -2499,7 +2583,7 @@ server {
                   <strong>${escapeHtml(p.name)}</strong>
                   ${p.project_type_label ? `<span class="aspire-badge ${isDockerHub ? 'docker' : 'stopped'}">${escapeHtml(p.project_type_label)}</span>` : ''}
                   <span class="aspire-badge ${stateBadgeClass}">${escapeHtml(stateLabel)}</span>
-                  ${healthBadge}
+                  ${healthBadge}${exitCodeBadge}
                   <span class="aspire-badge hub">${p.explicit_start ? '按需启动' : '随 Hub 自启'}</span>
                   ${(p.tags || []).map((t) => `<span class="aspire-badge tag">#${escapeHtml(t)}</span>`).join('')}
                   ${isDockerHub && p.docker_persistent ? `<span class="aspire-badge running">常驻容器</span>` : ''}
@@ -2627,7 +2711,7 @@ server {
                   ${isCompose && p.dockerfile ? `<button type="button" class="aspire-btn aspire-btn-sm btn-switch-rt" data-rt="docker">改用 Dockerfile</button>` : ''}
                   ${p.git_branch ? `<button type="button" class="aspire-btn aspire-btn-sm btn-branch">分支</button><button type="button" class="aspire-btn aspire-btn-sm btn-git-log">历史</button><button type="button" class="aspire-btn aspire-btn-sm btn-git-check" title="检查远端是否有新提交">查更新</button>` : ''}
                   <button type="button" class="aspire-btn aspire-btn-sm btn-env">环境变量${envCount > 0 ? ` (${envCount})` : ''}</button>
-                  ${!isCompose ? `<button type="button" class="aspire-btn aspire-btn-sm btn-edit-key">端口/密钥</button><button type="button" class="aspire-btn aspire-btn-sm btn-aspire-update" title="运行 aspire update 升级项目中的 Aspire 包">升级 Aspire 包</button>` : ''}
+                  ${!isCompose ? `<button type="button" class="aspire-btn aspire-btn-sm btn-edit-key">端口/密钥</button><button type="button" class="aspire-btn aspire-btn-sm btn-aspire-secrets">机密</button><button type="button" class="aspire-btn aspire-btn-sm btn-aspire-update" title="运行 aspire update 升级项目中的 Aspire 包">升级 Aspire 包</button><button type="button" class="aspire-btn aspire-btn-sm btn-aspire-publish" title="运行 aspire publish 导出部署工件">发布工件</button>` : ''}
                   <button type="button" class="aspire-btn aspire-btn-sm btn-toggle-autostart">${p.auto_start ? '自启: 开' : '自启: 关'}</button>
                   ${p.path ? `<button type="button" class="aspire-btn aspire-btn-sm btn-redetect" title="重新扫描目录结构">重检</button>` : ''}
                   <button type="button" class="aspire-btn aspire-btn-sm btn-data-backup" title="打包备份 APP_DATA_DIR 持久化数据">数据备份</button>
@@ -2945,6 +3029,19 @@ server {
         });
 
         bind('.btn-edit-key', () => openKeyModal(proj));
+        bind('.btn-aspire-secrets', () => openSecretsModal(id, proj.name));
+        bind('.btn-aspire-publish', (_, btn) =>
+          withBusy(btn, '发布中...', async () => {
+            try {
+              showAlert(`正在后台运行 aspire publish 导出「${proj.name}」部署工件...`, 'info');
+              await runAsyncTask('aspire_publish', { id }, `导出部署工件 (aspire publish) — ${proj.name}`, (res) => {
+                showAlert(`「${proj.name}」部署工件已导出至 ${res.output_dir || 'APPDATA_DIR/publish/'}`, 'success');
+              });
+            } catch (e) {
+              showAlert('aspire publish 失败: ' + e.message, 'error');
+            }
+          })
+        );
         bind('.btn-aspire-update', (_, btn) =>
           withBusy(btn, '升级中...', async () => {
             try {

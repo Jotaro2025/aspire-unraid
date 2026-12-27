@@ -1102,6 +1102,82 @@ cmd_git_check_updates() {
     echo "{\"ok\":true,\"ahead\":${ahead:-0},\"behind\":${behind:-0},\"upstream\":\"$(json_escape "${upstream}")\"}"
 }
 
+cmd_aspire_secret() {
+    local target_dir="${1:-}"
+    local subcmd="${2:-list}"
+    local env_name="${3:-Development}"
+    local key="${4:-}"
+    local val="${5:-}"
+
+    if ! command -v aspire >/dev/null 2>&1; then
+        echo '{"ok":false,"error":"Aspire CLI 未安装。"}'
+        exit 1
+    fi
+    if [ ! -d "${target_dir}" ]; then
+        echo '{"ok":false,"error":"AppHost 目录不存在。"}'
+        exit 1
+    fi
+    if [[ ! "${env_name}" =~ ^[a-zA-Z0-9._-]+$ ]]; then
+        echo '{"ok":false,"error":"环境名称不合法。"}'
+        exit 1
+    fi
+
+    local out
+    if [ "${subcmd}" = "list" ]; then
+        out="$(cd "${target_dir}" && aspire secret list --environment "${env_name}" --non-interactive --nologo 2>&1 | sed -E 's/\x1B\[[0-9;]*[a-zA-Z]//g' || true)"
+        echo "{\"ok\":true,\"log\":\"$(json_escape "${out:-'(该环境下暂无已配置机密)'}")\"}"
+    elif [ "${subcmd}" = "set" ]; then
+        if [ -z "${key}" ] || [[ ! "${key}" =~ ^[a-zA-Z0-9:._-]+$ ]]; then
+            echo '{"ok":false,"error":"机密键名不合法。"}'
+            exit 1
+        fi
+        # Aspire 17.0: pass secret safely via --envvar so secret value never appears in CLI args
+        if out="$(cd "${target_dir}" && ASPIRE_UNRAID_SECRET_TMP="${val}" aspire secret set "${key}" --environment "${env_name}" --envvar ASPIRE_UNRAID_SECRET_TMP --non-interactive --nologo 2>&1 | sed -E 's/\x1B\[[0-9;]*[a-zA-Z]//g')"; then
+            echo "{\"ok\":true,\"log\":\"$(json_escape "${out}")\"}"
+        else
+            echo "{\"ok\":false,\"error\":\"设置机密失败\",\"log\":\"$(json_escape "${out}")\"}"
+            exit 1
+        fi
+    elif [ "${subcmd}" = "delete" ]; then
+        if [ -z "${key}" ] || [[ ! "${key}" =~ ^[a-zA-Z0-9:._-]+$ ]]; then
+            echo '{"ok":false,"error":"机密键名不合法。"}'
+            exit 1
+        fi
+        if out="$(cd "${target_dir}" && aspire secret delete "${key}" --environment "${env_name}" --non-interactive --nologo 2>&1 | sed -E 's/\x1B\[[0-9;]*[a-zA-Z]//g')"; then
+            echo "{\"ok\":true,\"log\":\"$(json_escape "${out}")\"}"
+        else
+            echo "{\"ok\":false,\"error\":\"删除机密失败\",\"log\":\"$(json_escape "${out}")\"}"
+            exit 1
+        fi
+    else
+        echo '{"ok":false,"error":"Unsupported secret subcommand."}'
+        exit 1
+    fi
+}
+
+cmd_aspire_publish() {
+    local project_id="${1:-}"
+    local target_dir="${2:-}"
+    local out_dir="${3:-${APPDATA_DIR}/publish/${project_id}}"
+    if ! command -v aspire >/dev/null 2>&1; then
+        echo '{"ok":false,"error":"Aspire CLI 未安装。"}'
+        exit 1
+    fi
+    if [ ! -d "${target_dir}" ]; then
+        echo '{"ok":false,"error":"项目目录不存在。"}'
+        exit 1
+    fi
+    ensure_directories
+    mkdir -p "${out_dir}" 2>/dev/null || true
+    local log_file="${LOGS_DIR}/publish-${project_id}.log"
+    if (cd "${target_dir}" && aspire publish --output-path "${out_dir}" --non-interactive --nologo) > "${log_file}" 2>&1; then
+        echo "{\"ok\":true,\"output_dir\":\"$(json_escape "${out_dir}")\",\"log\":\"$(json_escape "$(tail -n 60 "${log_file}")")\"}"
+    else
+        echo "{\"ok\":false,\"error\":\"aspire publish 失败（请确认项目已配置部署发布器，如 Docker Compose / Kubernetes 集成）\",\"log\":\"$(json_escape "$(tail -n 80 "${log_file}")")\"}"
+        exit 1
+    fi
+}
+
 cmd_aspire_update_project() {
     local project_id="${1:-}"
     local target_dir="${2:-}"
@@ -1480,6 +1556,8 @@ case "${ACTION}" in
     compose-validate)        cmd_compose_validate "$@" ;;
     compose-pull)            cmd_compose_pull "$@" ;;
     aspire-update-project)   cmd_aspire_update_project "$@" ;;
+    aspire-secret)           cmd_aspire_secret "$@" ;;
+    aspire-publish)          cmd_aspire_publish "$@" ;;
     git-check-updates)       cmd_git_check_updates "$@" ;;
     git-status-detail)       cmd_git_status_detail "$@" ;;
     git-stash)               cmd_git_stash "$@" ;;

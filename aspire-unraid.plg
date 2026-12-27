@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.27.26">
+<!ENTITY version     "2026.12.27.27">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "b444cfef9cbbf23cbf1762301f42b2fd">
+<!ENTITY pkgMD5      "5f052ae258b161c326b95253aef75c24">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,9 @@
         icon="code">
 
 <CHANGES>
+###2026.12.27.27
+- Added Aspire 17.0 Environment-Specific Secrets manager (`aspire secret list/set/delete --environment` using `--envvar` so secrets never leak in CLI args) for both Unified Hub and standalone Aspire solutions.
+- Added `aspire ps` viewer (inspect all running AppHosts on host), `aspire config list` viewer, `aspire publish` async deployment artifact exporter, and red non-zero `exitCode` badges on Hub resources.
 ###2026.12.27.26
 - Deep Aspire 17.0 native feature integration:
   - Official Mermaid resource graph export (`aspire describe --format mermaid`) inside the Hub Topology modal.
