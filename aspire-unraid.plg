@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.28.20">
+<!ENTITY version     "2026.12.28.21">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "5af65ec99fc9a03b9094179b03b11b90">
+<!ENTITY pkgMD5      "65b5fb5e483ede7e3e742774ed4cbbec">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,8 @@
         icon="code">
 
 <CHANGES>
+###2026.12.28.21
+- Added one-click "校验 YAML 语法" shortcut directly inside Docker Compose project card menus (`docker compose config` validation without opening the file editor).
 ###2026.12.28.20
 - Added "恢复推荐默认" button in Global Settings to restore recommended Unraid/Aspire defaults (port 18888, bind 0.0.0.0, telemetry opt-out, NO_PROXY) while preserving custom storage paths and tokens.
 ###2026.12.28.19

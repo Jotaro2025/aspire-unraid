@@ -3614,7 +3614,7 @@ http:
                   <details class="aspire-more-menu">
                     <summary>更多 ▾</summary>
                     <div class="aspire-more-panel">
-                      ${isCompose && p.compose_file ? `<button type="button" class="aspire-btn aspire-btn-sm btn-compose-pull">预拉最新镜像</button><button type="button" class="aspire-btn aspire-btn-sm btn-compose-shell">复制 Compose 命令</button>` : ''}
+                      ${isCompose && p.compose_file ? `<button type="button" class="aspire-btn aspire-btn-sm btn-compose-pull">预拉最新镜像</button><button type="button" class="aspire-btn aspire-btn-sm btn-compose-validate-quick">校验 YAML 语法</button><button type="button" class="aspire-btn aspire-btn-sm btn-compose-shell">复制 Compose 命令</button>` : ''}
                       ${isCompose && p.dockerfile ? `<button type="button" class="aspire-btn aspire-btn-sm btn-switch-rt" data-rt="docker">改用 Dockerfile</button>` : ''}
                       ${!isCompose ? `<button type="button" class="aspire-btn aspire-btn-sm btn-aspire-secrets">Aspire 17 机密</button><button type="button" class="aspire-btn aspire-btn-sm btn-aspire-add">添加托管集成</button><button type="button" class="aspire-btn aspire-btn-sm btn-aspire-update">升级 Aspire 包</button><button type="button" class="aspire-btn aspire-btn-sm btn-aspire-publish">发布部署工件</button>` : ''}
                       ${p.git_branch ? `<button type="button" class="aspire-btn aspire-btn-sm btn-branch">切换 Git 分支</button><button type="button" class="aspire-btn aspire-btn-sm btn-git-log">Git 提交历史</button><button type="button" class="aspire-btn aspire-btn-sm btn-git-check">检查远端更新</button>` : ''}
@@ -3698,6 +3698,19 @@ http:
           })
         );
 
+        bind('.btn-compose-validate-quick', async (btn) => {
+          await withBusy(btn, '校验中...', async () => {
+            try {
+              const f = await apiCall('inspect_project_file', { id: proj.id, kind: 'compose' });
+              const v = await apiCall('validate_compose_yaml', { id: proj.id, content: f.content || '' });
+              showAlert(`「${proj.name}」docker-compose.yml 语法校验通过！`, 'success');
+              if (v.log) openLogModal(`Compose YAML 校验通过 — ${proj.name}`, v.log);
+            } catch (err) {
+              showAlert('YAML 校验未通过: ' + err.message, 'error');
+              if (err.data && err.data.log) openLogModal(`Compose YAML 错误 — ${proj.name}`, err.data.log);
+            }
+          });
+        });
         bind('.btn-env', () => openEnvModal(proj));
         bind('.btn-copy-dash-url', async (btn) => {
           const u = btn.dataset.url || proj.dashboard_login_url || '';
