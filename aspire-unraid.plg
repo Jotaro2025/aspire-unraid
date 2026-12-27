@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.27.52">
+<!ENTITY version     "2026.12.27.53">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "f819318d0e5381d92e1211f6c542f515">
+<!ENTITY pkgMD5      "5be46e74ffef4956db77bafbfb06394e">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,8 @@
         icon="code">
 
 <CHANGES>
+###2026.12.27.53
+- Added cache-busting query parameter and `Cache-Control: no-cache` headers to `check_plugin_update` so GitHub Raw CDN (`max-age=300`) does not serve stale `.plg` versions when checking for updates.
 ###2026.12.27.52
 - Fixed Unraid Dynamix global `select` / `input` CSS bleed that stretched the header auto-refresh dropdown (`#auto-refresh-interval`) and broke header button alignment, unified compact dropdown styling (`.aspire-select-compact`), fixed `.plg` URL input border, and prevented mid-word title wrapping in the About card.
 ###2026.12.27.51

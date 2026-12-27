@@ -198,14 +198,15 @@ switch ($action) {
                 $proxyArg = ' -x ' . escapeshellarg($pUrl);
             }
         }
-        $cmd = 'curl -fsSL --max-time 10' . $proxyArg . ' ' . escapeshellarg(ASPIRE_PLUGIN_PLG_URL) . ' 2>&1';
+        $plgCheckUrl = ASPIRE_PLUGIN_PLG_URL . (strpos(ASPIRE_PLUGIN_PLG_URL, '?') === false ? '?' : '&') . 't=' . time();
+        $cmd = 'curl -fsSL --max-time 10 -H "Cache-Control: no-cache" -H "Pragma: no-cache"' . $proxyArg . ' ' . escapeshellarg($plgCheckUrl) . ' 2>&1';
         $out = [];
         $code = 0;
         exec($cmd, $out, $code);
         $raw = implode("\n", $out);
         // Fallback for private GitHub repos when plugin-isolated gh CLI is logged in
         if ($code !== 0) {
-            $ghCmd = 'bash -c ' . escapeshellarg('source /usr/local/emhttp/plugins/aspire-unraid/scripts/env.sh && tok="$(gh auth token 2>/dev/null || true)" && [ -n "$tok" ] && curl -fsSL --max-time 10 -H "Authorization: Bearer $tok" ' . escapeshellarg(ASPIRE_PLUGIN_PLG_URL));
+            $ghCmd = 'bash -c ' . escapeshellarg('source /usr/local/emhttp/plugins/aspire-unraid/scripts/env.sh && tok="$(gh auth token 2>/dev/null || true)" && [ -n "$tok" ] && curl -fsSL --max-time 10 -H "Cache-Control: no-cache" -H "Authorization: Bearer $tok" ' . escapeshellarg($plgCheckUrl));
             $ghOut = [];
             $ghCode = 0;
             exec($ghCmd . ' 2>/dev/null', $ghOut, $ghCode);
