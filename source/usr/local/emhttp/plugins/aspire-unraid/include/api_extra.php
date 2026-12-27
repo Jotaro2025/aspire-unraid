@@ -443,6 +443,15 @@ function aspire_handle_extra_action(string $action, array $input, array $cfg, st
             json_response(['ok' => false, 'error' => 'Invalid container command.'], 400);
         }
 
+        case 'docker_rmi': {
+            $imgRef = trim((string)($input['image'] ?? ''));
+            if ($imgRef === '' || !preg_match('/^[a-zA-Z0-9._\/:@-]+$/', $imgRef)) {
+                json_response(['ok' => false, 'error' => 'Invalid image reference.'], 400);
+            }
+            $res = aspire_run_script('project.sh', ['docker-rmi', $imgRef]);
+            json_response($res, !empty($res['ok']) ? 200 : 400);
+        }
+
         case 'project_disk_usage': {
             $cacheFile = '/var/run/' . ASPIRE_PLUGIN_NAME . '/disk_usage.cache.json';
             $now = time();

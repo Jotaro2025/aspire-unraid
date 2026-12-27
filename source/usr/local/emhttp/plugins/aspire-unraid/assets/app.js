@@ -1244,6 +1244,68 @@
     });
   });
 
+  // Local Docker Image Manager Modal
+  let cachedLocalImagesList = [];
+  function renderImagesModalList() {
+    const q = (document.getElementById('images-modal-search')?.value || '').trim().toLowerCase();
+    const listEl = document.getElementById('images-modal-list');
+    const filtered = cachedLocalImagesList.filter((x) => !q || x.ref.toLowerCase().includes(q));
+    if (filtered.length === 0) {
+      listEl.innerHTML = '<div class="aspire-empty">未找到匹配的本地 Docker 镜像。</div>';
+      return;
+    }
+    listEl.innerHTML = filtered
+      .map(
+        (img) => `
+        <div class="aspire-sdk-item">
+          <div>
+            <code>${escapeHtml(img.ref)}</code>
+            <span class="aspire-badge stopped" style="margin-left:6px;">${escapeHtml(img.size)}</span>
+          </div>
+          <button type="button" class="aspire-btn aspire-btn-sm aspire-btn-danger btn-rmi-local" data-ref="${escapeHtml(img.ref)}">删除</button>
+        </div>
+      `
+      )
+      .join('');
+    listEl.querySelectorAll('.btn-rmi-local').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const ref = btn.dataset.ref;
+        if (!(await showConfirmModal('安全删除 Docker 镜像', `确认执行 docker rmi ${ref} 吗？（若仍被容器使用，Docker 将自动拒绝删除以保护运行环境）`, '确认删除'))) return;
+        await withBusy(btn, '删除中', async () => {
+          try {
+            await apiCall('docker_rmi', { image: ref });
+            showAlert(`已删除镜像 ${ref}`, 'success');
+            loadImagesModal();
+            loadToolchain();
+          } catch (e) {
+            showAlert(e.message, 'error');
+            if (e.log) openLogModal('docker rmi 输出', e.log);
+          }
+        });
+      });
+    });
+  }
+  async function loadImagesModal() {
+    const listEl = document.getElementById('images-modal-list');
+    listEl.innerHTML = '<div class="aspire-empty">正在读取本地镜像...</div>';
+    try {
+      const res = await apiCall('list_local_images');
+      cachedLocalImagesList = res.images || [];
+      renderImagesModalList();
+    } catch (e) {
+      listEl.innerHTML = `<div class="aspire-empty">读取失败: ${escapeHtml(e.message)}</div>`;
+    }
+  }
+  document.getElementById('btn-manage-images').addEventListener('click', () => {
+    document.getElementById('aspire-images-modal').style.display = 'flex';
+    loadImagesModal();
+  });
+  document.getElementById('btn-refresh-images-modal').addEventListener('click', loadImagesModal);
+  document.getElementById('btn-close-images-modal').addEventListener('click', () => {
+    document.getElementById('aspire-images-modal').style.display = 'none';
+  });
+  document.getElementById('images-modal-search').addEventListener('input', renderImagesModalList);
+
   // Managed Docker Containers Overview Modal
   let cachedManagedContainers = [];
   async function loadManagedContainers() {

@@ -1316,6 +1316,25 @@ cmd_image_meta() {
     echo "{\"ok\":true,\"meta\":\"$(json_escape "${raw}")\"}"
 }
 
+cmd_docker_rmi() {
+    local image_ref="${1:-}"
+    if [ -z "${image_ref}" ] || [[ ! "${image_ref}" =~ ^[a-zA-Z0-9._/:@-]+$ ]]; then
+        echo '{"ok":false,"error":"Invalid image reference."}'
+        exit 1
+    fi
+    if ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then
+        echo '{"ok":false,"error":"Unraid Docker 服务未运行或不可用。"}'
+        exit 1
+    fi
+    local out
+    if out="$(docker rmi "${image_ref}" 2>&1)"; then
+        echo "{\"ok\":true,\"removed\":\"$(json_escape "${image_ref}")\",\"log\":\"$(json_escape "${out}")\"}"
+    else
+        echo "{\"ok\":false,\"error\":\"无法删除镜像（可能仍被某个容器使用）\",\"log\":\"$(json_escape "${out}")\"}"
+        exit 1
+    fi
+}
+
 cmd_docker_rm() {
     local container_name="${1:-}"
     if [ -z "${container_name}" ] || [[ ! "${container_name}" =~ ^[a-zA-Z0-9._-]+$ ]]; then
@@ -1417,6 +1436,7 @@ case "${ACTION}" in
     detect)         cmd_detect "$@" ;;
     inspect-image)  cmd_inspect_image "$@" ;;
     docker-rm)      cmd_docker_rm "$@" ;;
+    docker-rmi)     cmd_docker_rmi "$@" ;;
     docker-stats)   cmd_docker_stats ;;
     list-images)    cmd_list_local_images ;;
     compose-start)           cmd_compose_start "$@" ;;

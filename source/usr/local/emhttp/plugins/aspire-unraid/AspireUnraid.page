@@ -362,6 +362,7 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
           <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-install-git">安装 Git (Slackware)</button>
           <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-docker-prune" style="display:none;">清理悬空镜像与缓存</button>
+          <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-manage-images">管理本地镜像</button>
           <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-clean-logs">清理日志</button>
           <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-clean-nuget">清理 NuGet 缓存</button>
           <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-edit-nuget">编辑 NuGet.Config</button>
@@ -1334,6 +1335,23 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
       </div>
       <div style="padding:14px 16px;overflow:auto;max-height:70vh;">
         <div id="containers-overview-body" class="aspire-sdk-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LOCAL DOCKER IMAGE MANAGER MODAL -->
+  <div id="aspire-images-modal" class="aspire-modal" style="display:none;">
+    <div class="aspire-modal-content" style="width:min(760px,96vw);">
+      <div class="aspire-modal-header">
+        <h4>Unraid 本地 Docker 镜像管理</h4>
+        <div style="display:flex;gap:6px;">
+          <button type="button" class="aspire-btn aspire-btn-sm" id="btn-refresh-images-modal">刷新</button>
+          <button type="button" class="aspire-btn aspire-btn-sm" id="btn-close-images-modal">关闭</button>
+        </div>
+      </div>
+      <div style="padding:14px 16px;display:flex;flex-direction:column;gap:10px;max-height:70vh;overflow:auto;">
+        <input type="text" id="images-modal-search" class="aspire-search-input" style="width:100%;" placeholder="筛选镜像名称或标签...">
+        <div id="images-modal-list" class="aspire-sdk-list"></div>
       </div>
     </div>
   </div>
