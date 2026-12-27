@@ -392,6 +392,40 @@ function aspire_handle_extra_action(string $action, array $input, array $cfg, st
             json_response($res, !empty($res['ok']) ? 200 : 404);
         }
 
+        case 'container_inspect': {
+            $resName = trim((string)($input['resource'] ?? ''));
+            if ($resName === '' || !preg_match('/^[a-zA-Z0-9._-]+$/', $resName)) {
+                json_response(['ok' => false, 'error' => 'Invalid resource name.'], 400);
+            }
+            $res = aspire_run_script('project.sh', ['container-inspect', 'aspire-hub-' . $resName]);
+            json_response($res, !empty($res['ok']) ? 200 : 404);
+        }
+
+        case 'project_disk_usage': {
+            $cacheFile = '/var/run/' . ASPIRE_PLUGIN_NAME . '/disk_usage.cache.json';
+            $now = time();
+            if (is_file($cacheFile) && ($now - (int)@filemtime($cacheFile)) <= 30) {
+                $cached = json_decode((string)@file_get_contents($cacheFile), true);
+                if (is_array($cached)) {
+                    json_response(['ok' => true, 'sizes' => $cached, 'cached' => true]);
+                }
+            }
+            $projects = aspire_load_projects();
+            $sizes = [];
+            foreach ($projects as $p) {
+                $d = aspire_project_data_dir($p, $cfg);
+                if ($d !== '' && is_dir($d)) {
+                    $out = trim((string)@shell_exec('du -sh ' . escapeshellarg($d) . ' 2>/dev/null | awk \'{print $1}\''));
+                    if ($out !== '') {
+                        $sizes[$p['id']] = $out;
+                    }
+                }
+            }
+            @mkdir(dirname($cacheFile), 0755, true);
+            @file_put_contents($cacheFile, json_encode($sizes), LOCK_EX);
+            json_response(['ok' => true, 'sizes' => $sizes]);
+        }
+
         case 'port_map': {
             $projects = aspire_load_projects();
             $hubPort = (int)($cfg['DEFAULT_DASHBOARD_PORT_BASE'] ?? 18888);

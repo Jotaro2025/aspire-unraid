@@ -1172,6 +1172,24 @@ cmd_git_log() {
     echo "{\"ok\":true,\"log\":\"$(json_escape "${raw}")\"}"
 }
 
+cmd_container_inspect() {
+    local cname="${1:-}"
+    if [ -z "${cname}" ] || [[ ! "${cname}" =~ ^[a-zA-Z0-9._-]+$ ]]; then
+        echo '{"ok":false,"error":"Invalid container name."}'
+        exit 1
+    fi
+    if ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then
+        echo '{"ok":false,"error":"Unraid Docker 服务未运行或不可用。"}'
+        exit 1
+    fi
+    local raw
+    if ! raw="$(docker inspect --format 'Name: {{.Name}}\nImage: {{.Config.Image}}\nStatus: {{.State.Status}} (Running={{.State.Running}}, ExitCode={{.State.ExitCode}})\nStartedAt: {{.State.StartedAt}}\nRestartCount: {{.RestartCount}}\nRestartPolicy: {{.HostConfig.RestartPolicy.Name}}\nNetworks: {{range $k,$v := .NetworkSettings.Networks}}{{$k}}={{$v.IPAddress}} {{end}}\nPorts: {{json .NetworkSettings.Ports}}\nMounts:{{range .Mounts}}\n  - {{.Source}} -> {{.Destination}} ({{.Type}}){{end}}' "${cname}" 2>&1)"; then
+        echo "{\"ok\":false,\"error\":\"容器 ${cname} 当前不存在（请先启动统一 Hub）\",\"log\":\"$(json_escape "${raw}")\"}"
+        exit 1
+    fi
+    echo "{\"ok\":true,\"detail\":\"$(json_escape "${raw}")\"}"
+}
+
 cmd_image_meta() {
     local image_ref="${1:-}"
     if [ -z "${image_ref}" ]; then
@@ -1305,6 +1323,7 @@ case "${ACTION}" in
     git-status-detail)       cmd_git_status_detail "$@" ;;
     git-stash)               cmd_git_stash "$@" ;;
     git-log)                 cmd_git_log "$@" ;;
+    container-inspect)       cmd_container_inspect "$@" ;;
     image-meta)              cmd_image_meta "$@" ;;
     *)
         echo "{\"ok\":false,\"error\":\"Unknown project action: $(json_escape "${ACTION}")\"}"

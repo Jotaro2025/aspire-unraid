@@ -204,8 +204,10 @@
     applyModalLogFilter(true);
     const refreshBtn = document.getElementById('btn-refresh-modal-log');
     const autoWrap = document.getElementById('wrap-auto-refresh-log');
+    const linesSel = document.getElementById('modal-log-lines');
     if (refreshBtn) refreshBtn.style.display = refreshFn ? 'inline-flex' : 'none';
     if (autoWrap) autoWrap.style.display = refreshFn ? 'inline-flex' : 'none';
+    if (linesSel) linesSel.style.display = refreshFn ? 'inline-flex' : 'none';
     document.getElementById('aspire-modal').style.display = 'flex';
     requestAnimationFrame(() => {
       const pre = document.getElementById('modal-log-body');
@@ -238,7 +240,8 @@
           return;
         }
         try {
-          const nextLog = await currentLogRefreshFn();
+          const lines = parseInt(document.getElementById('modal-log-lines')?.value || '200', 10) || 200;
+          const nextLog = await currentLogRefreshFn(lines);
           if (typeof nextLog === 'string') {
             rawModalLogText = nextLog || '(无日志输出)';
             applyModalLogFilter(false);
@@ -274,10 +277,26 @@
     }
   });
 
+  const modalLinesSel = document.getElementById('modal-log-lines');
+  if (modalLinesSel) {
+    modalLinesSel.addEventListener('change', async () => {
+      if (!currentLogRefreshFn) return;
+      try {
+        const lines = parseInt(modalLinesSel.value || '200', 10) || 200;
+        const nextLog = await currentLogRefreshFn(lines);
+        if (typeof nextLog === 'string') {
+          rawModalLogText = nextLog || '(无日志输出)';
+          applyModalLogFilter(true);
+        }
+      } catch {}
+    });
+  }
+
   document.getElementById('btn-refresh-modal-log').addEventListener('click', async (e) => {
     if (!currentLogRefreshFn) return;
     await withBusy(e.currentTarget, '刷新中', async () => {
-      const nextLog = await currentLogRefreshFn();
+      const lines = parseInt(document.getElementById('modal-log-lines')?.value || '200', 10) || 200;
+      const nextLog = await currentLogRefreshFn(lines);
       if (typeof nextLog === 'string') {
         rawModalLogText = nextLog || '(无日志输出)';
         applyModalLogFilter(true);
@@ -1660,9 +1679,10 @@
 
   document.getElementById('btn-hub-logs').addEventListener('click', async () => {
     try {
-      const res = await apiCall('hub_logs', { lines: 200 });
-      openLogModal('统一 Aspire Hub 运行日志', res.log, async () => {
-        const r = await apiCall('hub_logs', { lines: 200 });
+      const lines = parseInt(document.getElementById('modal-log-lines')?.value || '200', 10) || 200;
+      const res = await apiCall('hub_logs', { lines });
+      openLogModal('统一 Aspire Hub 运行日志', res.log, async (n = 200) => {
+        const r = await apiCall('hub_logs', { lines: n });
         return r.log;
       });
     } catch (e) {
@@ -1812,12 +1832,29 @@
     }
   }
 
+  async function loadDiskUsageAsync() {
+    if (cachedProjects.length === 0) return;
+    try {
+      const res = await apiCall('project_disk_usage');
+      const map = res.sizes || {};
+      document.querySelectorAll('.aspire-project-item[data-id]').forEach((item) => {
+        const sz = map[item.dataset.id];
+        const el = item.querySelector('.project-data-size');
+        if (el && sz) {
+          el.textContent = ` · 数据占用: ${sz}`;
+          el.style.display = 'inline';
+        }
+      });
+    } catch {}
+  }
+
   async function loadProjects() {
     try {
       const res = await apiCall('list_projects', { skip_stats: true });
       cachedProjects = res.projects || [];
       renderProjects(cachedProjects);
       loadDockerStatsAsync();
+      loadDiskUsageAsync();
     } catch (e) {
       showAlert('加载项目列表失败: ' + e.message, 'error');
     }
@@ -1908,7 +1945,7 @@
                 <div class="aspire-project-details">
                   ${p.path ? `<div>源码目录: <code>${escapeHtml(p.path)}</code></div>` : ''}
                   ${p.notes ? `<div style="color:#fbbf24;">备注: ${escapeHtml(p.notes)}</div>` : ''}
-                  <div>数据目录 (<code>APP_DATA_DIR</code>): <code>${escapeHtml(p.data_dir || '')}</code></div>
+                  <div>数据目录 (<code>APP_DATA_DIR</code>): <code>${escapeHtml(p.data_dir || '')}</code><span class="aspire-muted project-data-size" style="display:none;"></span></div>
                   <div>${isDockerImg ? 'Docker 镜像' : (isDockerfile ? 'Dockerfile' : '入口项目')}: <code>${escapeHtml(entryFile)}</code>${isDockerHub && portsSummary ? ` · 端口: <code>${escapeHtml(portsSummary)}</code>` : ''}${isDockerHub && volsCount > 0 ? ` · 挂载卷: <b>${volsCount}</b>` : ''}${p.custom_command ? ` · 自定义命令: <code>${escapeHtml(p.custom_command)}</code>` : ''}${p.health_check_path ? ` · 健康检查: <code>${escapeHtml(p.health_check_path)}</code>` : ''}</div>
                   <div>${gitInfo} <span class="git-update-badge"></span> ${p.sdk_version ? '· SDK: ' + escapeHtml(p.sdk_version) : ''} ${envCount > 0 ? `· 环境变量: <b>${envCount}</b>` : ''} ${refNames.length > 0 ? `· 依赖: <code>${escapeHtml(refNames.join(', '))}</code>` : ''}</div>
                   ${urlLinks ? `<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;"><span>局域网访问:</span> ${urlLinks}</div>` : ''}
@@ -1931,7 +1968,7 @@
                 <div class="aspire-project-actions">
                   ${isDockerHub ? `<button type="button" class="aspire-btn aspire-btn-sm btn-docker-cfg">容器配置</button>` : `<button type="button" class="aspire-btn aspire-btn-sm btn-hub-cmd">启动/健康</button>`}
                   ${isDockerImg ? `<button type="button" class="aspire-btn aspire-btn-sm btn-image-meta">镜像详情</button>` : ''}
-                  ${isDockerHub && p.hub_resource_name ? `<button type="button" class="aspire-btn aspire-btn-sm btn-docker-shell" title="复制 docker exec 进入容器命令">终端命令</button>` : ''}
+                  ${isDockerHub && p.hub_resource_name ? `<button type="button" class="aspire-btn aspire-btn-sm btn-container-inspect">容器状态</button><button type="button" class="aspire-btn aspire-btn-sm btn-docker-shell" title="复制 docker exec 进入容器命令">终端命令</button>` : ''}
                   ${allHub.length > 1 ? `<button type="button" class="aspire-btn aspire-btn-sm btn-hub-refs">依赖${refNames.length > 0 ? ` (${refNames.length})` : ''}</button>` : ''}
                   ${isDockerfile && p.dockerfile ? `<button type="button" class="aspire-btn aspire-btn-sm btn-inspect-file" data-kind="dockerfile">Dockerfile</button>` : ''}
                   ${!isDockerHub && !p.dockerfile && p.path ? `<button type="button" class="aspire-btn aspire-btn-sm btn-gen-dockerfile" title="自动生成多阶段构建 Dockerfile">生成 Dockerfile</button>` : ''}
@@ -1995,7 +2032,7 @@
                 <div class="aspire-project-details">
                   <div>源码目录: <code>${escapeHtml(p.path)}</code></div>
                   ${p.notes ? `<div style="color:#fbbf24;">备注: ${escapeHtml(p.notes)}</div>` : ''}
-                  <div>数据目录 (<code>APP_DATA_DIR</code>): <code>${escapeHtml(p.data_dir || '')}</code></div>
+                  <div>数据目录 (<code>APP_DATA_DIR</code>): <code>${escapeHtml(p.data_dir || '')}</code><span class="aspire-muted project-data-size" style="display:none;"></span></div>
                   ${
                     isCompose
                       ? `<div>Compose 文件: <code>${escapeHtml(p.compose_file || 'docker-compose.yml')}</code></div>`
@@ -2068,9 +2105,10 @@
 
         bind('.btn-res-logs', async () => {
           try {
-            const res = await apiCall('hub_resource_logs', { resource: proj.hub_resource_name, lines: 200 });
-            openLogModal(`${proj.name} Aspire 运行日志`, res.log, async () => {
-              const r = await apiCall('hub_resource_logs', { resource: proj.hub_resource_name, lines: 200 });
+            const lines = parseInt(document.getElementById('modal-log-lines')?.value || '200', 10) || 200;
+            const res = await apiCall('hub_resource_logs', { resource: proj.hub_resource_name, lines });
+            openLogModal(`${proj.name} Aspire 运行日志`, res.log, async (n = 200) => {
+              const r = await apiCall('hub_resource_logs', { resource: proj.hub_resource_name, lines: n });
               return r.log;
             });
           } catch (e) {
@@ -2127,6 +2165,14 @@
             openLogModal(`Docker 镜像元数据 — ${proj.docker_image}:${proj.docker_tag || 'latest'}`, res.meta || '');
           } catch (e) {
             showAlert('获取镜像详情失败: ' + e.message, 'error');
+          }
+        });
+        bind('.btn-container-inspect', async () => {
+          try {
+            const res = await apiCall('container_inspect', { resource: proj.hub_resource_name });
+            openLogModal(`Docker 运行容器状态 — aspire-hub-${proj.hub_resource_name}`, res.detail || '');
+          } catch (e) {
+            showAlert('获取容器状态失败: ' + e.message, 'error');
           }
         });
         bind('.btn-duplicate', async (_, btn) => {
@@ -2305,9 +2351,10 @@
 
         bind('.btn-logs', async () => {
           try {
-            const res = await apiCall('project_logs', { id, lines: 200 });
-            openLogModal(proj.name + ' 运行日志', res.log, async () => {
-              const r = await apiCall('project_logs', { id, lines: 200 });
+            const lines = parseInt(document.getElementById('modal-log-lines')?.value || '200', 10) || 200;
+            const res = await apiCall('project_logs', { id, lines });
+            openLogModal(proj.name + ' 运行日志', res.log, async (n = 200) => {
+              const r = await apiCall('project_logs', { id, lines: n });
               return r.log;
             });
           } catch (e) {
