@@ -591,6 +591,8 @@
     editingEnvProjectId = proj.id;
     editingEnvProjectName = proj.name || 'project';
     envValuesMasked = false;
+    const envSearchEl = document.getElementById('env-modal-search');
+    if (envSearchEl) envSearchEl.value = '';
     const isGlobal = proj.id === '__GLOBAL__';
     document.getElementById('env-modal-title').textContent = isGlobal ? '全局共享环境变量库（供各项目一键导入）' : `环境变量 — ${proj.name}`;
     const importExBtn = document.getElementById('btn-import-env-example');
@@ -710,6 +712,37 @@
     document.getElementById('aspire-env-modal').style.display = 'none';
   });
   document.getElementById('btn-add-env-row').addEventListener('click', () => addEnvRow());
+  document.getElementById('env-modal-search')?.addEventListener('input', (e) => {
+    const q = (e.target.value || '').trim().toLowerCase();
+    document.querySelectorAll('#env-rows > div').forEach((row) => {
+      const k = (row.querySelector('.env-key')?.value || '').toLowerCase();
+      const v = (row.querySelector('.env-val')?.value || '').toLowerCase();
+      row.style.display = (!q || k.includes(q) || v.includes(q)) ? 'flex' : 'none';
+    });
+  });
+  document.querySelectorAll('.btn-env-preset').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const pairs = (btn.dataset.env || '').split('|').filter(Boolean);
+      const existingKeys = new Set();
+      document.querySelectorAll('#env-rows .env-key').forEach((inp) => {
+        const k = inp.value.trim();
+        if (k) existingKeys.add(k);
+      });
+      let added = 0;
+      pairs.forEach((pair) => {
+        const idx = pair.indexOf('=');
+        if (idx <= 0) return;
+        const k = pair.slice(0, idx).trim();
+        const v = pair.slice(idx + 1).trim();
+        if (!existingKeys.has(k)) {
+          addEnvRow(k, v);
+          existingKeys.add(k);
+          added++;
+        }
+      });
+      showAlert(added > 0 ? `已插入 ${added} 条预设环境变量` : '该预设变量已存在于列表中', added > 0 ? 'success' : 'info');
+    });
+  });
   document.getElementById('btn-parse-env-bulk').addEventListener('click', () => {
     const raw = document.getElementById('env-bulk-text').value || '';
     const existing = {};

@@ -915,6 +915,14 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
             </div>
           </div>
         </details>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;">
+          <input type="text" id="env-modal-search" placeholder="筛选变量名或值..." style="flex:1;min-width:180px;">
+          <span class="aspire-muted">常用预设：</span>
+          <button type="button" class="aspire-btn aspire-btn-sm btn-env-preset" data-env="TZ=Asia/Shanghai">TZ=上海</button>
+          <button type="button" class="aspire-btn aspire-btn-sm btn-env-preset" data-env="ASPNETCORE_ENVIRONMENT=Production">Production</button>
+          <button type="button" class="aspire-btn aspire-btn-sm btn-env-preset" data-env="OTEL_EXPORTER_OTLP_PROTOCOL=grpc">OTLP gRPC</button>
+          <button type="button" class="aspire-btn aspire-btn-sm btn-env-preset" data-env="PUID=99|PGID=100">Unraid PUID/PGID</button>
+        </div>
         <div id="env-rows" style="display:flex;flex-direction:column;gap:8px;"></div>
         <div style="display:flex;justify-content:space-between;margin-top:14px;gap:8px;flex-wrap:wrap;">
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
