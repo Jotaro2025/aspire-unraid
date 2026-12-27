@@ -357,6 +357,26 @@ function aspire_handle_extra_action(string $action, array $input, array $cfg, st
             json_response(['ok' => !empty($res['ok']), 'commits' => $commits, 'error' => $res['error'] ?? null]);
         }
 
+        case 'git_status_detail':
+        case 'git_stash': {
+            $id = (string)($input['id'] ?? '');
+            $projects = aspire_load_projects();
+            $target = null;
+            foreach ($projects as $p) {
+                if ($p['id'] === $id) { $target = $p; break; }
+            }
+            if ($target === null) {
+                json_response(['ok' => false, 'error' => 'Project not found.'], 404);
+            }
+            if ($action === 'git_status_detail') {
+                $res = aspire_run_script('project.sh', ['git-status-detail', $target['path'] ?? '']);
+                json_response($res, !empty($res['ok']) ? 200 : 500);
+            }
+            $mode = trim((string)($input['mode'] ?? 'push')) === 'pop' ? 'pop' : 'push';
+            $res = aspire_run_script('project.sh', ['git-stash', $target['path'] ?? '', $mode]);
+            json_response($res, !empty($res['ok']) ? 200 : 500);
+        }
+
         case 'image_meta': {
             $id = (string)($input['id'] ?? '');
             $projects = aspire_load_projects();

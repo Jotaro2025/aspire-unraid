@@ -1131,6 +1131,64 @@
     document.getElementById('aspire-git-log-modal').style.display = 'none';
   });
 
+  // Git Worktree Status & Stash Modal
+  let activeGitStatusProj = null;
+  async function loadGitStatusModal() {
+    if (!activeGitStatusProj) return;
+    const pre = document.getElementById('git-status-modal-body');
+    const popBtn = document.getElementById('btn-git-stash-pop');
+    pre.textContent = '正在获取 Git 工作区状态...';
+    try {
+      const res = await apiCall('git_status_detail', { id: activeGitStatusProj.id });
+      pre.textContent = res.detail || '(无输出)';
+      if (popBtn) {
+        const cnt = res.stash_count || 0;
+        popBtn.style.display = cnt > 0 ? 'inline-flex' : 'none';
+        popBtn.textContent = `恢复暂存 (stash pop · ${cnt})`;
+      }
+    } catch (e) {
+      pre.textContent = '获取失败: ' + e.message;
+    }
+  }
+  function openGitStatusModal(proj) {
+    activeGitStatusProj = proj;
+    document.getElementById('git-status-modal-title').textContent = `Git 工作区与暂存 — ${proj.name}`;
+    document.getElementById('aspire-git-status-modal').style.display = 'flex';
+    loadGitStatusModal();
+  }
+  document.getElementById('btn-close-git-status-modal').addEventListener('click', () => {
+    document.getElementById('aspire-git-status-modal').style.display = 'none';
+    activeGitStatusProj = null;
+  });
+  document.getElementById('btn-refresh-git-status').addEventListener('click', loadGitStatusModal);
+  document.getElementById('btn-git-stash-push').addEventListener('click', async (e) => {
+    if (!activeGitStatusProj) return;
+    await withBusy(e.currentTarget, '暂存中...', async () => {
+      try {
+        const res = await apiCall('git_stash', { id: activeGitStatusProj.id, mode: 'push' });
+        showAlert(`已暂存「${activeGitStatusProj.name}」的本地改动：${(res.log || '').split('\n')[0]}`, 'success');
+        loadGitStatusModal();
+        loadProjects();
+      } catch (err) {
+        showAlert('git stash 失败: ' + err.message, 'error');
+      }
+    });
+  });
+  document.getElementById('btn-git-stash-pop').addEventListener('click', async (e) => {
+    if (!activeGitStatusProj) return;
+    await withBusy(e.currentTarget, '恢复中...', async () => {
+      try {
+        await apiCall('git_stash', { id: activeGitStatusProj.id, mode: 'pop' });
+        showAlert(`已恢复「${activeGitStatusProj.name}」的最近一次暂存改动`, 'success');
+        loadGitStatusModal();
+        loadProjects();
+      } catch (err) {
+        showAlert('stash pop 失败: ' + err.message, 'error');
+        if (err.log) openLogModal('git stash pop 冲突日志', err.log);
+      }
+    });
+  });
+
   // Watchdog path copy button
   const copyWatchdogBtn = document.getElementById('btn-copy-watchdog');
   if (copyWatchdogBtn) {
@@ -1810,7 +1868,7 @@
           const isDockerImg = p.project_type === 'docker-image';
           const isDockerfile = p.project_type === 'docker-dockerfile';
           const isDockerHub = isDockerImg || isDockerfile;
-          const dirtyBadge = p.git_dirty > 0 ? ` · <span style="color:#eab308;">${p.git_dirty} 处未提交</span>` : '';
+          const dirtyBadge = p.git_dirty > 0 ? ` · <button type="button" class="btn-git-status" style="background:none;border:none;padding:0;color:#eab308;cursor:pointer;text-decoration:underline;" title="点击查看未提交改动或一键 git stash">${p.git_dirty} 处未提交</button>` : '';
           const gitInfo = p.git_branch ? `Git: ${escapeHtml(p.git_branch)}${p.git_commit ? ' @ ' + escapeHtml(p.git_commit) : ''}${dirtyBadge}` : (isDockerImg ? '容器镜像托管' : '无 Git 信息');
           const envCount = Object.keys(p.env_vars || {}).length;
           const entryFile = isDockerImg
@@ -1909,7 +1967,7 @@
           const badgeText = isCompose
             ? (p.running ? `运行中 (${p.compose_running_count || 0}/${p.compose_total_count || 0} 服务)` : '已停止')
             : (p.running ? (p.dashboard_ready ? '运行中 · 仪表盘就绪' : '启动中...') : '已停止');
-          const dirtyBadge = p.git_dirty > 0 ? ` · <span style="color:#eab308;">${p.git_dirty} 处未提交</span>` : '';
+          const dirtyBadge = p.git_dirty > 0 ? ` · <button type="button" class="btn-git-status" style="background:none;border:none;padding:0;color:#eab308;cursor:pointer;text-decoration:underline;" title="点击查看未提交改动或一键 git stash">${p.git_dirty} 处未提交</button>` : '';
           const gitInfo = p.git_branch ? `Git: ${escapeHtml(p.git_branch)}${p.git_commit ? ' @ ' + escapeHtml(p.git_commit) : ''}${dirtyBadge}` : '无 Git 信息';
           const envCount = Object.keys(p.env_vars || {}).length;
           const tokenBadge = p.fixed_token ? '独立固定密钥' : '全局固定密钥';
@@ -2062,6 +2120,7 @@
         bind('.btn-notes', () => openNotesModal(proj));
         bind('.btn-branch', () => openBranchModal(proj));
         bind('.btn-git-log', () => openGitLogModal(proj));
+        bind('.btn-git-status', () => openGitStatusModal(proj));
         bind('.btn-image-meta', async () => {
           try {
             const res = await apiCall('image_meta', { id });

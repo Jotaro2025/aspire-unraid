@@ -1112,6 +1112,51 @@ cmd_compose_validate() {
     fi
 }
 
+cmd_git_status_detail() {
+    local target_dir="${1:-}"
+    if [ ! -d "${target_dir}/.git" ]; then
+        echo '{"ok":false,"error":"Not a Git repository."}'
+        exit 1
+    fi
+    local remote_url branch status_short diff_stat stash_count
+    remote_url="$(git -C "${target_dir}" remote get-url origin 2>/dev/null || true)"
+    branch="$(git -C "${target_dir}" rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
+    status_short="$(git -C "${target_dir}" status --short 2>/dev/null || true)"
+    diff_stat="$(git -C "${target_dir}" diff --stat 2>/dev/null || true)"
+    stash_count="$(git -C "${target_dir}" stash list 2>/dev/null | wc -l | tr -d ' ' || echo 0)"
+    local body
+    body="Branch: ${branch}\nRemote: ${remote_url:-'(none)'}\nStashes: ${stash_count}\n\n=== git status --short ===\n${status_short:-'(工作区干净，无未提交改动)'}"
+    if [ -n "${diff_stat}" ]; then
+        body="${body}\n\n=== git diff --stat ===\n${diff_stat}"
+    fi
+    echo "{\"ok\":true,\"stash_count\":${stash_count:-0},\"detail\":\"$(json_escape "$(printf '%b' "${body}")")\"}"
+}
+
+cmd_git_stash() {
+    local target_dir="${1:-}"
+    local mode="${2:-push}"
+    if [ ! -d "${target_dir}/.git" ]; then
+        echo '{"ok":false,"error":"Not a Git repository."}'
+        exit 1
+    fi
+    local out
+    if [ "${mode}" = "pop" ]; then
+        if out="$(git -C "${target_dir}" stash pop 2>&1)"; then
+            echo "{\"ok\":true,\"log\":\"$(json_escape "${out}")\"}"
+        else
+            echo "{\"ok\":false,\"error\":\"git stash pop 失败\",\"log\":\"$(json_escape "${out}")\"}"
+            exit 1
+        fi
+    else
+        if out="$(git -C "${target_dir}" stash push -u -m "aspire-unraid-$(date +%Y%m%d-%H%M%S)" 2>&1)"; then
+            echo "{\"ok\":true,\"log\":\"$(json_escape "${out}")\"}"
+        else
+            echo "{\"ok\":false,\"error\":\"git stash 失败\",\"log\":\"$(json_escape "${out}")\"}"
+            exit 1
+        fi
+    fi
+}
+
 cmd_git_log() {
     local target_dir="${1:-}"
     local limit="${2:-20}"
@@ -1257,6 +1302,8 @@ case "${ACTION}" in
     compose-service-restart) cmd_compose_service_restart "$@" ;;
     compose-validate)        cmd_compose_validate "$@" ;;
     git-check-updates)       cmd_git_check_updates "$@" ;;
+    git-status-detail)       cmd_git_status_detail "$@" ;;
+    git-stash)               cmd_git_stash "$@" ;;
     git-log)                 cmd_git_log "$@" ;;
     image-meta)              cmd_image_meta "$@" ;;
     *)
