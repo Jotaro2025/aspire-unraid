@@ -60,8 +60,8 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
       <div class="aspire-kpi-head"><span class="aspire-kpi-label">工具链</span><span class="aspire-kpi-action">版本管理 ↗</span></div>
       <strong id="kpi-toolchain" class="aspire-kpi-value">--</strong>
     </div>
-    <div class="aspire-kpi-item" id="kpi-card-storage" style="cursor:pointer;" title="点击运行一键环境诊断 (Doctor)">
-      <div class="aspire-kpi-head"><span class="aspire-kpi-label">持久化存储</span><span class="aspire-kpi-action">环境诊断 ↗</span></div>
+    <div class="aspire-kpi-item" id="kpi-card-storage" style="cursor:pointer;" title="点击查看持久化目录磁盘占用分布分析">
+      <div class="aspire-kpi-head"><span class="aspire-kpi-label">持久化存储</span><span class="aspire-kpi-action">空间分析 ↗</span></div>
       <strong id="kpi-storage" class="aspire-kpi-value">--</strong>
     </div>
   </div>
@@ -790,6 +790,7 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
             <span class="aspire-badge hub">v<?= htmlspecialchars($pluginVer, ENT_QUOTES) ?></span>
             <button type="button" class="aspire-btn aspire-btn-secondary aspire-btn-sm" id="btn-run-diagnostics">一键环境诊断</button>
+            <button type="button" class="aspire-btn aspire-btn-secondary aspire-btn-sm" id="btn-storage-breakdown">磁盘空间分析</button>
             <button type="button" class="aspire-btn aspire-btn-secondary aspire-btn-sm" id="btn-download-diag-bundle">下载诊断包</button>
             <button type="button" class="aspire-btn aspire-btn-secondary aspire-btn-sm" id="btn-copy-md-summary" title="复制 Markdown 格式环境摘要，方便提交 Issue">复制摘要</button>
             <button type="button" class="aspire-btn aspire-btn-secondary aspire-btn-sm" id="btn-check-update">检查更新</button>
@@ -1558,6 +1559,25 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
           <button type="submit" class="aspire-btn aspire-btn-primary" id="btn-submit-docs-search">搜索</button>
         </form>
         <pre id="aspire-docs-result" class="aspire-log-pre" style="max-height:380px;">输入关键字点击搜索，直接查询 Aspire 17 CLI 内置官方 API 参考。</pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- STORAGE BREAKDOWN MODAL -->
+  <div id="aspire-storage-modal" class="aspire-modal" style="display:none;">
+    <div class="aspire-modal-content" style="width:min(720px,95vw);">
+      <div class="aspire-modal-header">
+        <h4>持久化目录磁盘空间分布</h4>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button type="button" class="aspire-btn aspire-btn-secondary aspire-btn-sm" id="btn-refresh-storage-modal">重新扫描</button>
+          <button type="button" class="aspire-btn aspire-btn-sm" id="btn-close-storage-modal">关闭</button>
+        </div>
+      </div>
+      <div style="padding:14px 16px;overflow:auto;">
+        <div id="storage-modal-summary" class="aspire-muted" style="margin-bottom:12px;">正在统计持久化目录占用...</div>
+        <div id="storage-modal-categories" style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px;"></div>
+        <h4 style="margin:0 0 8px 0;font-size:13.5px;">占用最高的项目源码与业务数据目录 (Top 12)</h4>
+        <div id="storage-modal-top" class="aspire-sdk-list"></div>
       </div>
     </div>
   </div>

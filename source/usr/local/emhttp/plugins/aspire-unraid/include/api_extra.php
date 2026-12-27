@@ -1059,6 +1059,82 @@ function aspire_handle_extra_action(string $action, array $input, array $cfg, st
             json_response($res, !empty($res['ok']) ? 200 : 500);
         }
 
+        case 'storage_breakdown': {
+            $appdata = rtrim((string)($cfg['APPDATA_DIR'] ?? '/mnt/user/appdata/aspire-unraid'), '/');
+            $projDir = rtrim((string)($cfg['PROJECTS_DIR'] ?? ($appdata . '/projects')), '/');
+            $fmtKb = static function (int $kb): string {
+                if ($kb >= 1048576) return round($kb / 1048576, 2) . ' GB';
+                if ($kb >= 1024) return round($kb / 1024, 1) . ' MB';
+                return $kb . ' KB';
+            };
+            $duKb = static function (string $dir): int {
+                if (!is_dir($dir)) return 0;
+                $o = [];
+                @exec('du -sk ' . escapeshellarg($dir) . ' 2>/dev/null', $o);
+                if (!empty($o[0]) && preg_match('/^(\d+)/', trim($o[0]), $m)) {
+                    return (int)$m[1];
+                }
+                return 0;
+            };
+            $bucketDefs = [
+                ['label' => '.NET SDK 与工具链 (dotnet)', 'path' => $appdata . '/dotnet'],
+                ['label' => 'NuGet 包缓存 (nuget)', 'path' => $appdata . '/nuget'],
+                ['label' => 'Aspire CLI 与配置 (aspire)', 'path' => $appdata . '/aspire'],
+                ['label' => '统一 Hub 编排 (hub)', 'path' => $appdata . '/hub'],
+                ['label' => '项目源码目录 (projects)', 'path' => $projDir],
+                ['label' => '项目持久化数据 (data)', 'path' => $appdata . '/data'],
+                ['label' => '归档备份文件 (backups)', 'path' => $appdata . '/backups'],
+                ['label' => '运行日志 (logs)', 'path' => $appdata . '/logs'],
+            ];
+            $categories = [];
+            $totalKb = 0;
+            foreach ($bucketDefs as $b) {
+                $kb = $duKb($b['path']);
+                $totalKb += $kb;
+                $categories[] = [
+                    'label' => $b['label'],
+                    'path' => $b['path'],
+                    'kb' => $kb,
+                    'human' => $fmtKb($kb),
+                ];
+            }
+            foreach ($categories as &$c) {
+                $c['pct'] = $totalKb > 0 ? round(($c['kb'] / $totalKb) * 100, 1) : 0;
+            }
+            unset($c);
+            usort($categories, static fn($a, $b) => $b['kb'] <=> $a['kb']);
+
+            $topDirs = [];
+            foreach ([$appdata . '/data', $projDir] as $scanRoot) {
+                if (!is_dir($scanRoot)) continue;
+                $entries = @scandir($scanRoot) ?: [];
+                foreach ($entries as $e) {
+                    if ($e === '.' || $e === '..') continue;
+                    $full = $scanRoot . '/' . $e;
+                    if (!is_dir($full)) continue;
+                    $kb = $duKb($full);
+                    if ($kb <= 0) continue;
+                    $topDirs[] = [
+                        'name' => basename($scanRoot) . '/' . $e,
+                        'path' => $full,
+                        'kb' => $kb,
+                        'human' => $fmtKb($kb),
+                    ];
+                }
+            }
+            usort($topDirs, static fn($a, $b) => $b['kb'] <=> $a['kb']);
+            $topDirs = array_slice($topDirs, 0, 12);
+
+            json_response([
+                'ok' => true,
+                'appdata_dir' => $appdata,
+                'total_kb' => $totalKb,
+                'total_human' => $fmtKb($totalKb),
+                'categories' => $categories,
+                'top_dirs' => $topDirs,
+            ]);
+        }
+
         case 'aspire_doctor': {
             $res = aspire_run_script('toolchain.sh', ['aspire-doctor']);
             json_response($res, !empty($res['ok']) ? 200 : 500);

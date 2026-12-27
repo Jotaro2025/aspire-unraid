@@ -1904,8 +1904,43 @@ server {
   document.getElementById('kpi-card-toolchain')?.addEventListener('click', () => {
     document.querySelector('.aspire-tab[data-tab="toolchain"]')?.click();
   });
-  document.getElementById('kpi-card-storage')?.addEventListener('click', () => {
-    document.getElementById('btn-run-diagnostics')?.click();
+  async function openStorageBreakdownModal() {
+    const modal = document.getElementById('aspire-storage-modal');
+    const summaryEl = document.getElementById('storage-modal-summary');
+    const catEl = document.getElementById('storage-modal-categories');
+    const topEl = document.getElementById('storage-modal-top');
+    modal.style.display = 'flex';
+    summaryEl.textContent = '正在扫描持久化目录占用，请稍候...';
+    catEl.innerHTML = '';
+    topEl.innerHTML = '';
+    try {
+      const res = await apiCall('storage_breakdown');
+      summaryEl.innerHTML = `持久化根目录 <code>${escapeHtml(res.appdata_dir || '')}</code> · 合计占用 <strong>${escapeHtml(res.total_human || '0 KB')}</strong>`;
+      const cats = res.categories || [];
+      catEl.innerHTML = cats.map((c) => `
+        <div style="border:1px solid rgba(128,128,128,0.22);border-radius:6px;padding:8px 10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:12.5px;margin-bottom:5px;">
+            <span><strong>${escapeHtml(c.label)}</strong> <span class="aspire-muted">(${escapeHtml(c.path)})</span></span>
+            <span><strong>${escapeHtml(c.human)}</strong> <span class="aspire-muted">${c.pct}%</span></span>
+          </div>
+          <div style="height:6px;border-radius:999px;background:rgba(128,128,128,0.18);overflow:hidden;">
+            <div style="height:100%;width:${Math.min(100, Math.max(c.kb > 0 ? 2 : 0, Number(c.pct) || 0))}%;background:#ff8c2f;border-radius:999px;"></div>
+          </div>
+        </div>
+      `).join('');
+      const tops = res.top_dirs || [];
+      topEl.innerHTML = tops.length
+        ? tops.map((d) => `<div class="aspire-sdk-item"><span><code>${escapeHtml(d.name)}</code> <span class="aspire-muted">${escapeHtml(d.path)}</span></span><strong>${escapeHtml(d.human)}</strong></div>`).join('')
+        : '<div class="aspire-empty">暂无项目源码或业务数据占用</div>';
+    } catch (err) {
+      summaryEl.textContent = '扫描失败: ' + err.message;
+    }
+  }
+  document.getElementById('kpi-card-storage')?.addEventListener('click', openStorageBreakdownModal);
+  document.getElementById('btn-storage-breakdown')?.addEventListener('click', openStorageBreakdownModal);
+  document.getElementById('btn-refresh-storage-modal')?.addEventListener('click', openStorageBreakdownModal);
+  document.getElementById('btn-close-storage-modal')?.addEventListener('click', () => {
+    document.getElementById('aspire-storage-modal').style.display = 'none';
   });
 
   // Project Rename, Notes & Tags Modal
