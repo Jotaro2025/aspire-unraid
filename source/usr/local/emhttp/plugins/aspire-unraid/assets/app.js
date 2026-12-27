@@ -1274,10 +1274,11 @@
       body.innerHTML = rows
         .map(
           (r) => `
-          <div class="aspire-sdk-item">
+          <div class="aspire-sdk-item"${r.conflict ? ' style="border-color:rgba(234,179,8,0.6);background:rgba(234,179,8,0.06);"' : ''}>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <code style="font-size:13px;font-weight:700;">:${r.port}</code>
               <span class="aspire-badge ${r.listening ? 'running' : 'stopped'}">${r.listening ? '监听中' : '未监听'}</span>
+              ${r.process ? `<span class="aspire-badge hub" title="宿主机实际监听进程">${escapeHtml(r.process)}</span>` : ''}
               ${r.conflict ? '<span class="aspire-badge starting">端口冲突</span>' : ''}
               <strong>${escapeHtml(r.owner)}</strong>
               <span class="aspire-muted">${escapeHtml(r.category)} · ${escapeHtml(r.scheme)} → ${escapeHtml(r.target)}</span>

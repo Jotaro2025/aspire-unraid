@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.27.70">
+<!ENTITY version     "2026.12.27.71">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "b4b7fe9a9680d9a3db75553b13461ffb">
+<!ENTITY pkgMD5      "b941deb2e12f43bb4f8b6b7b0a4e14e0">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,8 @@
         icon="code">
 
 <CHANGES>
+###2026.12.27.71
+- Enhanced Host Port Map (`port_map`) with live host listening process lookup (`ss -tlnpH`) showing process name/PID badges and highlighting conflicting host port rows.
 ###2026.12.27.70
 - Milestone v2026.12.27.70 release: one-click unhealthy Hub resource restart, live filter-pill counts with Git/Pinned pills, Env Editor search and Aspire/Unraid presets, per-image Docker pull and prune shortcut, Regex/Invert Log Viewer with Top/Bottom jump, `appsettings.json` multi-file editor with JSON formatter, persistent array boot `autostart.log` viewer, and updated README.
 - Full automated audit passed: 412 DOM IDs, 117 API actions, JS/Bash syntax, and strict `.plg` XML validation with zero errors.

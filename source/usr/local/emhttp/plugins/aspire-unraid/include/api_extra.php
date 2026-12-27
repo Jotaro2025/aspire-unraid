@@ -600,8 +600,21 @@ function aspire_handle_extra_action(string $action, array $input, array $cfg, st
             $hubPort = (int)($cfg['DEFAULT_DASHBOARD_PORT_BASE'] ?? 18888);
             $rows = [];
             $portCounts = [];
+            $procByPort = [];
+            $ssLines = [];
+            @exec('ss -tlnpH 2>/dev/null', $ssLines);
+            foreach ($ssLines as $sl) {
+                if (preg_match('/:(\d+)\s+/', $sl, $pm)) {
+                    $lp = (int)$pm[1];
+                    if ($lp > 0 && !isset($procByPort[$lp])) {
+                        if (preg_match('/users:\(\("([^"]+)",pid=(\d+)/', $sl, $um)) {
+                            $procByPort[$lp] = $um[1] . ' (#' . $um[2] . ')';
+                        }
+                    }
+                }
+            }
 
-            $addRow = function (int $port, string $owner, string $category, string $scheme, string $target, string $url = '') use (&$rows, &$portCounts) {
+            $addRow = function (int $port, string $owner, string $category, string $scheme, string $target, string $url = '') use (&$rows, &$portCounts, $procByPort) {
                 if ($port < 1 || $port > 65535) return;
                 $portCounts[$port] = ($portCounts[$port] ?? 0) + 1;
                 $rows[] = [
@@ -612,6 +625,7 @@ function aspire_handle_extra_action(string $action, array $input, array $cfg, st
                     'target' => $target,
                     'url' => $url,
                     'listening' => aspire_probe_port($port, 0.06),
+                    'process' => $procByPort[$port] ?? '',
                 ];
             };
 
