@@ -258,7 +258,8 @@ switch ($action) {
             $cmd = $envPrefix . escapeshellcmd($pluginBin) . ' update ' . escapeshellarg(ASPIRE_PLUGIN_NAME . '.plg') . ' 2>&1';
         } else {
             // If originally installed via upgradepkg (.txz) without a .plg on flash, use `plugin install <url>` to register & upgrade
-            $cmd = $envPrefix . escapeshellcmd($pluginBin) . ' install ' . escapeshellarg(ASPIRE_PLUGIN_PLG_URL) . ' 2>&1';
+            $installUrl = ASPIRE_PLUGIN_PLG_URL . (strpos(ASPIRE_PLUGIN_PLG_URL, '?') === false ? '?' : '&') . 't=' . time();
+            $cmd = $envPrefix . escapeshellcmd($pluginBin) . ' install ' . escapeshellarg($installUrl) . ' 2>&1';
         }
         $out = [];
         $code = 0;
