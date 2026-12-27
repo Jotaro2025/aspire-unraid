@@ -1219,7 +1219,9 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
     <div class="aspire-modal-content" style="width:min(840px,96vw);">
       <div class="aspire-modal-header">
         <h4>Unraid 宿主机端口分配与监听总览</h4>
-        <div style="display:flex;gap:6px;">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="aspire-btn aspire-btn-sm" id="btn-export-homepage-yaml">Homepage YAML</button>
+          <button type="button" class="aspire-btn aspire-btn-sm" id="btn-export-bookmarks-html">导出书签</button>
           <button type="button" class="aspire-btn aspire-btn-sm" id="btn-refresh-port-map">刷新</button>
           <button type="button" class="aspire-btn aspire-btn-sm" id="btn-close-port-map-modal">关闭</button>
         </div>

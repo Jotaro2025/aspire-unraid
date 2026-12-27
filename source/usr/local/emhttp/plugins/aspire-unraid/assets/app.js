@@ -1069,17 +1069,51 @@
               <strong>${escapeHtml(r.owner)}</strong>
               <span class="aspire-muted">${escapeHtml(r.category)} · ${escapeHtml(r.scheme)} → ${escapeHtml(r.target)}</span>
             </div>
-            <div>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <span class="probe-result aspire-muted" style="font-size:11.5px;"></span>
+              ${(r.scheme === 'http' || r.scheme === 'https') ? `<button type="button" class="aspire-btn aspire-btn-sm btn-probe-port" data-port="${r.port}" data-scheme="${escapeHtml(r.scheme)}">探活</button>` : ''}
               ${r.url ? `<a href="${escapeHtml(r.url)}" target="_blank" rel="noopener" class="aspire-btn aspire-btn-sm aspire-btn-success">访问 ↗</a>` : ''}
             </div>
           </div>
         `
         )
         .join('');
+      body.querySelectorAll('.btn-probe-port').forEach((b) => {
+        b.addEventListener('click', () => withBusy(b, '探测中', async () => {
+          const outSpan = b.parentElement.querySelector('.probe-result');
+          try {
+            const pr = await apiCall('probe_http_port', { port: b.dataset.port, scheme: b.dataset.scheme });
+            if (outSpan) outSpan.innerHTML = `<span class="aspire-badge running">HTTP ${pr.http_code} · ${pr.latency_ms}ms</span>`;
+          } catch (e) {
+            if (outSpan) outSpan.innerHTML = `<span class="aspire-badge stopped">无响应</span>`;
+          }
+        }));
+      });
     } catch (e) {
       body.innerHTML = `<div class="aspire-empty">读取端口总览失败: ${escapeHtml(e.message)}</div>`;
     }
   }
+  document.getElementById('btn-export-homepage-yaml').addEventListener('click', async () => {
+    try {
+      const res = await apiCall('export_service_links');
+      openLogModal(`Homepage services.yaml 片段（共 ${res.count} 项服务）`, res.homepage_yaml);
+    } catch (e) { showAlert('导出失败: ' + e.message, 'error'); }
+  });
+  document.getElementById('btn-export-bookmarks-html').addEventListener('click', async () => {
+    try {
+      const res = await apiCall('export_service_links');
+      const blob = new Blob([res.bookmarks_html || ''], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'aspire-unraid-bookmarks.html';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showAlert(`已导出浏览器书签文件（含 ${res.count} 个服务链接）`, 'success');
+    } catch (e) { showAlert('导出书签失败: ' + e.message, 'error'); }
+  });
   document.getElementById('btn-port-map').addEventListener('click', () => {
     document.getElementById('aspire-port-map-modal').style.display = 'flex';
     loadPortMap();

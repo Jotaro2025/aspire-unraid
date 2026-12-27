@@ -770,6 +770,79 @@ function aspire_handle_extra_action(string $action, array $input, array $cfg, st
             json_response(['ok' => true, 'backups' => $list, 'backup_dir' => $backupDir]);
         }
 
+        case 'probe_http_port': {
+            $port = (int)($input['port'] ?? 0);
+            $scheme = strtolower(trim((string)($input['scheme'] ?? 'http'))) === 'https' ? 'https' : 'http';
+            if ($port < 1 || $port > 65535) {
+                json_response(['ok' => false, 'error' => 'Invalid port.'], 400);
+            }
+            $url = "{$scheme}://127.0.0.1:{$port}/";
+            $cmd = 'curl -k -sS -o /dev/null -w "%{http_code} %{time_total}" --max-time 3 ' . escapeshellarg($url) . ' 2>&1';
+            $out = [];
+            $code = 0;
+            exec($cmd, $out, $code);
+            $raw = trim(implode(' ', $out));
+            if ($code !== 0 || !preg_match('/^(\d{3})\s+([0-9.]+)/', $raw, $m)) {
+                json_response(['ok' => false, 'error' => "无 HTTP 响应 ({$raw})"]);
+            }
+            $httpCode = (int)$m[1];
+            $ms = (int)round((float)$m[2] * 1000);
+            json_response(['ok' => true, 'http_code' => $httpCode, 'latency_ms' => $ms]);
+        }
+
+        case 'export_service_links': {
+            $projects = aspire_load_projects();
+            $hubPort = (int)($cfg['DEFAULT_DASHBOARD_PORT_BASE'] ?? 18888);
+            $items = [
+                ['name' => 'Aspire Hub Dashboard', 'url' => "http://{$host}:{$hubPort}", 'desc' => '统一 Aspire 仪表盘'],
+            ];
+            foreach ($projects as $p) {
+                $pName = (string)($p['name'] ?? 'App');
+                $pDesc = (string)($p['notes'] ?? ($p['project_type_label'] ?? 'Aspire Service'));
+                if (($p['mode'] ?? 'standalone') === 'hub') {
+                    foreach (($p['docker_ports'] ?? []) as $dp) {
+                        $hp = (int)($dp['host'] ?? 0);
+                        $sch = strtolower((string)($dp['scheme'] ?? 'http'));
+                        if ($hp > 0 && ($sch === 'http' || $sch === 'https')) {
+                            $items[] = ['name' => $pName, 'url' => "{$sch}://{$host}:{$hp}", 'desc' => $pDesc];
+                            break;
+                        }
+                    }
+                } elseif (($p['project_type'] ?? '') !== 'docker-compose') {
+                    $sp = (int)($p['dashboard_port'] ?? 0);
+                    if ($sp > 0) {
+                        $items[] = ['name' => $pName . ' Dashboard', 'url' => "http://{$host}:{$sp}", 'desc' => $pDesc];
+                    }
+                }
+            }
+            $yamlLines = ["- Unraid Aspire & Docker:"];
+            $htmlLines = [
+                '<!DOCTYPE NETSCAPE-Bookmark-file-1>',
+                '<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">',
+                '<TITLE>Aspire Unraid Services</TITLE>',
+                '<H1>Aspire Unraid Services</H1>',
+                '<DL><p>',
+                '  <DT><H3>Unraid Aspire &amp; Docker</H3>',
+                '  <DL><p>',
+            ];
+            foreach ($items as $it) {
+                $safeName = str_replace('"', "'", $it['name']);
+                $safeDesc = str_replace('"', "'", $it['desc']);
+                $yamlLines[] = "    - {$safeName}:";
+                $yamlLines[] = "        href: {$it['url']}";
+                $yamlLines[] = "        description: \"{$safeDesc}\"";
+                $htmlLines[] = '    <DT><A HREF="' . htmlspecialchars($it['url'], ENT_QUOTES) . '">' . htmlspecialchars($it['name'], ENT_QUOTES) . '</A>';
+            }
+            $htmlLines[] = '  </DL><p>';
+            $htmlLines[] = '</DL><p>';
+            json_response([
+                'ok' => true,
+                'count' => count($items),
+                'homepage_yaml' => implode("\n", $yamlLines) . "\n",
+                'bookmarks_html' => implode("\n", $htmlLines) . "\n",
+            ]);
+        }
+
         default:
             return false;
     }

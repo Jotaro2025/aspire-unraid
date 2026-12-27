@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.27.13">
+<!ENTITY version     "2026.12.27.14">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "8dfafd0dcc9a15311157524854a4105b">
+<!ENTITY pkgMD5      "c07036d1befc9a79412d02c239555f85">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,9 @@
         icon="code">
 
 <CHANGES>
+###2026.12.27.14
+- Added live HTTP endpoint probe (status code + latency ms) on Port Allocation Map rows.
+- Added one-click Homepage `services.yaml` snippet and Netscape browser bookmarks HTML exporter.
 ###2026.12.27.13
 - Added custom project tags system (up to 6 tags per project with preset chips in Notes &amp; Tags modal), purple #tag pills on project cards, and an automatic dynamic tag filter bar.
 ###2026.12.27.12
