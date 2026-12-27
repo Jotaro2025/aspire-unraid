@@ -1643,11 +1643,30 @@
             <code>${escapeHtml(img.ref)}</code>
             <span class="aspire-badge stopped" style="margin-left:6px;">${escapeHtml(img.size)}</span>
           </div>
-          <button type="button" class="aspire-btn aspire-btn-sm aspire-btn-danger btn-rmi-local" data-ref="${escapeHtml(img.ref)}">删除</button>
+          <div style="display:flex;gap:6px;">
+            ${!String(img.ref || '').includes('<none>') ? `<button type="button" class="aspire-btn aspire-btn-sm aspire-btn-secondary btn-pull-local" data-ref="${escapeHtml(img.ref)}">拉取更新</button>` : ''}
+            <button type="button" class="aspire-btn aspire-btn-sm aspire-btn-danger btn-rmi-local" data-ref="${escapeHtml(img.ref)}">删除</button>
+          </div>
         </div>
       `
       )
       .join('');
+    listEl.querySelectorAll('.btn-pull-local').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const ref = btn.dataset.ref;
+        await withBusy(btn, '拉取中...', async () => {
+          try {
+            const res = await apiCall('docker_pull_image', { image: ref });
+            showAlert(`镜像 ${ref} 已更新至最新版本`, 'success');
+            if (res.log) openLogModal(`docker pull ${ref}`, res.log);
+            loadImagesModal();
+          } catch (e) {
+            showAlert(e.message, 'error');
+            if (e.log) openLogModal(`docker pull ${ref} 错误`, e.log);
+          }
+        });
+      });
+    });
     listEl.querySelectorAll('.btn-rmi-local').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const ref = btn.dataset.ref;
@@ -1682,6 +1701,19 @@
     loadImagesModal();
   });
   document.getElementById('btn-refresh-images-modal').addEventListener('click', loadImagesModal);
+  document.getElementById('btn-prune-dangling-images')?.addEventListener('click', async (e) => {
+    if (!(await showConfirmModal('清理悬空镜像', '确认清理所有无标签 (<none>) 的悬空 Docker 镜像与无效构建缓存吗？（不会删除正在使用的镜像）', '确认清理'))) return;
+    await withBusy(e.currentTarget, '清理中...', async () => {
+      try {
+        const res = await apiCall('docker_prune');
+        showAlert('悬空镜像与缓存清理完成', 'success');
+        if (res.log) openLogModal('Docker 清理输出', res.log);
+        loadImagesModal();
+      } catch (err) {
+        showAlert('清理失败: ' + err.message, 'error');
+      }
+    });
+  });
   document.getElementById('btn-close-images-modal').addEventListener('click', () => {
     document.getElementById('aspire-images-modal').style.display = 'none';
   });

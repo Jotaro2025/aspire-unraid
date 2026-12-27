@@ -555,6 +555,21 @@ function aspire_handle_extra_action(string $action, array $input, array $cfg, st
             json_response($res, !empty($res['ok']) ? 200 : 400);
         }
 
+        case 'docker_pull_image': {
+            $imgRef = trim((string)($input['image'] ?? ''));
+            if ($imgRef === '' || !preg_match('/^[a-zA-Z0-9._\/:@-]+$/', $imgRef)) {
+                json_response(['ok' => false, 'error' => 'Invalid image reference.'], 400);
+            }
+            $out = [];
+            $code = 0;
+            exec('docker pull ' . escapeshellarg($imgRef) . ' 2>&1', $out, $code);
+            $log = implode("\n", $out);
+            if ($code !== 0) {
+                json_response(['ok' => false, 'error' => 'docker pull 失败', 'log' => $log], 500);
+            }
+            json_response(['ok' => true, 'image' => $imgRef, 'log' => $log]);
+        }
+
         case 'project_disk_usage': {
             $cacheFile = '/var/run/' . ASPIRE_PLUGIN_NAME . '/disk_usage.cache.json';
             $now = time();

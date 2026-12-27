@@ -1435,6 +1435,7 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
       <div class="aspire-modal-header">
         <h4>Unraid 本地 Docker 镜像管理</h4>
         <div style="display:flex;gap:6px;">
+          <button type="button" class="aspire-btn aspire-btn-sm aspire-btn-secondary" id="btn-prune-dangling-images" title="清理所有无标签的悬空镜像 (docker image prune -f)">清理悬空镜像</button>
           <button type="button" class="aspire-btn aspire-btn-sm" id="btn-refresh-images-modal">刷新</button>
           <button type="button" class="aspire-btn aspire-btn-sm" id="btn-close-images-modal">关闭</button>
         </div>
