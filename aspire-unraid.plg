@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.28.22">
+<!ENTITY version     "2026.12.28.23">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "f8a2cf59c48906b2f5ccabc629c74131">
+<!ENTITY pkgMD5      "04e774732fcee93bb79f1b9d8aca3756">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,8 @@
         icon="code">
 
 <CHANGES>
+###2026.12.28.23
+- Added pure-PHP last array-boot auto-start summary row (`logs/autostart.log`) to the Unraid Home Dashboard widget (`AspireDashboard.page`).
 ###2026.12.28.22
 - Persisted up to 60 session Activity Log entries across page reloads via `sessionStorage`, added live count badge on the header "操作记录" button, and added "清空本次会话操作记录" to the Command Palette.
 ###2026.12.28.21

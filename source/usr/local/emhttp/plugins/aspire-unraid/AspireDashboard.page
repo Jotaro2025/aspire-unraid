@@ -104,6 +104,21 @@ $dockerSummary = $dockerCount > 0 ? "（含 Docker <b>{$dockerCount}</b>）" : '
 $runningLinksRow = !empty($runningQuickLinks)
     ? "<span class=\"w26\">运行中独立项</span><span class=\"w72\">" . implode(' · ', $runningQuickLinks) . "</span><br>"
     : '';
+$lastAutostartRow = '';
+$autostartLog = rtrim($cfg['APPDATA_DIR'], '/') . '/logs/autostart.log';
+if (is_file($autostartLog)) {
+    $sz = @filesize($autostartLog);
+    $fp = @fopen($autostartLog, 'rb');
+    if ($fp !== false) {
+        if ($sz > 4096) @fseek($fp, $sz - 4096);
+        $tail = (string)@fread($fp, 4096);
+        @fclose($fp);
+        if (preg_match_all('/^\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\] DONE: (.+)$/m', $tail, $am, PREG_SET_ORDER)) {
+            $last = end($am);
+            $lastAutostartRow = "<span class=\"w26\">上次自启</span><span class=\"w72\" style=\"opacity:0.85;\">" . htmlspecialchars($last[1] . ' · ' . $last[2], ENT_QUOTES) . "</span><br>";
+        }
+    }
+}
 
 $mytiles[$pluginname]['column2'] =
 <<<EOT
@@ -114,7 +129,7 @@ $mytiles[$pluginname]['column2'] =
 <tr><td>
 <span class="w26">统一 Hub</span><span class="w72">{$hubStateHtml}{$dashLinkHtml}</span><br>
 <span class="w26">托管项目</span><span class="w72">一类 Hub: <b>{$hubCount}</b> 个 · 二类独立: <b>{$standaloneRunning}/{$standaloneCount}</b> 运行中{$dockerSummary}</span><br>
-{$runningLinksRow}<span class="w26">数据路径</span><span class="w72"><code>{$appdataDir}</code>{$freeStr}</span>
+{$runningLinksRow}{$lastAutostartRow}<span class="w26">数据路径</span><span class="w72"><code>{$appdataDir}</code>{$freeStr}</span>
 </td></tr>
 </tbody>
 EOT;
