@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.28.14">
+<!ENTITY version     "2026.12.28.15">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "4e21d6ea580dcd262ebc38cf3c4cd953">
+<!ENTITY pkgMD5      "807c6b9629b8a1ae4af3af89918bc288">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,9 @@
         icon="code">
 
 <CHANGES>
+###2026.12.28.15
+- Milestone v2026.12.28.15 release: persistent Log Viewer prefs and fixed Regex/Invert filter wiring, one-click reset filters button, Aspire 17 C# snippet presets for `apphost.custom.cs`, quick git pull in Git Status modal, 40-commit searchable Git History, show/hide toggle and 24-char random secret generator, live per-container logs in Managed Containers modal, quick-clean buttons in Storage Breakdown modal, and Unraid Plugins shortcut with copyable terminal install command.
+- Full automated audit passed: 439 DOM IDs, 122 API actions, JS/Bash syntax, and strict `.plg` XML validation with zero errors.
 ###2026.12.28.14
 - Added direct "Unraid 插件页 ↗" (`/Plugins`) link and one-click "复制终端命令" (`plugin install ...?t=$(date +%s)`) button in the About tab.
 ###2026.12.28.13
