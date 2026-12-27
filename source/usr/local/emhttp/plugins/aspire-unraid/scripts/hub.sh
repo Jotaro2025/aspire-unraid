@@ -247,6 +247,24 @@ cmd_resource_logs() {
     echo "{\"ok\":true,\"log\":\"$(json_escape "${out:-'(暂无运行日志)'}")\"}"
 }
 
+cmd_publish() {
+    if ! command -v aspire >/dev/null 2>&1 || [ ! -f "${HUB_APPHOST}" ]; then
+        echo '{"ok":false,"error":"Aspire CLI 或 Hub apphost.cs 不可用。"}'
+        exit 1
+    fi
+    local out_dir="${APPDATA_DIR}/hub/publish-output"
+    mkdir -p "${out_dir}"
+    local out
+    if out="$(aspire publish --apphost "${HUB_APPHOST}" --output-path "${out_dir}" --non-interactive --nologo 2>&1 | strip_ansi)"; then
+        local files
+        files="$(find "${out_dir}" -maxdepth 3 -type f 2>/dev/null | sort | head -n 50 || true)"
+        echo "{\"ok\":true,\"output_dir\":\"$(json_escape "${out_dir}")\",\"files\":\"$(json_escape "${files}")\",\"log\":\"$(json_escape "${out}")\"}"
+    else
+        echo "{\"ok\":false,\"error\":\"aspire publish 执行失败（请确认已在 apphost.cs 或自定义 C# 中添加发布器集成，如 Aspire.Hosting.Docker / Kubernetes）\",\"output_dir\":\"$(json_escape "${out_dir}")\",\"log\":\"$(json_escape "${out}")\"}"
+        exit 1
+    fi
+}
+
 case "${ACTION}" in
     status)        cmd_status ;;
     start)         cmd_start "$@" ;;
@@ -254,6 +272,7 @@ case "${ACTION}" in
     logs)          cmd_logs "$@" ;;
     describe)      cmd_describe ;;
     mermaid)       cmd_describe_mermaid ;;
+    publish)       cmd_publish ;;
     resource)      cmd_resource "$@" ;;
     resource-logs) cmd_resource_logs "$@" ;;
     *)

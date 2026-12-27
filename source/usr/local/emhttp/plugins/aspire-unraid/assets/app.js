@@ -1424,6 +1424,22 @@
     }
   });
 
+  document.getElementById('btn-hub-publish')?.addEventListener('click', (e) => {
+    withBusy(e.currentTarget, '发布中...', async () => {
+      try {
+        const res = await apiCall('hub_publish');
+        const header = `输出目录: ${res.output_dir || ''}\n生成产物:\n${res.files || '(无新增文件)'}\n\n=== aspire publish 日志 ===\n`;
+        openLogModal('Aspire 17 发布产物导出 (aspire publish)', header + (res.log || ''));
+        showAlert('aspire publish 产物导出完成', 'success');
+      } catch (err) {
+        showAlert('发布导出失败: ' + err.message, 'error');
+        if (err.data && err.data.log) {
+          openLogModal('aspire publish 错误日志', err.data.log);
+        }
+      }
+    });
+  });
+
   document.getElementById('btn-aspire-ps')?.addEventListener('click', (e) => {
     withBusy(e.currentTarget, '查询中...', async () => {
       try {

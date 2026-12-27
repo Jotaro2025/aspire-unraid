@@ -103,6 +103,7 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
           <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-hub-custom" title="编辑持久化自定义 C# 代码片段，同步时不被覆盖">自定义 C#</button>
           <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-hub-aspire-config" title="在线编辑 Hub aspire.config.json（集成源 / 技能源 / 特性开关）">aspire.config</button>
           <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-hub-secrets" title="按环境管理 Aspire 17 机密（aspire secret）">Hub 机密</button>
+          <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-hub-publish" title="执行 Aspire 17 aspire publish 导出部署清单与 Compose/K8s 产物">发布导出</button>
         </div>
         <div class="aspire-action-group">
           <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-hub-topology" title="可视化依赖拓扑图并支持导出官方 Mermaid">依赖拓扑</button>

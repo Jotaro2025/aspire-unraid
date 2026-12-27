@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.27.55">
+<!ENTITY version     "2026.12.27.56">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "fc2e150ea93921edf950434a0035e398">
+<!ENTITY pkgMD5      "579e7961d15e362be66a04da27ff6480">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,8 @@
         icon="code">
 
 <CHANGES>
+###2026.12.27.56
+- Added Aspire 17 `aspire publish` export action (`hub_publish`) and "发布导出" button in the Unified Hub toolbar to generate deployment manifests (Docker Compose / Kubernetes) into `hub/publish-output` and inspect the generated file list and CLI log.
 ###2026.12.27.55
 - Added one-click "启动全部自启项" (`start_autostart_standalone`) batch action in Category 2 standalone projects header to start all stopped auto-start Aspire solutions and Docker Compose stacks at once.
 ###2026.12.27.54

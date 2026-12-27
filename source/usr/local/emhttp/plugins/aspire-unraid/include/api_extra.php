@@ -1054,6 +1054,11 @@ function aspire_handle_extra_action(string $action, array $input, array $cfg, st
             json_response($res, !empty($res['ok']) ? 200 : 500);
         }
 
+        case 'hub_publish': {
+            $res = aspire_run_script('hub.sh', ['publish']);
+            json_response($res, !empty($res['ok']) ? 200 : 500);
+        }
+
         case 'aspire_doctor': {
             $res = aspire_run_script('toolchain.sh', ['aspire-doctor']);
             json_response($res, !empty($res['ok']) ? 200 : 500);
