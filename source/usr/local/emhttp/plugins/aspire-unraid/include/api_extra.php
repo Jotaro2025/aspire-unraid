@@ -244,6 +244,22 @@ function aspire_handle_extra_action(string $action, array $input, array $cfg, st
                 }
                 $res = aspire_run_script('async_task.sh', ['start', $taskId, "{$logsDir}/aspire-add-{$id}.log", 'project.sh', 'aspire-add', $id, $target['path'] ?? '', $pkg]);
                 json_response($res, !empty($res['ok']) ? 200 : 500);
+            } elseif ($kind === 'aspire_init') {
+                $id = (string)($input['id'] ?? '');
+                $lang = trim((string)($input['language'] ?? 'csharp'));
+                if (!in_array($lang, ['csharp', 'go', 'typescript', 'python'], true)) {
+                    $lang = 'csharp';
+                }
+                $projects = aspire_load_projects();
+                $target = null;
+                foreach ($projects as $p) {
+                    if ($p['id'] === $id) { $target = $p; break; }
+                }
+                if ($target === null || empty($target['path'])) {
+                    json_response(['ok' => false, 'error' => 'Project not found.'], 404);
+                }
+                $res = aspire_run_script('async_task.sh', ['start', $taskId, "{$logsDir}/aspire-init-{$id}.log", 'project.sh', 'aspire-init', $id, $target['path'], $lang]);
+                json_response($res, !empty($res['ok']) ? 200 : 500);
             } elseif ($kind === 'install_sdk') {
                 $channel = trim((string)($input['channel'] ?? 'latest'));
                 if (!preg_match('/^[a-zA-Z0-9._-]+$/', $channel)) {
@@ -1059,6 +1075,18 @@ function aspire_handle_extra_action(string $action, array $input, array $cfg, st
             }
             $content = is_file($cfgFile) ? (string)@file_get_contents($cfgFile) : json_encode(['appHost' => ['path' => 'apphost.cs']], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n";
             json_response(['ok' => true, 'path' => $cfgFile, 'content' => $content]);
+        }
+
+        case 'aspire_docs_search': {
+            $query = trim((string)($input['query'] ?? ''));
+            $lang = trim((string)($input['language'] ?? 'csharp'));
+            $res = aspire_run_script('toolchain.sh', ['aspire-docs-search', $query, $lang]);
+            json_response($res, !empty($res['ok']) ? 200 : 400);
+        }
+
+        case 'aspire_template_sources': {
+            $res = aspire_run_script('toolchain.sh', ['aspire-template-sources']);
+            json_response($res, !empty($res['ok']) ? 200 : 500);
         }
 
         default:

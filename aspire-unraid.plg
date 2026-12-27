@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.27.28">
+<!ENTITY version     "2026.12.27.29">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "281cb6e939fdb1a0a9a2179e5068740d">
+<!ENTITY pkgMD5      "f5938697fb672c02748ca317cc967d78">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,9 @@
         icon="code">
 
 <CHANGES>
+###2026.12.27.29
+- Added one-click `aspire init` upgrade on Hub native projects (auto-selects C# / Go / TypeScript / Python and re-detects into a standalone Aspire 17 AppHost).
+- Added Aspire 17 built-in API docs search modal (`aspire docs api search` for C# / Go / TypeScript / Python) and Template Sources viewer (`aspire template source list`) in Toolchain tab.
 ###2026.12.27.28
 - Added graphical Aspire 17 hosting integration installer (`aspire add`) modal with popular presets (Redis, PostgreSQL, MongoDB, Qdrant, RabbitMQ, Docker Compose, Kubernetes, Python, Node.js) running as async background tasks.
 - Upgraded Aspire CLI Config modal to support interactive `aspire config set/delete` (including `containerTunnel.baseImage` &amp; `features.appHostServerV2`) and added online Hub `aspire.config.json` JSON editor.

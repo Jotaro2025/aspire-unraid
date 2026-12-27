@@ -1155,6 +1155,31 @@ cmd_aspire_secret() {
     fi
 }
 
+cmd_aspire_init_project() {
+    local project_id="${1:-}"
+    local target_dir="${2:-}"
+    local lang="${3:-csharp}"
+    if ! command -v aspire >/dev/null 2>&1; then
+        echo '{"ok":false,"error":"Aspire CLI 未安装。"}'
+        exit 1
+    fi
+    if [ ! -d "${target_dir}" ]; then
+        echo '{"ok":false,"error":"项目目录不存在。"}'
+        exit 1
+    fi
+    if [[ ! "${lang}" =~ ^(csharp|go|typescript|python)$ ]]; then
+        lang="csharp"
+    fi
+    ensure_directories
+    local log_file="${LOGS_DIR}/aspire-init-${project_id}.log"
+    if (cd "${target_dir}" && aspire init --language "${lang}" --use-config-source false --non-interactive --nologo) > "${log_file}" 2>&1; then
+        echo "{\"ok\":true,\"language\":\"$(json_escape "${lang}")\",\"log\":\"$(json_escape "$(tail -n 60 "${log_file}")")\"}"
+    else
+        echo "{\"ok\":false,\"error\":\"aspire init 失败\",\"log\":\"$(json_escape "$(tail -n 80 "${log_file}")")\"}"
+        exit 1
+    fi
+}
+
 cmd_aspire_add_integration() {
     local project_id="${1:-}"
     local target_dir="${2:-}"
@@ -1585,6 +1610,7 @@ case "${ACTION}" in
     aspire-secret)           cmd_aspire_secret "$@" ;;
     aspire-publish)          cmd_aspire_publish "$@" ;;
     aspire-add)              cmd_aspire_add_integration "$@" ;;
+    aspire-init)             cmd_aspire_init_project "$@" ;;
     git-check-updates)       cmd_git_check_updates "$@" ;;
     git-status-detail)       cmd_git_status_detail "$@" ;;
     git-stash)               cmd_git_stash "$@" ;;

@@ -313,6 +313,35 @@ cmd_docker_prune() {
     echo "{\"ok\":true,\"log\":\"$(json_escape "${combined}")\"}"
 }
 
+cmd_aspire_docs_search() {
+    local query="${1:-}"
+    local lang="${2:-csharp}"
+    if [ -z "${query}" ]; then
+        echo '{"ok":false,"error":"请输入搜索关键字。"}'
+        exit 1
+    fi
+    if ! command -v aspire >/dev/null 2>&1; then
+        echo '{"ok":false,"error":"Aspire CLI 未安装。"}'
+        exit 1
+    fi
+    if [[ ! "${lang}" =~ ^(csharp|go|typescript|python)$ ]]; then
+        lang="csharp"
+    fi
+    local out
+    out="$(aspire docs api search "${query}" --language "${lang}" --non-interactive --nologo 2>&1 | sed -E 's/\x1B\[[0-9;]*[a-zA-Z]//g' || true)"
+    echo "{\"ok\":true,\"log\":\"$(json_escape "${out:-'(未找到匹配的 Aspire API)'}")\"}"
+}
+
+cmd_aspire_template_sources() {
+    if ! command -v aspire >/dev/null 2>&1; then
+        echo '{"ok":false,"error":"Aspire CLI 未安装。"}'
+        exit 1
+    fi
+    local out
+    out="$(aspire template source list --non-interactive --nologo 2>&1 | sed -E 's/\x1B\[[0-9;]*[a-zA-Z]//g' || true)"
+    echo "{\"ok\":true,\"log\":\"$(json_escape "${out:-'(当前无自定义模板源)'}")\"}"
+}
+
 cmd_aspire_ps() {
     if ! command -v aspire >/dev/null 2>&1; then
         echo '{"ok":false,"error":"Aspire CLI 未安装。"}'
@@ -454,6 +483,12 @@ case "${ACTION}" in
         ;;
     aspire-config-set)
         cmd_aspire_config_set "$@"
+        ;;
+    aspire-docs-search)
+        cmd_aspire_docs_search "$@"
+        ;;
+    aspire-template-sources)
+        cmd_aspire_template_sources
         ;;
     aspire-update-self)
         cmd_aspire_update_self

@@ -370,6 +370,8 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
           <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-aspire-update-self">更新 CLI (update --self)</button>
           <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-aspire-doctor">aspire doctor</button>
           <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-aspire-config">CLI 配置</button>
+          <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-aspire-docs">API 速查</button>
+          <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-aspire-tpl-sources">模板源</button>
         </div>
       </div>
       <div class="aspire-card">
@@ -1493,6 +1495,29 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
             <button type="submit" class="aspire-btn aspire-btn-primary">应用配置</button>
           </div>
         </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ASPIRE 17 API DOCS SEARCH MODAL -->
+  <div id="aspire-docs-modal" class="aspire-modal" style="display:none;">
+    <div class="aspire-modal-content" style="width:min(760px,96vw);">
+      <div class="aspire-modal-header">
+        <h4>Aspire 17 官方 API 文档速查 (<code>aspire docs api search</code>)</h4>
+        <button type="button" class="aspire-btn aspire-btn-sm" id="btn-close-docs-modal">关闭</button>
+      </div>
+      <div style="padding:14px 16px;display:flex;flex-direction:column;gap:10px;">
+        <form id="form-aspire-docs-search" class="aspire-inline-form">
+          <input type="text" id="aspire-docs-query" placeholder="输入 API 关键字，如 WithHttpHealthCheck / AddRedis / WithTerminal" required>
+          <select id="aspire-docs-lang" style="padding:6px 8px;border-radius:5px;border:1px solid rgba(128,128,128,0.35);">
+            <option value="csharp">C#</option>
+            <option value="go">Go</option>
+            <option value="typescript">TypeScript</option>
+            <option value="python">Python</option>
+          </select>
+          <button type="submit" class="aspire-btn aspire-btn-primary" id="btn-submit-docs-search">搜索</button>
+        </form>
+        <pre id="aspire-docs-result" class="aspire-log-pre" style="max-height:380px;">输入关键字点击搜索，直接查询 Aspire 17 CLI 内置官方 API 参考。</pre>
       </div>
     </div>
   </div>

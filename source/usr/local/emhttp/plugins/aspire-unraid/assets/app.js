@@ -1366,6 +1366,38 @@
     });
   });
 
+  // Aspire 17 Official API Docs Search Modal & Template Sources
+  document.getElementById('btn-aspire-docs')?.addEventListener('click', () => {
+    document.getElementById('aspire-docs-modal').style.display = 'flex';
+    document.getElementById('aspire-docs-query')?.focus();
+  });
+  document.getElementById('btn-close-docs-modal')?.addEventListener('click', () => {
+    document.getElementById('aspire-docs-modal').style.display = 'none';
+  });
+  document.getElementById('form-aspire-docs-search')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const query = document.getElementById('aspire-docs-query').value.trim();
+    const language = document.getElementById('aspire-docs-lang').value || 'csharp';
+    const pre = document.getElementById('aspire-docs-result');
+    const btn = document.getElementById('btn-submit-docs-search');
+    if (!query) return;
+    await withBusy(btn, '搜索中...', async () => {
+      pre.textContent = '正在查询 Aspire 17 API 参考...';
+      try {
+        const res = await apiCall('aspire_docs_search', { query, language });
+        pre.textContent = res.log || '(无结果)';
+      } catch (err) { pre.textContent = '搜索失败: ' + err.message; }
+    });
+  });
+  document.getElementById('btn-aspire-tpl-sources')?.addEventListener('click', (e) => {
+    withBusy(e.currentTarget, '读取中...', async () => {
+      try {
+        const res = await apiCall('aspire_template_sources');
+        openLogModal('Aspire 17 已注册模板源 (aspire template source list)', res.log || '');
+      } catch (err) { showAlert('读取模板源失败: ' + err.message, 'error'); }
+    });
+  });
+
   // Aspire 17 Add Integration Modal (aspire add)
   let activeAspireAddProj = null;
   function openAspireAddModal(proj) {
@@ -2700,6 +2732,7 @@ server {
                   ${allHub.length > 1 ? `<button type="button" class="aspire-btn aspire-btn-sm btn-hub-refs">依赖${refNames.length > 0 ? ` (${refNames.length})` : ''}</button>` : ''}
                   ${isDockerfile && p.dockerfile ? `<button type="button" class="aspire-btn aspire-btn-sm btn-inspect-file" data-kind="dockerfile">Dockerfile</button>` : ''}
                   ${!isDockerHub && !p.dockerfile && p.path ? `<button type="button" class="aspire-btn aspire-btn-sm btn-gen-dockerfile" title="自动生成多阶段构建 Dockerfile">生成 Dockerfile</button>` : ''}
+                  ${!isDockerHub && p.path ? `<button type="button" class="aspire-btn aspire-btn-sm btn-aspire-init" title="运行 aspire init 将该项目初始化为独立 Aspire 17 AppHost">转为 Aspire 17</button>` : ''}
                   ${canSwitchToDocker ? `<button type="button" class="aspire-btn aspire-btn-sm btn-switch-rt" data-rt="docker">改用 Dockerfile</button>` : ''}
                   ${canSwitchToNative ? `<button type="button" class="aspire-btn aspire-btn-sm btn-switch-rt" data-rt="native">改用原生</button>` : ''}
                   ${canSwitchToCompose ? `<button type="button" class="aspire-btn aspire-btn-sm btn-switch-rt" data-rt="compose">改用 Compose</button>` : ''}
@@ -2888,6 +2921,22 @@ server {
             }
           })
         );
+        bind('.btn-aspire-init', async (_, btn) => {
+          const defaultLang = proj.project_type === 'go' ? 'go' : (proj.project_type === 'node' ? 'typescript' : (proj.project_type === 'python' ? 'python' : 'csharp'));
+          if (!(await showConfirmModal('初始化为独立 Aspire 17 解决方案', `确认在「${proj.name}」目录中运行 aspire init --language ${defaultLang} 吗？初始化完成后将自动重新探测并转为二类独立 Aspire 项目。`, '确认初始化'))) return;
+          await withBusy(btn, '初始化中...', async () => {
+            try {
+              await runAsyncTask('aspire_init', { id, language: defaultLang }, `aspire init (${defaultLang}) — ${proj.name}`, async () => {
+                await apiCall('redetect_project', { id });
+                showAlert(`「${proj.name}」已初始化为 Aspire 17 解决方案！`, 'success');
+                loadProjects();
+                loadHubStatus();
+              });
+            } catch (e) {
+              showAlert('aspire init 失败: ' + e.message, 'error');
+            }
+          });
+        });
         bind('.btn-notes', () => openNotesModal(proj));
         bind('.btn-branch', () => openBranchModal(proj));
         bind('.btn-git-log', () => openGitLogModal(proj));
