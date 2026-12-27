@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.27.30">
+<!ENTITY version     "2026.12.27.31">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "a2bfc8e9a18358838bb3659f15bb8eec">
+<!ENTITY pkgMD5      "3b79df5a22ada50f6214e8d3e33e7d59">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,8 @@
         icon="code">
 
 <CHANGES>
+###2026.12.27.31
+- Decluttered project cards by organizing secondary management actions into a clean "更多 ▾" popover dropdown menu, keeping high-frequency controls immediately accessible.
 ###2026.12.27.30
 - UI &amp; copy refinement: grouped Hub action toolbar into clear Core / Config / Observability pill groups with helpful tooltips, added actionable click hints on KPI strip cards, streamlined tab titles, unified "属性/标签" button copy, and polished modal entrance animation, badge alignment, and dark scrollbars.
 ###2026.12.27.29

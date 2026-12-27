@@ -319,6 +319,13 @@
     document.getElementById('aspire-modal').style.display = 'none';
   });
 
+  // Close open card "More" menus when clicking outside
+  document.addEventListener('click', (e) => {
+    document.querySelectorAll('.aspire-more-menu[open]').forEach((det) => {
+      if (!det.contains(e.target)) det.open = false;
+    });
+  });
+
   // Global UX: Escape closes modals; '/' focuses search; 'r' refreshes
   document.addEventListener('keydown', (e) => {
     const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
@@ -2727,24 +2734,30 @@ server {
                 </div>
                 <div class="aspire-project-actions">
                   ${isDockerHub ? `<button type="button" class="aspire-btn aspire-btn-sm btn-docker-cfg">容器配置</button>` : `<button type="button" class="aspire-btn aspire-btn-sm btn-hub-cmd">启动/健康</button>`}
-                  ${isDockerImg ? `<button type="button" class="aspire-btn aspire-btn-sm btn-image-meta">镜像详情</button>` : ''}
-                  ${isDockerHub && p.hub_resource_name ? `<button type="button" class="aspire-btn aspire-btn-sm btn-container-inspect">容器状态</button><button type="button" class="aspire-btn aspire-btn-sm btn-docker-shell" title="复制 docker exec 进入容器命令">终端命令</button>` : ''}
                   ${allHub.length > 1 ? `<button type="button" class="aspire-btn aspire-btn-sm btn-hub-refs">依赖${refNames.length > 0 ? ` (${refNames.length})` : ''}</button>` : ''}
-                  ${isDockerfile && p.dockerfile ? `<button type="button" class="aspire-btn aspire-btn-sm btn-inspect-file" data-kind="dockerfile">Dockerfile</button>` : ''}
-                  ${!isDockerHub && !p.dockerfile && p.path ? `<button type="button" class="aspire-btn aspire-btn-sm btn-gen-dockerfile" title="自动生成多阶段构建 Dockerfile">生成 Dockerfile</button>` : ''}
-                  ${!isDockerHub && p.path ? `<button type="button" class="aspire-btn aspire-btn-sm btn-aspire-init" title="运行 aspire init 将该项目初始化为独立 Aspire 17 AppHost">转为 Aspire 17</button>` : ''}
-                  ${canSwitchToDocker ? `<button type="button" class="aspire-btn aspire-btn-sm btn-switch-rt" data-rt="docker">改用 Dockerfile</button>` : ''}
-                  ${canSwitchToNative ? `<button type="button" class="aspire-btn aspire-btn-sm btn-switch-rt" data-rt="native">改用原生</button>` : ''}
-                  ${canSwitchToCompose ? `<button type="button" class="aspire-btn aspire-btn-sm btn-switch-rt" data-rt="compose">改用 Compose</button>` : ''}
-                  ${p.git_branch ? `<button type="button" class="aspire-btn aspire-btn-sm btn-branch">分支</button><button type="button" class="aspire-btn aspire-btn-sm btn-git-log">历史</button><button type="button" class="aspire-btn aspire-btn-sm btn-git-check" title="检查远端是否有新提交">查更新</button>` : ''}
                   <button type="button" class="aspire-btn aspire-btn-sm btn-env">环境变量${envCount > 0 ? ` (${envCount})` : ''}</button>
-                  <button type="button" class="aspire-btn aspire-btn-sm btn-toggle-explicit">${p.explicit_start ? '改为自启' : '按需启动'}</button>
-                  ${!isDockerHub ? `<button type="button" class="aspire-btn aspire-btn-sm btn-toggle-proxy">${p.disable_proxy ? '直绑' : '代理'}</button>` : ''}
-                  ${p.path ? `<button type="button" class="aspire-btn aspire-btn-sm btn-redetect" title="重新扫描目录结构">重检</button>` : ''}
-                  <button type="button" class="aspire-btn aspire-btn-sm btn-duplicate" title="复制一份配置并自动分配新端口与独立数据目录">克隆实例</button>
-                  <button type="button" class="aspire-btn aspire-btn-sm btn-data-backup" title="打包备份 APP_DATA_DIR 持久化数据">数据备份</button>
-                  <button type="button" class="aspire-btn aspire-btn-sm btn-notes">属性/标签</button>
-                  <button type="button" class="aspire-btn aspire-btn-sm aspire-btn-danger btn-delete">移除</button>
+                  ${p.git_branch ? `<button type="button" class="aspire-btn aspire-btn-sm btn-branch">分支</button>` : ''}
+                  <details class="aspire-more-menu">
+                    <summary>更多 ▾</summary>
+                    <div class="aspire-more-panel">
+                      ${isDockerImg ? `<button type="button" class="aspire-btn aspire-btn-sm btn-image-meta">镜像详情</button>` : ''}
+                      ${isDockerHub && p.hub_resource_name ? `<button type="button" class="aspire-btn aspire-btn-sm btn-container-inspect">容器状态</button><button type="button" class="aspire-btn aspire-btn-sm btn-docker-shell">复制终端命令</button>` : ''}
+                      ${isDockerfile && p.dockerfile ? `<button type="button" class="aspire-btn aspire-btn-sm btn-inspect-file" data-kind="dockerfile">编辑 Dockerfile</button>` : ''}
+                      ${!isDockerHub && !p.dockerfile && p.path ? `<button type="button" class="aspire-btn aspire-btn-sm btn-gen-dockerfile">生成 Dockerfile</button>` : ''}
+                      ${!isDockerHub && p.path ? `<button type="button" class="aspire-btn aspire-btn-sm btn-aspire-init">转为 Aspire 17</button>` : ''}
+                      ${canSwitchToDocker ? `<button type="button" class="aspire-btn aspire-btn-sm btn-switch-rt" data-rt="docker">改用 Dockerfile</button>` : ''}
+                      ${canSwitchToNative ? `<button type="button" class="aspire-btn aspire-btn-sm btn-switch-rt" data-rt="native">改用原生运行</button>` : ''}
+                      ${canSwitchToCompose ? `<button type="button" class="aspire-btn aspire-btn-sm btn-switch-rt" data-rt="compose">改用 Compose</button>` : ''}
+                      ${p.git_branch ? `<button type="button" class="aspire-btn aspire-btn-sm btn-git-log">Git 提交历史</button><button type="button" class="aspire-btn aspire-btn-sm btn-git-check">检查远端更新</button>` : ''}
+                      <button type="button" class="aspire-btn aspire-btn-sm btn-toggle-explicit">${p.explicit_start ? '改为随 Hub 自启' : '设为按需启动'}</button>
+                      ${!isDockerHub ? `<button type="button" class="aspire-btn aspire-btn-sm btn-toggle-proxy">${p.disable_proxy ? '切换为代理模式' : '切换为直绑模式'}</button>` : ''}
+                      ${p.path ? `<button type="button" class="aspire-btn aspire-btn-sm btn-redetect">重新探测目录</button>` : ''}
+                      <button type="button" class="aspire-btn aspire-btn-sm btn-duplicate">克隆实例配置</button>
+                      <button type="button" class="aspire-btn aspire-btn-sm btn-data-backup">数据目录备份</button>
+                      <button type="button" class="aspire-btn aspire-btn-sm btn-notes">属性 / 标签 / 备注</button>
+                      <button type="button" class="aspire-btn aspire-btn-sm aspire-btn-danger btn-delete">移除项目</button>
+                    </div>
+                  </details>
                 </div>
               </div>
             </div>
@@ -2819,17 +2832,23 @@ server {
                   <button type="button" class="aspire-btn btn-logs">日志</button>
                 </div>
                 <div class="aspire-project-actions">
-                  ${isCompose && p.compose_file ? `<button type="button" class="aspire-btn aspire-btn-sm btn-inspect-file" data-kind="compose">编辑 Compose</button><button type="button" class="aspire-btn aspire-btn-sm btn-inspect-file" data-kind="dotenv">编辑 .env</button><button type="button" class="aspire-btn aspire-btn-sm btn-compose-pull" title="不中断当前服务，预先拉取最新镜像">预拉镜像</button>` : ''}
-                  ${isCompose ? `<button type="button" class="aspire-btn aspire-btn-sm btn-compose-shell" title="复制 docker compose 终端管理命令">终端命令</button>` : ''}
-                  ${isCompose && p.dockerfile ? `<button type="button" class="aspire-btn aspire-btn-sm btn-switch-rt" data-rt="docker">改用 Dockerfile</button>` : ''}
-                  ${p.git_branch ? `<button type="button" class="aspire-btn aspire-btn-sm btn-branch">分支</button><button type="button" class="aspire-btn aspire-btn-sm btn-git-log">历史</button><button type="button" class="aspire-btn aspire-btn-sm btn-git-check" title="检查远端是否有新提交">查更新</button>` : ''}
+                  ${isCompose && p.compose_file ? `<button type="button" class="aspire-btn aspire-btn-sm btn-inspect-file" data-kind="compose">编辑 Compose</button><button type="button" class="aspire-btn aspire-btn-sm btn-inspect-file" data-kind="dotenv">编辑 .env</button>` : ''}
+                  ${!isCompose ? `<button type="button" class="aspire-btn aspire-btn-sm btn-edit-key">端口/密钥</button>` : ''}
                   <button type="button" class="aspire-btn aspire-btn-sm btn-env">环境变量${envCount > 0 ? ` (${envCount})` : ''}</button>
-                  ${!isCompose ? `<button type="button" class="aspire-btn aspire-btn-sm btn-edit-key">端口/密钥</button><button type="button" class="aspire-btn aspire-btn-sm btn-aspire-secrets">机密</button><button type="button" class="aspire-btn aspire-btn-sm btn-aspire-add" title="运行 aspire add 安装 Aspire 17 托管集成">添加集成</button><button type="button" class="aspire-btn aspire-btn-sm btn-aspire-update" title="运行 aspire update 升级项目中的 Aspire 包">升级 Aspire 包</button><button type="button" class="aspire-btn aspire-btn-sm btn-aspire-publish" title="运行 aspire publish 导出部署工件">发布工件</button>` : ''}
                   <button type="button" class="aspire-btn aspire-btn-sm btn-toggle-autostart">${p.auto_start ? '自启: 开' : '自启: 关'}</button>
-                  ${p.path ? `<button type="button" class="aspire-btn aspire-btn-sm btn-redetect" title="重新扫描目录结构">重检</button>` : ''}
-                  <button type="button" class="aspire-btn aspire-btn-sm btn-data-backup" title="打包备份 APP_DATA_DIR 持久化数据">数据备份</button>
-                  <button type="button" class="aspire-btn aspire-btn-sm btn-notes">属性/标签</button>
-                  <button type="button" class="aspire-btn aspire-btn-sm aspire-btn-danger btn-delete">移除</button>
+                  <details class="aspire-more-menu">
+                    <summary>更多 ▾</summary>
+                    <div class="aspire-more-panel">
+                      ${isCompose && p.compose_file ? `<button type="button" class="aspire-btn aspire-btn-sm btn-compose-pull">预拉最新镜像</button><button type="button" class="aspire-btn aspire-btn-sm btn-compose-shell">复制 Compose 命令</button>` : ''}
+                      ${isCompose && p.dockerfile ? `<button type="button" class="aspire-btn aspire-btn-sm btn-switch-rt" data-rt="docker">改用 Dockerfile</button>` : ''}
+                      ${!isCompose ? `<button type="button" class="aspire-btn aspire-btn-sm btn-aspire-secrets">Aspire 17 机密</button><button type="button" class="aspire-btn aspire-btn-sm btn-aspire-add">添加托管集成</button><button type="button" class="aspire-btn aspire-btn-sm btn-aspire-update">升级 Aspire 包</button><button type="button" class="aspire-btn aspire-btn-sm btn-aspire-publish">发布部署工件</button>` : ''}
+                      ${p.git_branch ? `<button type="button" class="aspire-btn aspire-btn-sm btn-branch">切换 Git 分支</button><button type="button" class="aspire-btn aspire-btn-sm btn-git-log">Git 提交历史</button><button type="button" class="aspire-btn aspire-btn-sm btn-git-check">检查远端更新</button>` : ''}
+                      ${p.path ? `<button type="button" class="aspire-btn aspire-btn-sm btn-redetect">重新探测目录</button>` : ''}
+                      <button type="button" class="aspire-btn aspire-btn-sm btn-data-backup">数据目录备份</button>
+                      <button type="button" class="aspire-btn aspire-btn-sm btn-notes">属性 / 标签 / 备注</button>
+                      <button type="button" class="aspire-btn aspire-btn-sm aspire-btn-danger btn-delete">移除项目</button>
+                    </div>
+                  </details>
                 </div>
               </div>
             </div>
@@ -2846,7 +2865,11 @@ server {
 
         const bind = (sel, fn) => {
           const el = item.querySelector(sel);
-          if (el) el.addEventListener('click', (ev) => fn(ev, el));
+          if (el) el.addEventListener('click', (ev) => {
+            const menu = el.closest('.aspire-more-menu');
+            if (menu) menu.open = false;
+            fn(ev, el);
+          });
         };
 
         const runResCmd = (cmd, label, btn) =>
