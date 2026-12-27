@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.27.24">
+<!ENTITY version     "2026.12.27.25">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "544ee1e12d533e250fc1df03bbe4d006">
+<!ENTITY pkgMD5      "e46a120e52a1d2b470be89a29e662d02">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,9 @@
         icon="code">
 
 <CHANGES>
+###2026.12.27.25
+- Milestone release consolidating 10 rounds of enhancements (snapshot restore, Hub health badges, batch Git pull-rebuild, Compose .env editor &amp; pre-pull, compact view &amp; sorting, safe rename, local Docker image manager, global shared env library, Dashboard low-disk warnings, and redacted diagnostics bundle).
+- Full automated DOM/API/JS/Bash consistency audit passed with zero mismatches and README fully synchronized.
 ###2026.12.27.24
 - Added one-click redacted Diagnostics Bundle downloader in About tab (redacted config, toolchain status, project summary, Hub log tail, and watchdog log tail).
 ###2026.12.27.23
