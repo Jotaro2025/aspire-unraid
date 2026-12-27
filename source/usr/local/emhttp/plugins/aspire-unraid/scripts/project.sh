@@ -1417,17 +1417,26 @@ cmd_restore_data() {
 cmd_backup_data() {
     local safe_name="${1:-app}"
     local data_dir="${2:-}"
+    local raw_label="${3:-}"
     if [[ "${data_dir}" != /mnt/* ]] || [ ! -d "${data_dir}" ]; then
         echo '{"ok":false,"error":"数据目录不存在或不在 /mnt/ 下。"}'
         exit 1
     fi
     safe_name="$(printf '%s' "${safe_name}" | sed -E 's/[^a-zA-Z0-9._-]+/_/g')"
     [ -z "${safe_name}" ] && safe_name="app"
+    local safe_label=""
+    if [ -n "${raw_label}" ]; then
+        safe_label="$(printf '%s' "${raw_label}" | sed -E 's/[^a-zA-Z0-9_-]+/_/g' | cut -c1-32)"
+    fi
     local backup_dir="${APPDATA_DIR}/backups"
     mkdir -p "${backup_dir}" 2>/dev/null || true
     local ts fname dest
     ts="$(date +%Y%m%d-%H%M%S)"
-    fname="${safe_name}-${ts}.tar.gz"
+    if [ -n "${safe_label}" ]; then
+        fname="${safe_name}-${ts}-${safe_label}.tar.gz"
+    else
+        fname="${safe_name}-${ts}.tar.gz"
+    fi
     dest="${backup_dir}/${fname}"
     if tar -czf "${dest}" -C "$(dirname "${data_dir}")" "$(basename "${data_dir}")" 2>/dev/null; then
         local sz

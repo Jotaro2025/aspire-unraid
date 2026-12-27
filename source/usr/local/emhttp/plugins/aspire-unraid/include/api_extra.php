@@ -936,7 +936,8 @@ function aspire_handle_extra_action(string $action, array $input, array $cfg, st
             $safeName = preg_replace('/[^a-zA-Z0-9._-]+/', '_', (string)($target['name'] ?? 'app')) ?: 'app';
             if ($action === 'backup_project_data') {
                 $dataDir = aspire_project_data_dir($target, $cfg);
-                $res = aspire_run_script('project.sh', ['backup-data', $safeName, $dataDir]);
+                $label = trim((string)($input['label'] ?? ''));
+                $res = aspire_run_script('project.sh', ['backup-data', $safeName, $dataDir, $label]);
                 json_response($res, !empty($res['ok']) ? 200 : 500);
             }
             if ($action === 'restore_project_data') {

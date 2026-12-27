@@ -1957,6 +1957,14 @@
       const res = await apiCall('list_project_backups', { id: activeBackupProj.id });
       document.getElementById('backup-modal-dir').textContent = '备份位置: ' + (res.backup_dir || '');
       const items = res.backups || [];
+      const sumEl = document.getElementById('backup-modal-summary');
+      if (sumEl) {
+        const totalBytes = items.reduce((acc, b) => acc + parseHumanBytes(b.size), 0);
+        const totalStr = totalBytes >= 1073741824
+          ? `${(totalBytes / 1073741824).toFixed(2)} GB`
+          : (totalBytes >= 1048576 ? `${(totalBytes / 1048576).toFixed(1)} MB` : `${Math.round(totalBytes / 1024)} KB`);
+        sumEl.textContent = items.length ? `共 ${items.length} 份历史快照 · 合计占用约 ${totalStr}` : '';
+      }
       if (items.length === 0) {
         listEl.innerHTML = '<div class="aspire-empty">暂无该项目的历史数据备份。点击右上角「立即打包备份」创建快照。</div>';
         return;
@@ -2022,9 +2030,12 @@
   });
   document.getElementById('btn-create-data-backup').addEventListener('click', (e) => {
     if (!activeBackupProj) return;
+    const labelEl = document.getElementById('backup-label-input');
+    const label = (labelEl ? labelEl.value : '').trim();
     withBusy(e.currentTarget, '打包中...', async () => {
       try {
-        const res = await apiCall('backup_project_data', { id: activeBackupProj.id });
+        const res = await apiCall('backup_project_data', { id: activeBackupProj.id, label });
+        if (labelEl) labelEl.value = '';
         showAlert(`数据备份成功：${res.file} (${res.size})`, 'success');
         loadProjectBackups();
       } catch (err) {

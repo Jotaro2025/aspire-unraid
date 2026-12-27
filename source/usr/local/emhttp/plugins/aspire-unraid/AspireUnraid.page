@@ -1438,11 +1438,13 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
         <h4 id="backup-modal-title">项目数据目录备份 (APP_DATA_DIR)</h4>
         <button type="button" class="aspire-btn aspire-btn-sm" id="btn-close-backup-modal">关闭</button>
       </div>
-      <div style="padding:14px 16px;display:flex;flex-direction:column;gap:12px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-          <span id="backup-modal-dir" class="aspire-muted" style="font-family:monospace;"></span>
+      <div style="padding:14px 16px;display:flex;flex-direction:column;gap:10px;">
+        <div id="backup-modal-dir" class="aspire-muted" style="font-family:monospace;"></div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <input type="text" id="backup-label-input" placeholder="可选快照标签（如 before-upgrade / v1）" style="flex:1;min-width:180px;">
           <button type="button" class="aspire-btn aspire-btn-primary" id="btn-create-data-backup">立即打包备份 (.tar.gz)</button>
         </div>
+        <div id="backup-modal-summary" class="aspire-muted" style="font-size:12px;"></div>
         <div id="backup-modal-list" class="aspire-sdk-list" style="max-height:340px;overflow:auto;"></div>
       </div>
     </div>
