@@ -2743,7 +2743,7 @@ server {
                   ${p.path ? `<button type="button" class="aspire-btn aspire-btn-sm btn-redetect" title="重新扫描目录结构">重检</button>` : ''}
                   <button type="button" class="aspire-btn aspire-btn-sm btn-duplicate" title="复制一份配置并自动分配新端口与独立数据目录">克隆实例</button>
                   <button type="button" class="aspire-btn aspire-btn-sm btn-data-backup" title="打包备份 APP_DATA_DIR 持久化数据">数据备份</button>
-                  <button type="button" class="aspire-btn aspire-btn-sm btn-notes">备注</button>
+                  <button type="button" class="aspire-btn aspire-btn-sm btn-notes">属性/标签</button>
                   <button type="button" class="aspire-btn aspire-btn-sm aspire-btn-danger btn-delete">移除</button>
                 </div>
               </div>
@@ -2828,7 +2828,7 @@ server {
                   <button type="button" class="aspire-btn aspire-btn-sm btn-toggle-autostart">${p.auto_start ? '自启: 开' : '自启: 关'}</button>
                   ${p.path ? `<button type="button" class="aspire-btn aspire-btn-sm btn-redetect" title="重新扫描目录结构">重检</button>` : ''}
                   <button type="button" class="aspire-btn aspire-btn-sm btn-data-backup" title="打包备份 APP_DATA_DIR 持久化数据">数据备份</button>
-                  <button type="button" class="aspire-btn aspire-btn-sm btn-notes">备注</button>
+                  <button type="button" class="aspire-btn aspire-btn-sm btn-notes">属性/标签</button>
                   <button type="button" class="aspire-btn aspire-btn-sm aspire-btn-danger btn-delete">移除</button>
                 </div>
               </div>

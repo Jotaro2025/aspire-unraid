@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.27.29">
+<!ENTITY version     "2026.12.27.30">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "f5938697fb672c02748ca317cc967d78">
+<!ENTITY pkgMD5      "a2bfc8e9a18358838bb3659f15bb8eec">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,8 @@
         icon="code">
 
 <CHANGES>
+###2026.12.27.30
+- UI &amp; copy refinement: grouped Hub action toolbar into clear Core / Config / Observability pill groups with helpful tooltips, added actionable click hints on KPI strip cards, streamlined tab titles, unified "属性/标签" button copy, and polished modal entrance animation, badge alignment, and dark scrollbars.
 ###2026.12.27.29
 - Added one-click `aspire init` upgrade on Hub native projects (auto-selects C# / Go / TypeScript / Python and re-detects into a standalone Aspire 17 AppHost).
 - Added Aspire 17 built-in API docs search modal (`aspire docs api search` for C# / Go / TypeScript / Python) and Template Sources viewer (`aspire template source list`) in Toolchain tab.
