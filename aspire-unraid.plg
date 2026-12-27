@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.28.17">
+<!ENTITY version     "2026.12.28.18">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "613216553e9eaf9ceb68a2b4c3a86511">
+<!ENTITY pkgMD5      "2c406861c52b92acd9b37b6643bbf3f2">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,8 @@
         icon="code">
 
 <CHANGES>
+###2026.12.28.18
+- Added duplicate key detection and red border highlighting before saving in the Environment Variables Editor modal to prevent silent overwrites.
 ###2026.12.28.17
 - Added live line/character counter and `Ctrl+S` / `Cmd+S` quick-save shortcut inside the Project File Editor modal.
 ###2026.12.28.16

@@ -831,11 +831,26 @@
   document.getElementById('btn-save-env').addEventListener('click', async () => {
     if (!editingEnvProjectId) return;
     const envObj = {};
+    const seen = new Set();
+    const dups = new Set();
     document.querySelectorAll('#env-rows > div').forEach((row) => {
-      const k = row.querySelector('.env-key').value.trim();
+      const kInp = row.querySelector('.env-key');
+      const k = kInp.value.trim();
       const v = row.querySelector('.env-val').value;
-      if (k) envObj[k] = v;
+      kInp.style.borderColor = '';
+      if (k) {
+        if (seen.has(k)) {
+          dups.add(k);
+          kInp.style.borderColor = '#ef4444';
+        }
+        seen.add(k);
+        envObj[k] = v;
+      }
     });
+    if (dups.size > 0) {
+      showAlert(`检测到重复的环境变量键名：${Array.from(dups).join(', ')}，请删除或合并重复项后再保存`, 'error');
+      return;
+    }
     try {
       if (editingEnvProjectId === '__GLOBAL__') {
         const res = await apiCall('save_global_env', { env_json: JSON.stringify(envObj) });
