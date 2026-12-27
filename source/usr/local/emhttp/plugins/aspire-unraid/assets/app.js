@@ -2839,6 +2839,17 @@ http:
     });
   });
 
+  document.getElementById('btn-reset-project-filters')?.addEventListener('click', () => {
+    activeProjectFilter = 'all';
+    activeTagFilter = '';
+    const s = document.getElementById('projects-search');
+    if (s) s.value = '';
+    document.querySelectorAll('#projects-filter-pills button[data-filter]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.filter === 'all');
+    });
+    renderProjects(cachedProjects);
+  });
+
   document.getElementById('btn-hub-inspect').addEventListener('click', async () => {
     try {
       const res = await apiCall('hub_inspect');
@@ -3157,6 +3168,10 @@ http:
     }
 
     const q = (document.getElementById('projects-search')?.value || '').trim().toLowerCase();
+    const resetFilterBtn = document.getElementById('btn-reset-project-filters');
+    if (resetFilterBtn) {
+      resetFilterBtn.style.display = (activeProjectFilter !== 'all' || activeTagFilter !== '' || q !== '') ? 'inline-flex' : 'none';
+    }
     const list = allList.filter((p) => {
       if (activeTagFilter && !(p.tags || []).includes(activeTagFilter)) return false;
       if (activeProjectFilter === 'docker') {

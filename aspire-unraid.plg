@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.28.6">
+<!ENTITY version     "2026.12.28.7">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "c18c66903e904d314c1276aedca3ccd6">
+<!ENTITY pkgMD5      "cdebf1390f0a6685f18ccb14273213b1">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,8 @@
         icon="code">
 
 <CHANGES>
+###2026.12.28.7
+- Added contextual "重置筛选" button in the Projects filter bar that appears whenever any pill, tag, or search filter is active to clear all filters in one click.
 ###2026.12.28.6
 - Fixed Regex and Invert checkboxes in Log Viewer to invoke `applyModalLogFilter(false)` properly, and persisted Log Viewer line-wrap, regex mode, and default line-count preferences in `localStorage`.
 ###2026.12.28.5

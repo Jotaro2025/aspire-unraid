@@ -132,6 +132,7 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
             <button type="button" class="aspire-btn aspire-btn-sm" data-filter="stopped">已停/异常</button>
           </div>
           <input type="text" id="projects-search" class="aspire-search-input" placeholder="筛选名称 / 端口 / 标签 / 备注 (按 / 聚焦)">
+          <button type="button" class="aspire-btn aspire-btn-sm" id="btn-reset-project-filters" style="display:none;" title="一键清空筛选胶囊、标签与搜索关键字">重置筛选</button>
           <select id="projects-sort" class="aspire-select-compact">
             <option value="default">排序: 置顶优先</option>
             <option value="name">排序: 名称 A-Z</option>
