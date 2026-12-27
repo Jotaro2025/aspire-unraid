@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.28.1">
+<!ENTITY version     "2026.12.28.2">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "19c7dba31c7fdb20234e640c7a121521">
+<!ENTITY pkgMD5      "bcf4db0bd4fba5d34a206a7aaeebdf7a">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,8 @@
         icon="code">
 
 <CHANGES>
+###2026.12.28.2
+- Added Traefik Dynamic Provider YAML snippet and one-click `.txt` config download to the Reverse Proxy Snippet Generator modal (Nginx / Caddy / Traefik).
 ###2026.12.28.1
 - Added optional custom snapshot label input (`#backup-label-input`, e.g. `before-upgrade`) and total backup count/size summary in the Project Data Backup modal.
 ###2026.12.27.86

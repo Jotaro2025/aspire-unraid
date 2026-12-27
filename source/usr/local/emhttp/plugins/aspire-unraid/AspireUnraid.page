@@ -1409,7 +1409,7 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
   <div id="aspire-proxy-snippet-modal" class="aspire-modal" style="display:none;">
     <div class="aspire-modal-content" style="width:min(740px,96vw);">
       <div class="aspire-modal-header">
-        <h4 id="proxy-snippet-title">反向代理配置片段 (Nginx / Caddy)</h4>
+        <h4 id="proxy-snippet-title">反向代理配置片段 (Nginx / Caddy / Traefik)</h4>
         <button type="button" class="aspire-btn aspire-btn-sm" id="btn-close-proxy-snippet">关闭</button>
       </div>
       <div style="padding:14px 16px;display:flex;flex-direction:column;gap:10px;">
@@ -1425,6 +1425,7 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
         </div>
         <pre id="proxy-snippet-body" class="aspire-log-pre" style="max-height:360px;"></pre>
         <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-download-proxy-snippet">下载配置 (.txt)</button>
           <button type="button" class="aspire-btn aspire-btn-primary" id="btn-copy-proxy-snippet">复制配置片段</button>
         </div>
       </div>

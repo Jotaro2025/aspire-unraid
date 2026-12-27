@@ -2071,7 +2071,19 @@ server {
         proxy_buffering off;
         proxy_read_timeout 3600s;
     }
-}`;
+}
+
+# ==================== Traefik Dynamic Provider (YAML) ====================
+http:
+  routers:
+    ${domain.replace(/[^a-zA-Z0-9-]+/g, '-')}:
+      rule: "Host(\`${domain}\`)"
+      service: "${domain.replace(/[^a-zA-Z0-9-]+/g, '-')}-svc"
+  services:
+    ${domain.replace(/[^a-zA-Z0-9-]+/g, '-')}-svc:
+      loadBalancer:
+        servers:
+          - url: "${upstream}"`;
     document.getElementById('proxy-snippet-body').textContent = text;
   }
   function openProxySnippetModal(projName, upstreamUrl) {
@@ -2085,6 +2097,17 @@ server {
   document.getElementById('proxy-snippet-domain').addEventListener('input', renderProxySnippet);
   document.getElementById('btn-close-proxy-snippet').addEventListener('click', () => {
     document.getElementById('aspire-proxy-snippet-modal').style.display = 'none';
+  });
+  document.getElementById('btn-download-proxy-snippet')?.addEventListener('click', () => {
+    const content = document.getElementById('proxy-snippet-body')?.textContent || '';
+    const domain = (document.getElementById('proxy-snippet-domain')?.value || 'reverse-proxy').trim().replace(/[^a-zA-Z0-9._-]+/g, '_');
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${domain}-reverse-proxy.txt`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    showAlert('已下载反向代理配置文件', 'success');
   });
   document.getElementById('btn-copy-proxy-snippet').addEventListener('click', async () => {
     try {
