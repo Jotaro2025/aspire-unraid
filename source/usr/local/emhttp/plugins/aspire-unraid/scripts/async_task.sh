@@ -39,6 +39,8 @@ cmd_start() {
     fi
 
     ensure_directories
+    # Auto-prune stale completed task artifacts older than 60 minutes in RAM tmpfs (/var/run)
+    find "${RUN_DIR}" -maxdepth 1 -type f -name 'task_*' -mmin +60 -delete 2>/dev/null || true
     local log_file="${RUN_DIR}/task_${task_id}.log"
     local out_file="${RUN_DIR}/task_${task_id}.out"
     local done_file="${RUN_DIR}/task_${task_id}.done"

@@ -335,6 +335,10 @@ cmd_clean_logs() {
             : > "${f}" 2>/dev/null && truncated=$((truncated + 1))
         done
     fi
+    # Also prune stale task artifacts and stats caches in /var/run tmpfs
+    if [ -d "${RUN_DIR}" ]; then
+        find "${RUN_DIR}" -maxdepth 1 -type f \( -name 'task_*.done' -o -name 'task_*.out' -o -name 'task_*.log' -o -name 'task_*.live' -o -name '*.cache.json' \) -mmin +5 -delete 2>/dev/null || true
+    fi
     local new_size
     new_size="$(du -sh "${LOGS_DIR}" 2>/dev/null | awk '{print $1}' || echo '0')"
     echo "{\"ok\":true,\"removed\":${removed},\"truncated\":${truncated},\"logs_size\":\"$(json_escape "${new_size}")\"}"
