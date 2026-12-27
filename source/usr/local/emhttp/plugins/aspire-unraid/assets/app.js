@@ -3361,8 +3361,13 @@ http:
 
     const allHub = allList.filter((p) => (p.mode || 'standalone') === 'hub');
     const allStandalone = allList.filter((p) => (p.mode || 'standalone') !== 'hub');
+    const hubRunCount = allHub.filter((p) => p.hub_state === 'Running').length;
+    const standaloneRunCount = allStandalone.filter((p) => !!p.running).length;
+    const unhealthyCount = allHub.filter((p) => (p.hub_health || '').toLowerCase() === 'unhealthy').length;
     const kpiProj = document.getElementById('kpi-projects');
-    if (kpiProj) kpiProj.textContent = `一类 ${allHub.length} · 二类 ${allStandalone.length}`;
+    if (kpiProj) {
+      kpiProj.textContent = `一类 ${hubRunCount}/${allHub.length} · 二类 ${standaloneRunCount}/${allStandalone.length}` + (unhealthyCount > 0 ? ` · ⚠ ${unhealthyCount} 异常` : '');
+    }
 
     const sortProjects = (arr) =>
       arr.slice().sort((a, b) => {
