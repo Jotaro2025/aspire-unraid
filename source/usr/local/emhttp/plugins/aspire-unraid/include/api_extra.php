@@ -370,6 +370,48 @@ function aspire_handle_extra_action(string $action, array $input, array $cfg, st
             json_response(['ok' => true, 'stopped' => $stopped]);
         }
 
+        case 'start_autostart_standalone': {
+            $onlyAuto = ($input['only_autostart'] ?? true) !== false;
+            $projects = aspire_load_projects();
+            $started = 0;
+            $skipped = 0;
+            $failed = [];
+            foreach ($projects as $p) {
+                if (($p['mode'] ?? 'standalone') === 'hub') continue;
+                if ($onlyAuto && empty($p['auto_start'])) continue;
+                $tType = $p['project_type'] ?? '';
+                if ($tType === 'docker-compose') {
+                    $st = aspire_run_script('project.sh', ['compose-status', $p['id'], $p['path'] ?? '', $p['compose_file'] ?? '']);
+                    if (!empty($st['running'])) { $skipped++; continue; }
+                    $dataDir = aspire_project_data_dir($p, $cfg);
+                    $r = aspire_run_script('project.sh', ['compose-start', $p['id'], $p['path'] ?? '', $p['compose_file'] ?? '', $dataDir, 'false']);
+                } else {
+                    $st = aspire_run_script('project.sh', ['status', $p['id'], $p['path'] ?? '']);
+                    if (!empty($st['running'])) { $skipped++; continue; }
+                    $token = !empty($p['fixed_token']) ? $p['fixed_token'] : $cfg['DEFAULT_DASHBOARD_TOKEN'];
+                    $port = (string)($p['dashboard_port'] ?? $cfg['DEFAULT_DASHBOARD_PORT_BASE']);
+                    $dataDir = aspire_project_data_dir($p, $cfg);
+                    $r = aspire_run_script('project.sh', [
+                        'start',
+                        $p['id'],
+                        $p['path'] ?? '',
+                        $p['apphost'] ?? '',
+                        $port,
+                        $token,
+                        $cfg['DASHBOARD_BIND_HOST'],
+                        $cfg['ALLOW_UNSECURED_TRANSPORT'],
+                        $dataDir,
+                    ]);
+                }
+                if (!empty($r['ok'])) {
+                    $started++;
+                } else {
+                    $failed[] = $p['name'] ?? $p['id'];
+                }
+            }
+            json_response(['ok' => true, 'started' => $started, 'skipped' => $skipped, 'failed' => $failed]);
+        }
+
         case 'get_env_example': {
             $id = (string)($input['id'] ?? '');
             $projects = aspire_load_projects();

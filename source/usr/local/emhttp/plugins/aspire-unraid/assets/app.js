@@ -2107,6 +2107,23 @@ server {
     });
   });
 
+  document.getElementById('btn-start-autostart-standalone').addEventListener('click', async (e) => {
+    if (!(await showConfirmModal('启动全部自启项目', '确认一键启动所有已标记「阵列自启」且当前未运行的二类独立项目吗？', '全部启动'))) return;
+    await withBusy(e.currentTarget, '启动中...', async () => {
+      try {
+        const res = await apiCall('start_autostart_standalone', { only_autostart: true });
+        const failed = Array.isArray(res.failed) ? res.failed : [];
+        let msg = `已启动 ${res.started || 0} 个自启独立项目`;
+        if (res.skipped) msg += `（跳过 ${res.skipped} 个已运行）`;
+        if (failed.length) msg += `；失败: ${failed.join(', ')}`;
+        showAlert(msg, failed.length ? 'error' : 'success');
+        loadProjects();
+      } catch (err) {
+        showAlert('批量启动失败: ' + err.message, 'error');
+      }
+    });
+  });
+
   document.getElementById('btn-stop-all-standalone').addEventListener('click', async (e) => {
     if (!(await showConfirmModal('停止全部独立项目', '确认停止所有正在运行的二类独立 Aspire 解决方案与 Docker Compose 栈吗？（不会影响一类统一 Hub）', '全部停止'))) return;
     await withBusy(e.currentTarget, '停止中...', async () => {

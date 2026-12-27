@@ -149,8 +149,9 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
           <h3>二类 · 独立聚合项目（自带 AppHost / Docker Compose）</h3>
           <span class="aspire-muted">包含 <code>*AppHost*.csproj</code> / <code>apphost.cs</code> 的完整 Aspire 解决方案，或 <code>docker-compose.yml</code> 多容器项目，各自独立启停管理。</span>
         </div>
-        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <span id="standalone-projects-summary" class="aspire-muted">加载中...</span>
+          <button type="button" class="aspire-btn aspire-btn-success aspire-btn-sm" id="btn-start-autostart-standalone" title="一键启动所有已标记「阵列自启」且当前未运行的二类独立项目">启动全部自启项</button>
           <button type="button" class="aspire-btn aspire-btn-danger aspire-btn-sm" id="btn-stop-all-standalone">停止全部独立项目</button>
         </div>
       </div>
