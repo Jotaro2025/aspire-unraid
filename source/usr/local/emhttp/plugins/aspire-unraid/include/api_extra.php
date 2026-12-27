@@ -838,6 +838,16 @@ function aspire_handle_extra_action(string $action, array $input, array $cfg, st
             json_response(['ok' => true, 'log' => $out ?: '(巡检日志为空)']);
         }
 
+        case 'autostart_logs': {
+            $logFile = rtrim($cfg['APPDATA_DIR'], '/') . '/logs/autostart.log';
+            $lines = min(400, max(20, (int)($input['lines'] ?? 150)));
+            if (!is_file($logFile)) {
+                json_response(['ok' => true, 'log' => '(尚无阵列开机自启日志，下次 Unraid 阵列启动时将自动记录)']);
+            }
+            $out = (string)@shell_exec('tail -n ' . (int)$lines . ' ' . escapeshellarg($logFile) . ' 2>/dev/null');
+            json_response(['ok' => true, 'log' => $out ?: '(开机自启日志为空)']);
+        }
+
         case 'backup_project_data':
         case 'restore_project_data':
         case 'list_project_backups':

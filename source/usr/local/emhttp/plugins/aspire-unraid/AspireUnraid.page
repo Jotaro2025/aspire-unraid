@@ -769,6 +769,7 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
             <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-copy-watchdog">复制路径</button>
             <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-run-watchdog">立即巡检</button>
             <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-watchdog-logs">巡检日志</button>
+            <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-autostart-logs">开机自启日志</button>
           </div>
           <small class="aspire-hint">可在 Unraid User Scripts 中按 <code>*/5 * * * *</code> 定时执行；加 <code>--check-only</code> 参数可改为仅告警不自动拉起。</small>
         </div>

@@ -2039,6 +2039,17 @@ server {
       }
     });
   }
+  document.getElementById('btn-autostart-logs')?.addEventListener('click', async () => {
+    try {
+      const res = await apiCall('autostart_logs', { lines: 150 });
+      openLogModal('Unraid 阵列开机自启日志 (autostart.log)', res.log, async (n = 150) => {
+        const r = await apiCall('autostart_logs', { lines: n });
+        return r.log;
+      });
+    } catch (err) {
+      showAlert('读取开机自启日志失败: ' + err.message, 'error');
+    }
+  });
 
   // Clickable KPI Strip Quick Navigation
   document.getElementById('kpi-card-hub')?.addEventListener('click', () => {

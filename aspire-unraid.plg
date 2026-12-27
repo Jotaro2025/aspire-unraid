@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.27.68">
+<!ENTITY version     "2026.12.27.69">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "0a4b56b18688b8e59b9b4246c308c39b">
+<!ENTITY pkgMD5      "99c59ce2d18f4e9fc4cbb4c7dba1ac6d">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,8 @@
         icon="code">
 
 <CHANGES>
+###2026.12.27.69
+- Added persistent timestamped logging (`logs/autostart.log`) to the Unraid array boot auto-start hook (`autostart.php`), plus an `autostart_logs` API and "开机自启日志" viewer button in Global Settings.
 ###2026.12.27.68
 - Enhanced Project File Editor modal with `appsettings.json` editing and JSON syntax validation/formatting, plus a quick-switch dropdown in the editor header to jump seamlessly between `.env`, `appsettings.json`, `Dockerfile`, and `docker-compose.yml`.
 ###2026.12.27.67
