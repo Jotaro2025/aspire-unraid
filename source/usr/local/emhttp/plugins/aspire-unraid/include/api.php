@@ -773,6 +773,7 @@ switch ($action) {
             $p['custom_args'] = (string)($p['custom_args'] ?? '');
             $p['custom_workdir'] = (string)($p['custom_workdir'] ?? '');
             $p['notes'] = (string)($p['notes'] ?? '');
+            $p['tags'] = isset($p['tags']) && is_array($p['tags']) ? array_values($p['tags']) : [];
             $p['pinned'] = !empty($p['pinned']);
             $p['hub_references'] = isset($p['hub_references']) && is_array($p['hub_references']) ? array_values($p['hub_references']) : [];
             $p['hub_wait_for'] = !array_key_exists('hub_wait_for', $p) || !empty($p['hub_wait_for']);
@@ -1376,6 +1377,18 @@ switch ($action) {
                 }
                 if (array_key_exists('notes', $input)) {
                     $p['notes'] = mb_substr(trim((string)$input['notes']), 0, 200, 'UTF-8');
+                }
+                if (array_key_exists('tags', $input)) {
+                    $rawTags = preg_split('/[,，;；]+/u', trim((string)$input['tags']));
+                    $cleanTags = [];
+                    foreach ($rawTags as $t) {
+                        $t = mb_substr(trim($t, " \t\r\n#"), 0, 20, 'UTF-8');
+                        if ($t !== '' && !in_array($t, $cleanTags, true)) {
+                            $cleanTags[] = $t;
+                            if (count($cleanTags) >= 6) break;
+                        }
+                    }
+                    $p['tags'] = $cleanTags;
                 }
                 if (isset($input['pinned'])) {
                     $p['pinned'] = ($input['pinned'] === true || $input['pinned'] === 'true' || $input['pinned'] === '1');

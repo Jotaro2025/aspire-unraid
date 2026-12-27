@@ -1475,14 +1475,27 @@ server {
     document.getElementById('btn-run-diagnostics')?.click();
   });
 
-  // Project Notes Modal
+  // Project Notes & Tags Modal
   let editingNotesProject = null;
   function openNotesModal(proj) {
     editingNotesProject = proj;
-    document.getElementById('notes-modal-title').textContent = `项目备注 — ${proj.name}`;
+    document.getElementById('notes-modal-title').textContent = `备注与标签 — ${proj.name}`;
     document.getElementById('notes-modal-text').value = proj.notes || '';
+    document.getElementById('notes-modal-tags').value = Array.isArray(proj.tags) ? proj.tags.join(', ') : '';
     document.getElementById('aspire-notes-modal').style.display = 'flex';
   }
+  document.querySelectorAll('.btn-tag-chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      const inp = document.getElementById('notes-modal-tags');
+      const tag = chip.dataset.tag || '';
+      if (!tag || !inp) return;
+      const cur = inp.value.split(/[,，;；]+/).map((s) => s.trim()).filter(Boolean);
+      if (!cur.includes(tag)) {
+        cur.push(tag);
+        inp.value = cur.join(', ');
+      }
+    });
+  });
   const closeNotesModal = () => { document.getElementById('aspire-notes-modal').style.display = 'none'; editingNotesProject = null; };
   document.getElementById('btn-close-notes-modal').addEventListener('click', closeNotesModal);
   document.getElementById('btn-cancel-notes').addEventListener('click', closeNotesModal);
@@ -1491,13 +1504,14 @@ server {
     if (!editingNotesProject) return;
     const proj = editingNotesProject;
     const notes = document.getElementById('notes-modal-text').value.trim();
+    const tags = document.getElementById('notes-modal-tags').value.trim();
     try {
-      await apiCall('update_project', { id: proj.id, notes });
+      await apiCall('update_project', { id: proj.id, notes, tags });
       closeNotesModal();
-      showAlert(`已更新「${proj.name}」的备注`, 'success');
+      showAlert(`已更新「${proj.name}」的备注与标签`, 'success');
       loadProjects();
     } catch (err) {
-      showAlert('保存备注失败: ' + err.message, 'error');
+      showAlert('保存失败: ' + err.message, 'error');
     }
   });
 
@@ -2062,8 +2076,9 @@ server {
     document.getElementById('new-docker-preset-env').value = '';
   });
 
-  // Live search & type filter pills for projects
+  // Live search, type filter pills & dynamic custom tag filter
   let activeProjectFilter = 'all';
+  let activeTagFilter = '';
   const searchInput = document.getElementById('projects-search');
   if (searchInput) {
     searchInput.addEventListener('input', () => renderProjects(cachedProjects));
@@ -2129,8 +2144,34 @@ server {
   }
 
   function renderProjects(allList) {
+    // Render dynamic custom tag filter bar
+    const tagBar = document.getElementById('projects-tag-bar');
+    if (tagBar) {
+      const tagSet = new Set();
+      allList.forEach((p) => (p.tags || []).forEach((t) => tagSet.add(t)));
+      const tagsArr = Array.from(tagSet);
+      if (activeTagFilter && !tagSet.has(activeTagFilter)) activeTagFilter = '';
+      if (tagsArr.length === 0) {
+        tagBar.style.display = 'none';
+        tagBar.innerHTML = '';
+      } else {
+        tagBar.style.display = 'flex';
+        tagBar.innerHTML =
+          `<span class="aspire-muted">标签筛选：</span>` +
+          `<button type="button" class="aspire-btn aspire-btn-sm ${activeTagFilter === '' ? 'aspire-btn-primary' : ''} btn-tag-filter" data-tag="">全部</button>` +
+          tagsArr.map((t) => `<button type="button" class="aspire-btn aspire-btn-sm ${activeTagFilter === t ? 'aspire-btn-primary' : ''} btn-tag-filter" data-tag="${escapeHtml(t)}">#${escapeHtml(t)}</button>`).join('');
+        tagBar.querySelectorAll('.btn-tag-filter').forEach((b) => {
+          b.addEventListener('click', () => {
+            activeTagFilter = b.dataset.tag || '';
+            renderProjects(cachedProjects);
+          });
+        });
+      }
+    }
+
     const q = (document.getElementById('projects-search')?.value || '').trim().toLowerCase();
     const list = allList.filter((p) => {
+      if (activeTagFilter && !(p.tags || []).includes(activeTagFilter)) return false;
       if (activeProjectFilter === 'docker') {
         if (!['docker-dockerfile', 'docker-image', 'docker-compose'].includes(p.project_type || '')) return false;
       } else if (activeProjectFilter === 'dotnet') {
@@ -2141,7 +2182,7 @@ server {
         if (!isRun) return false;
       }
       if (!q) return true;
-      return [p.name, p.notes, p.project_type, p.project_type_label, p.git_branch, p.path, p.docker_image, p.docker_tag].some((v) =>
+      return [p.name, p.notes, (p.tags || []).join(' '), p.project_type, p.project_type_label, p.git_branch, p.path, p.docker_image, p.docker_tag].some((v) =>
         String(v || '').toLowerCase().includes(q)
       );
     });
@@ -2206,6 +2247,7 @@ server {
                   ${p.project_type_label ? `<span class="aspire-badge ${isDockerHub ? 'docker' : 'stopped'}">${escapeHtml(p.project_type_label)}</span>` : ''}
                   <span class="aspire-badge ${stateBadgeClass}">${escapeHtml(stateLabel)}</span>
                   <span class="aspire-badge hub">${p.explicit_start ? '按需启动' : '随 Hub 自启'}</span>
+                  ${(p.tags || []).map((t) => `<span class="aspire-badge tag">#${escapeHtml(t)}</span>`).join('')}
                   ${isDockerHub && p.docker_persistent ? `<span class="aspire-badge running">常驻容器</span>` : ''}
                   <span class="aspire-muted project-docker-stat" style="${p.docker_stat ? '' : 'display:none;'}">${p.docker_stat ? '资源: ' + escapeHtml(p.docker_stat) : ''}</span>
                   ${p.hub_pid ? `<span class="aspire-muted">PID: ${p.hub_pid}</span>` : ''}
@@ -2295,6 +2337,7 @@ server {
                   <strong>${escapeHtml(p.name)}</strong>
                   ${p.project_type_label ? `<span class="aspire-badge ${isCompose ? 'docker' : 'stopped'}">${escapeHtml(p.project_type_label)}</span>` : ''}
                   <span class="aspire-badge ${badgeClass}">${badgeText}</span>
+                  ${(p.tags || []).map((t) => `<span class="aspire-badge tag">#${escapeHtml(t)}</span>`).join('')}
                   <span class="aspire-muted project-docker-stat" style="${p.docker_stat ? '' : 'display:none;'}">${p.docker_stat ? '资源: ' + escapeHtml(p.docker_stat) : ''}</span>
                   ${!isCompose && p.running ? `<span class="aspire-muted">PID: ${p.pid}</span>` : ''}
                 </div>

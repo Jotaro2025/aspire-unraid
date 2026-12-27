@@ -111,6 +111,7 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
           <button type="button" class="aspire-btn aspire-btn-secondary aspire-btn-sm" id="btn-check-all-git" title="批量检查全部 Git 项目是否有远端新提交">检查全部 Git 更新</button>
         </div>
       </div>
+      <div id="projects-tag-bar" class="aspire-preset-row" style="display:none;margin:0 0 10px 0;"></div>
       <div id="hub-projects-list" class="aspire-project-list">
         <div class="aspire-empty">正在获取 Hub 项目列表...</div>
       </div>
@@ -1180,21 +1181,34 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
     </div>
   </div>
 
-  <!-- PROJECT NOTES MODAL -->
+  <!-- PROJECT NOTES & TAGS MODAL -->
   <div id="aspire-notes-modal" class="aspire-modal" style="display:none;">
-    <div class="aspire-modal-content" style="width:min(480px,95vw);">
+    <div class="aspire-modal-content" style="width:min(500px,95vw);">
       <div class="aspire-modal-header">
-        <h4 id="notes-modal-title">项目备注</h4>
+        <h4 id="notes-modal-title">项目备注与标签</h4>
         <button type="button" class="aspire-btn aspire-btn-sm" id="btn-close-notes-modal">关闭</button>
       </div>
       <form id="form-project-notes" class="aspire-form" style="padding:16px;">
+        <div class="aspire-field">
+          <label>自定义分组标签（逗号分隔，最多 6 个）</label>
+          <input type="text" id="notes-modal-tags" placeholder="例如：AI, 数据库, 实验">
+          <div class="aspire-preset-row">
+            <span class="aspire-muted">快捷标签：</span>
+            <button type="button" class="aspire-btn aspire-btn-sm btn-tag-chip" data-tag="AI">AI</button>
+            <button type="button" class="aspire-btn aspire-btn-sm btn-tag-chip" data-tag="数据库">数据库</button>
+            <button type="button" class="aspire-btn aspire-btn-sm btn-tag-chip" data-tag="核心">核心</button>
+            <button type="button" class="aspire-btn aspire-btn-sm btn-tag-chip" data-tag="实验">实验</button>
+            <button type="button" class="aspire-btn aspire-btn-sm btn-tag-chip" data-tag="工具">工具</button>
+            <button type="button" class="aspire-btn aspire-btn-sm btn-tag-chip" data-tag="生产">生产</button>
+          </div>
+        </div>
         <div class="aspire-field">
           <label>用途说明 / 实验备注（最多 200 字，支持搜索筛选）</label>
           <textarea id="notes-modal-text" class="aspire-textarea" rows="3" maxlength="200" placeholder="例如：论文实验 V2 后端 · 请勿清空数据库"></textarea>
         </div>
         <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
           <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-cancel-notes">取消</button>
-          <button type="submit" class="aspire-btn aspire-btn-primary">保存备注</button>
+          <button type="submit" class="aspire-btn aspire-btn-primary">保存</button>
         </div>
       </form>
     </div>
