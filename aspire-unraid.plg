@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.27.38">
+<!ENTITY version     "2026.12.27.39">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "c8bf34b30e9affdb96e26e0c21edd1e0">
+<!ENTITY pkgMD5      "32ee0aaae133966bf33eb6cd94636617">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,8 @@
         icon="code">
 
 <CHANGES>
+###2026.12.27.39
+- Enhanced live project search to match host/container/dashboard port numbers and URLs, and show exact filtered counts ("匹配 X / 共 Y 个") in section summaries.
 ###2026.12.27.38
 - Added unsaved-change ("• 未保存") indicator on Settings and Git Config submit buttons to prevent accidental tab switches without saving.
 - Added one-click Markdown environment summary table copier in the About tab.

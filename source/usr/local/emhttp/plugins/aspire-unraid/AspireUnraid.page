@@ -117,7 +117,7 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
             <button type="button" class="aspire-btn aspire-btn-sm" data-filter="docker">Docker</button>
             <button type="button" class="aspire-btn aspire-btn-sm" data-filter="running">运行中</button>
           </div>
-          <input type="text" id="projects-search" class="aspire-search-input" placeholder="筛选名称 / 标签 / 备注 (按 / 聚焦)">
+          <input type="text" id="projects-search" class="aspire-search-input" placeholder="筛选名称 / 端口 / 标签 / 备注 (按 / 聚焦)">
           <select id="projects-sort" style="padding:5px 8px;border-radius:5px;border:1px solid rgba(128,128,128,0.35);background:rgba(128,128,128,0.08);color:inherit;font-size:12px;">
             <option value="default">排序: 置顶优先</option>
             <option value="name">排序: 名称 A-Z</option>

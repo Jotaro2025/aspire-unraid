@@ -2656,7 +2656,13 @@ server {
         if (!isRun) return false;
       }
       if (!q) return true;
-      return [p.name, p.notes, (p.tags || []).join(' '), p.project_type, p.project_type_label, p.git_branch, p.path, p.docker_image, p.docker_tag].some((v) =>
+      const portTokens = [
+        p.dashboard_port,
+        ...(p.docker_ports || []).flatMap((dp) => [dp.host, dp.container]),
+        ...(p.hub_urls || []),
+        ...(p.compose_urls || []),
+      ].join(' ');
+      return [p.name, p.notes, (p.tags || []).join(' '), portTokens, p.project_type, p.project_type_label, p.git_branch, p.path, p.docker_image, p.docker_tag].some((v) =>
         String(v || '').toLowerCase().includes(q)
       );
     });
@@ -2687,8 +2693,13 @@ server {
     const standaloneList = sortProjects(list.filter((p) => (p.mode || 'standalone') !== 'hub'));
     const runningStandalone = standaloneList.filter((p) => p.running).length;
 
-    document.getElementById('hub-projects-summary').textContent = `共 ${hubList.length} 个小项目`;
-    document.getElementById('standalone-projects-summary').textContent = `共 ${standaloneList.length} 个聚合项目 · 运行中 ${runningStandalone} 个`;
+    const isFiltered = !!(q || activeTagFilter || activeProjectFilter !== 'all');
+    document.getElementById('hub-projects-summary').textContent = isFiltered
+      ? `匹配 ${hubList.length} / 共 ${allHub.length} 个`
+      : `共 ${hubList.length} 个项目`;
+    document.getElementById('standalone-projects-summary').textContent = isFiltered
+      ? `匹配 ${standaloneList.length} / 共 ${allStandalone.length} 个 · 运行中 ${runningStandalone} 个`
+      : `共 ${standaloneList.length} 个聚合项目 · 运行中 ${runningStandalone} 个`;
 
     const hubContainer = document.getElementById('hub-projects-list');
     const standaloneContainer = document.getElementById('standalone-projects-list');
