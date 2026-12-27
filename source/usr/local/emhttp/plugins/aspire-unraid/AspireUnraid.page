@@ -221,8 +221,9 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
             </div>
             <small class="aspire-hint">Token 仅用于本次 <code>git clone</code>，完成后自动从 <code>.git/config</code> 清除。</small>
           </details>
-          <div class="aspire-actions">
+          <div class="aspire-actions" style="display:flex;gap:8px;flex-wrap:wrap;">
             <button type="submit" class="aspire-btn aspire-btn-primary">克隆并自动识别归类</button>
+            <button type="reset" class="aspire-btn aspire-btn-secondary">清空</button>
           </div>
         </form>
       </div>
@@ -357,8 +358,9 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
               </div>
             </div>
           </details>
-          <div class="aspire-actions">
+          <div class="aspire-actions" style="display:flex;gap:8px;flex-wrap:wrap;">
             <button type="submit" class="aspire-btn aspire-btn-primary" id="btn-new-submit">创建项目</button>
+            <button type="reset" class="aspire-btn aspire-btn-secondary">清空</button>
           </div>
         </form>
       </div>

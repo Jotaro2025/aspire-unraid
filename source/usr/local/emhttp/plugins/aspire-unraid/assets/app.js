@@ -2884,11 +2884,27 @@ http:
     }
   }
   document.getElementById('btn-refresh-local-images').addEventListener('click', loadLocalDockerImages);
+  function deriveNameFromImageRef(ref) {
+    const noTag = String(ref || '').split('@')[0].split(':')[0];
+    const base = noTag.split('/').pop() || '';
+    return base.replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^-+|-+$/g, '');
+  }
   document.getElementById('local-docker-image-select').addEventListener('change', (e) => {
     const ref = e.target.value;
     if (!ref) return;
     document.getElementById('new-docker-image').value = ref;
     document.getElementById('new-docker-preset-env').value = '';
+    const nameEl = document.getElementById('new-name');
+    if (nameEl && !nameEl.value.trim()) {
+      nameEl.value = deriveNameFromImageRef(ref);
+    }
+  });
+  document.getElementById('new-docker-image')?.addEventListener('blur', (e) => {
+    const ref = (e.target.value || '').trim();
+    const nameEl = document.getElementById('new-name');
+    if (ref && nameEl && !nameEl.value.trim()) {
+      nameEl.value = deriveNameFromImageRef(ref);
+    }
   });
 
   // One-click Docker Compose YAML starter presets
