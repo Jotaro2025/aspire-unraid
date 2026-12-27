@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.27.84">
+<!ENTITY version     "2026.12.27.85">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "27742ae0f063b2369b2cfb2cab7df245">
+<!ENTITY pkgMD5      "ba51e7c6b82670181a7eae97f17886f8">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,8 @@
         icon="code">
 
 <CHANGES>
+###2026.12.27.85
+- Expanded global `Ctrl+K` Command Palette with 7 additional quick actions: Local Docker Images Manager, `dotnet --info`, Effective Runtime Environment Inspector, GitHub SSH Test, Array Boot Autostart Logs, Watchdog Logs, and Batch Start Auto-Start Standalone Projects.
 ###2026.12.27.84
 - Added "dotnet --info" (`dotnet_info`) button in the Toolchain tab to inspect installed .NET SDKs, runtimes, host RID, and workloads in one click.
 ###2026.12.27.83
