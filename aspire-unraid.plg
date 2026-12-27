@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.27.44">
+<!ENTITY version     "2026.12.27.45">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "413a2280fab8294187be1b4a0db1a27e">
+<!ENTITY pkgMD5      "84650798369fdec9663537f376578de9">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,8 @@
         icon="code">
 
 <CHANGES>
+###2026.12.27.45
+- Added one-click single-project redacted JSON export inside the card More menu (directly importable via Settings → Import Backup on any Unraid host).
 ###2026.12.27.44
 - Added one-click "复制链接" button next to "打开 Aspire 仪表盘" to copy the tokenized Hub Dashboard URL for mobile/LAN sharing.
 ###2026.12.27.43

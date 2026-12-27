@@ -2839,6 +2839,7 @@ server {
                       ${p.path && (p.project_type || '').startsWith('dotnet-') ? `<button type="button" class="aspire-btn aspire-btn-sm btn-clean-build">清理 bin/obj 缓存</button>` : ''}
                       <button type="button" class="aspire-btn aspire-btn-sm btn-duplicate">克隆实例配置</button>
                       <button type="button" class="aspire-btn aspire-btn-sm btn-data-backup">数据目录备份</button>
+                      <button type="button" class="aspire-btn aspire-btn-sm btn-export-proj-json">导出配置 (JSON)</button>
                       <button type="button" class="aspire-btn aspire-btn-sm btn-notes">属性 / 标签 / 备注</button>
                       <button type="button" class="aspire-btn aspire-btn-sm aspire-btn-danger btn-delete">移除项目</button>
                     </div>
@@ -2932,6 +2933,7 @@ server {
                       ${p.path ? `<button type="button" class="aspire-btn aspire-btn-sm btn-redetect">重新探测目录</button>` : ''}
                       ${p.path && !isCompose ? `<button type="button" class="aspire-btn aspire-btn-sm btn-clean-build">清理 bin/obj 缓存</button>` : ''}
                       <button type="button" class="aspire-btn aspire-btn-sm btn-data-backup">数据目录备份</button>
+                      <button type="button" class="aspire-btn aspire-btn-sm btn-export-proj-json">导出配置 (JSON)</button>
                       <button type="button" class="aspire-btn aspire-btn-sm btn-notes">属性 / 标签 / 备注</button>
                       <button type="button" class="aspire-btn aspire-btn-sm aspire-btn-danger btn-delete">移除项目</button>
                     </div>
@@ -3008,6 +3010,29 @@ server {
 
         bind('.btn-env', () => openEnvModal(proj));
         bind('.btn-data-backup', () => openBackupModal(proj));
+        bind('.btn-export-proj-json', () => {
+          const clean = Object.assign({}, proj);
+          delete clean.running; delete clean.pid; delete clean.hub_running; delete clean.hub_state;
+          delete clean.hub_health; delete clean.hub_pid; delete clean.hub_urls; delete clean.docker_stat;
+          delete clean.dashboard_ready; delete clean.effective_token; delete clean.dashboard_url; delete clean.dashboard_login_url;
+          if (clean.fixed_token) clean.fixed_token = '***REDACTED***';
+          if (clean.env_vars && typeof clean.env_vars === 'object') {
+            const redEnv = {};
+            Object.keys(clean.env_vars).forEach((k) => { redEnv[k] = '***REDACTED***'; });
+            clean.env_vars = redEnv;
+          }
+          const payload = { ok: true, redacted: true, exported_at: new Date().toISOString(), projects: [clean] };
+          const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `aspire-project-${String(proj.name || 'app').replace(/[^a-zA-Z0-9._-]+/g, '_')}.json`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          showAlert(`已导出「${proj.name}」的脱敏项目配置 JSON（可在任意 Unraid 通过「导入恢复备份」还原）`, 'success');
+        });
         bind('.btn-proxy-snippet', (_, btn) => openProxySnippetModal(proj.name, btn.dataset.upstream || proj.dashboard_url || ''));
         bind('.btn-pin', async () => {
           const nextPin = !proj.pinned;
