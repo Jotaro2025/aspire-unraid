@@ -1433,6 +1433,26 @@
     }
   });
 
+  document.getElementById('btn-hub-restart-unhealthy')?.addEventListener('click', (e) => {
+    withBusy(e.currentTarget, '检查重启中...', async () => {
+      try {
+        const res = await apiCall('hub_restart_unhealthy');
+        const okList = Array.isArray(res.restarted) ? res.restarted : [];
+        const failList = Array.isArray(res.failed) ? res.failed : [];
+        if (okList.length === 0 && failList.length === 0) {
+          showAlert(`已检查 ${res.total_checked || 0} 个 Hub 资源，当前无异常或已退出资源`, 'info');
+        } else {
+          let msg = `已重启 ${okList.length} 个异常资源${okList.length ? ' (' + okList.join(', ') + ')' : ''}`;
+          if (failList.length) msg += `；失败: ${failList.join(', ')}`;
+          showAlert(msg, failList.length ? 'error' : 'success');
+          loadProjects();
+        }
+      } catch (err) {
+        showAlert('重启异常资源失败: ' + err.message, 'error');
+      }
+    });
+  });
+
   document.getElementById('btn-hub-publish')?.addEventListener('click', (e) => {
     withBusy(e.currentTarget, '发布中...', async () => {
       try {
@@ -4126,6 +4146,7 @@ server {
       { cat: '标签页', label: '目录与全局设置', keywords: 'settings config proxy backup', run: switchTab('settings') },
       { cat: '标签页', label: '关于与诊断', keywords: 'about doctor update version', run: switchTab('about') },
       { cat: 'Hub', label: '同步编排并重载统一 Hub', keywords: 'hub restart reload sync', run: clickId('btn-hub-restart') },
+      { cat: 'Hub', label: '重启 Hub 异常/不健康子资源', keywords: 'hub restart unhealthy failed exited', run: clickId('btn-hub-restart-unhealthy') },
       { cat: 'Hub', label: '查看统一 Hub 运行日志', keywords: 'hub logs', run: clickId('btn-hub-logs') },
       { cat: 'Hub', label: '查看 Hub 依赖拓扑与 Mermaid 图', keywords: 'topology mermaid graph', run: clickId('btn-hub-topology') },
       { cat: 'Hub', label: '执行 Aspire 17 发布导出 (aspire publish)', keywords: 'publish export compose k8s', run: clickId('btn-hub-publish') },

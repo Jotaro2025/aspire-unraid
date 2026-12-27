@@ -1622,6 +1622,39 @@ switch ($action) {
         json_response($res, !empty($res['ok']) ? 200 : 500);
     }
 
+    case 'hub_restart_unhealthy': {
+        $desc = aspire_run_script('hub.sh', ['describe']);
+        $rawList = [];
+        if (isset($desc['resources']) && is_array($desc['resources'])) {
+            $rawList = $desc['resources'];
+        } elseif (is_array($desc) && array_is_list($desc)) {
+            $rawList = $desc;
+        }
+        $restarted = [];
+        $failed = [];
+        foreach ($rawList as $item) {
+            if (!is_array($item)) continue;
+            $rName = (string)($item['name'] ?? ($item['Name'] ?? ''));
+            if ($rName === '') continue;
+            $state = strtolower((string)($item['state'] ?? ($item['State'] ?? '')));
+            $health = strtolower((string)($item['healthStatus'] ?? ($item['HealthStatus'] ?? '')));
+            $isUnhealthy = ($health === 'unhealthy') || in_array($state, ['exited', 'failedtostart', 'finished', 'runtimeunhealthy'], true);
+            if (!$isUnhealthy) continue;
+            $rr = aspire_run_script('hub.sh', ['resource', $rName, 'restart']);
+            if (!empty($rr['ok'])) {
+                $restarted[] = $rName;
+            } else {
+                $failed[] = $rName;
+            }
+        }
+        json_response([
+            'ok' => true,
+            'restarted' => $restarted,
+            'failed' => $failed,
+            'total_checked' => count($rawList),
+        ]);
+    }
+
     case 'hub_resource_logs': {
         $resource = trim((string)($input['resource'] ?? ''));
         $lines = (string)min(500, max(20, (int)($input['lines'] ?? 150)));
