@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.27.39">
+<!ENTITY version     "2026.12.27.40">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "32ee0aaae133966bf33eb6cd94636617">
+<!ENTITY pkgMD5      "7259c728ded99cd2e69f58e8ec11da8b">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,8 @@
         icon="code">
 
 <CHANGES>
+###2026.12.27.40
+- Milestone v2026.12.27.40 consolidation: live status pulse dots, Compose single-service exec command copy, unsaved form change indicators, Markdown environment summary copy, port-number project search, and full DOM/API/JS/Bash consistency audit.
 ###2026.12.27.39
 - Enhanced live project search to match host/container/dashboard port numbers and URLs, and show exact filtered counts ("匹配 X / 共 Y 个") in section summaries.
 ###2026.12.27.38
