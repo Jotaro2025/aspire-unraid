@@ -1231,9 +1231,15 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
         </div>
       </div>
       <div style="padding:14px 16px;overflow:auto;">
-        <p class="aspire-muted" style="margin-top:0;">
-          箭头方向表示依赖关系（上游服务 → 依赖目标）。实线为 <code>WithReference + WaitFor</code>，虚线为 <code>WithReference</code>。
-        </p>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:10px;font-size:12px;" class="aspire-muted">
+          <span><strong style="color:#22c55e;">●</strong> 运行中</span>
+          <span><strong style="color:#eab308;">●</strong> 启动中</span>
+          <span><strong style="color:#64748b;">●</strong> 已停止</span>
+          <span><strong style="color:#38bdf8;">▢</strong> Docker 容器</span>
+          <span><strong style="color:#a78bfa;">▢</strong> 原生项目</span>
+          <span><strong style="color:#ff8c2f;">━▶</strong> WithReference + WaitFor</span>
+          <span><strong style="color:#94a3b8;">╌▶</strong> WithReference</span>
+        </div>
         <div id="topology-svg-wrap" style="min-height:240px;overflow:auto;border:1px solid rgba(128,128,128,0.22);border-radius:8px;padding:12px;background:rgba(0,0,0,0.12);"></div>
       </div>
     </div>

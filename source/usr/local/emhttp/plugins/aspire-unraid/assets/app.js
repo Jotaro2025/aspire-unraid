@@ -2786,6 +2786,7 @@ server {
                       <button type="button" class="aspire-btn aspire-btn-sm btn-toggle-explicit">${p.explicit_start ? '改为随 Hub 自启' : '设为按需启动'}</button>
                       ${!isDockerHub ? `<button type="button" class="aspire-btn aspire-btn-sm btn-toggle-proxy">${p.disable_proxy ? '切换为代理模式' : '切换为直绑模式'}</button>` : ''}
                       ${p.path ? `<button type="button" class="aspire-btn aspire-btn-sm btn-redetect">重新探测目录</button>` : ''}
+                      ${p.path && (p.project_type || '').startsWith('dotnet-') ? `<button type="button" class="aspire-btn aspire-btn-sm btn-clean-build">清理 bin/obj 缓存</button>` : ''}
                       <button type="button" class="aspire-btn aspire-btn-sm btn-duplicate">克隆实例配置</button>
                       <button type="button" class="aspire-btn aspire-btn-sm btn-data-backup">数据目录备份</button>
                       <button type="button" class="aspire-btn aspire-btn-sm btn-notes">属性 / 标签 / 备注</button>
@@ -2879,6 +2880,7 @@ server {
                       ${!isCompose ? `<button type="button" class="aspire-btn aspire-btn-sm btn-aspire-secrets">Aspire 17 机密</button><button type="button" class="aspire-btn aspire-btn-sm btn-aspire-add">添加托管集成</button><button type="button" class="aspire-btn aspire-btn-sm btn-aspire-update">升级 Aspire 包</button><button type="button" class="aspire-btn aspire-btn-sm btn-aspire-publish">发布部署工件</button>` : ''}
                       ${p.git_branch ? `<button type="button" class="aspire-btn aspire-btn-sm btn-branch">切换 Git 分支</button><button type="button" class="aspire-btn aspire-btn-sm btn-git-log">Git 提交历史</button><button type="button" class="aspire-btn aspire-btn-sm btn-git-check">检查远端更新</button>` : ''}
                       ${p.path ? `<button type="button" class="aspire-btn aspire-btn-sm btn-redetect">重新探测目录</button>` : ''}
+                      ${p.path && !isCompose ? `<button type="button" class="aspire-btn aspire-btn-sm btn-clean-build">清理 bin/obj 缓存</button>` : ''}
                       <button type="button" class="aspire-btn aspire-btn-sm btn-data-backup">数据目录备份</button>
                       <button type="button" class="aspire-btn aspire-btn-sm btn-notes">属性 / 标签 / 备注</button>
                       <button type="button" class="aspire-btn aspire-btn-sm aspire-btn-danger btn-delete">移除项目</button>
@@ -3098,6 +3100,17 @@ server {
             }
           })
         );
+        bind('.btn-clean-build', async (_, btn) => {
+          if (!(await showConfirmModal('清理构建产物', `确认清理「${proj.name}」源码目录中的 bin/ 和 obj/ 缓存目录吗？（源码与持久化数据目录不受影响）`, '确认清理'))) return;
+          await withBusy(btn, '清理中...', async () => {
+            try {
+              const res = await apiCall('clean_project_build', { id });
+              showAlert(`已清理「${proj.name}」的 ${res.removed || 0} 个 bin/obj 构建目录`, 'success');
+            } catch (e) {
+              showAlert('清理失败: ' + e.message, 'error');
+            }
+          });
+        });
         item.querySelectorAll('.btn-inspect-file').forEach((inspBtn) => {
           inspBtn.addEventListener('click', () => {
             openFileEditorModal(proj, inspBtn.dataset.kind || 'dockerfile');

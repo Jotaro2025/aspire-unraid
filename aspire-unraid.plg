@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.27.33">
+<!ENTITY version     "2026.12.27.34">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "f407bf3e748b255d338b2a8dd0a23f88">
+<!ENTITY pkgMD5      "4dbddf160c05363ca854480d0ab31f74">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,9 @@
         icon="code">
 
 <CHANGES>
+###2026.12.27.34
+- Added safe one-click `bin/` &amp; `obj/` build artifact cleaner for .NET &amp; Aspire projects inside the card More menu.
+- Added visual color-coded legend bar to the Hub Dependency Topology SVG modal.
 ###2026.12.27.33
 - Added keyboard shortcuts quick-reference modal (press `?` or click header `?` button) and numeric `1`-`6` tab switching shortcuts.
 ###2026.12.27.32

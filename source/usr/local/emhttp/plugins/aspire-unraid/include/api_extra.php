@@ -1089,6 +1089,27 @@ function aspire_handle_extra_action(string $action, array $input, array $cfg, st
             json_response($res, !empty($res['ok']) ? 200 : 500);
         }
 
+        case 'clean_project_build': {
+            $id = (string)($input['id'] ?? '');
+            $projects = aspire_load_projects();
+            $target = null;
+            foreach ($projects as $p) {
+                if ($p['id'] === $id) { $target = $p; break; }
+            }
+            if ($target === null || empty($target['path']) || !is_dir($target['path'])) {
+                json_response(['ok' => false, 'error' => '项目源码目录不存在。'], 404);
+            }
+            $dir = (string)$target['path'];
+            if (!aspire_is_safe_delete_path($dir, $cfg)) {
+                json_response(['ok' => false, 'error' => '路径安全校验未通过，拒绝清理。'], 400);
+            }
+            $cmd = 'find ' . escapeshellarg($dir) . ' -maxdepth 4 -type d \( -name bin -o -name obj \) ! -path "*/node_modules/*" ! -path "*/.git/*" -print -exec rm -rf {} + 2>/dev/null';
+            $out = [];
+            exec($cmd, $out);
+            $removed = count(array_filter(array_map('trim', $out)));
+            json_response(['ok' => true, 'removed' => $removed]);
+        }
+
         default:
             return false;
     }
