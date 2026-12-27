@@ -1208,6 +1208,57 @@
     });
   });
 
+  // Reverse Proxy Config Snippet Generator (Nginx / Caddy)
+  function renderProxySnippet() {
+    const domain = (document.getElementById('proxy-snippet-domain').value || 'app.example.com').trim();
+    const upstream = (document.getElementById('proxy-snippet-upstream').value || 'http://127.0.0.1:8080').trim();
+    const text =
+`# ==================== Caddyfile ====================
+${domain} {
+    reverse_proxy ${upstream}
+}
+
+# ==================== Nginx (含 WebSocket / SSE / Blazor SignalR) ====================
+server {
+    listen 80;
+    server_name ${domain};
+
+    location / {
+        proxy_pass ${upstream};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_buffering off;
+        proxy_read_timeout 3600s;
+    }
+}`;
+    document.getElementById('proxy-snippet-body').textContent = text;
+  }
+  function openProxySnippetModal(projName, upstreamUrl) {
+    const safeSub = String(projName || 'app').toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-|-$/g, '') || 'app';
+    document.getElementById('proxy-snippet-title').textContent = `反向代理配置 — ${projName}`;
+    document.getElementById('proxy-snippet-domain').value = `${safeSub}.example.com`;
+    document.getElementById('proxy-snippet-upstream').value = upstreamUrl;
+    renderProxySnippet();
+    document.getElementById('aspire-proxy-snippet-modal').style.display = 'flex';
+  }
+  document.getElementById('proxy-snippet-domain').addEventListener('input', renderProxySnippet);
+  document.getElementById('btn-close-proxy-snippet').addEventListener('click', () => {
+    document.getElementById('aspire-proxy-snippet-modal').style.display = 'none';
+  });
+  document.getElementById('btn-copy-proxy-snippet').addEventListener('click', async () => {
+    try {
+      await copyText(document.getElementById('proxy-snippet-body').textContent || '');
+      showAlert('反向代理配置片段已复制到剪贴板', 'success');
+    } catch {
+      showAlert('请手动复制配置片段', 'info');
+    }
+  });
+
   // Watchdog path copy button
   const copyWatchdogBtn = document.getElementById('btn-copy-watchdog');
   if (copyWatchdogBtn) {
@@ -1754,6 +1805,14 @@
       name: 'nginx-site',
       yaml: `services:\n  nginx:\n    image: nginx:alpine\n    ports:\n      - "8085:80"\n    volumes:\n      - \${APP_DATA_DIR}/html:/usr/share/nginx/html:ro\n    restart: unless-stopped`,
     },
+    'ollama-webui': {
+      name: 'ollama-webui-stack',
+      yaml: `services:\n  ollama:\n    image: ollama/ollama:latest\n    ports:\n      - "11434:11434"\n    volumes:\n      - \${APP_DATA_DIR}/ollama:/root/.ollama\n    restart: unless-stopped\n\n  open-webui:\n    image: ghcr.io/open-webui/open-webui:main\n    ports:\n      - "3000:8080"\n    environment:\n      OLLAMA_BASE_URL: http://ollama:11434\n    volumes:\n      - \${APP_DATA_DIR}/openwebui:/app/backend/data\n    depends_on:\n      - ollama\n    restart: unless-stopped`,
+    },
+    'minio-redis': {
+      name: 'minio-redis-stack',
+      yaml: `services:\n  minio:\n    image: minio/minio:latest\n    command: server /data --console-address ":9001"\n    ports:\n      - "9000:9000"\n      - "9001:9001"\n    environment:\n      MINIO_ROOT_USER: admin\n      MINIO_ROOT_PASSWORD: aspire-unraid-minio\n    volumes:\n      - \${APP_DATA_DIR}/minio:/data\n    restart: unless-stopped\n\n  redis:\n    image: redis:7-alpine\n    ports:\n      - "6379:6379"\n    volumes:\n      - \${APP_DATA_DIR}/redis:/data\n    restart: unless-stopped`,
+    },
   };
   document.querySelectorAll('.btn-compose-preset').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -1772,6 +1831,13 @@
   const DOCKER_PRESETS = {
     redis: { name: 'redis', image: 'redis:7-alpine', ports: '6379:6379/tcp', volumes: '/data', persistent: true, env: {} },
     postgres: { name: 'postgres', image: 'postgres:17-alpine', ports: '5432:5432/tcp', volumes: '/var/lib/postgresql/data', persistent: true, env: { POSTGRES_PASSWORD: 'aspire-unraid', POSTGRES_USER: 'postgres' } },
+    mysql: { name: 'mysql', image: 'mysql:8.4', ports: '3306:3306/tcp', volumes: '/var/lib/mysql', persistent: true, env: { MYSQL_ROOT_PASSWORD: 'aspire-unraid' } },
+    mongodb: { name: 'mongodb', image: 'mongo:8', ports: '27017:27017/tcp', volumes: '/data/db', persistent: true, env: { MONGO_INITDB_ROOT_USERNAME: 'root', MONGO_INITDB_ROOT_PASSWORD: 'aspire-unraid' } },
+    minio: { name: 'minio', image: 'minio/minio:latest', ports: '9000:9000/http, 9001:9001/http', volumes: '/data', persistent: true, env: { MINIO_ROOT_USER: 'admin', MINIO_ROOT_PASSWORD: 'aspire-unraid-minio' } },
+    qdrant: { name: 'qdrant', image: 'qdrant/qdrant:latest', ports: '6333:6333/http, 6334:6334/tcp', volumes: '/qdrant/storage', persistent: true, env: {} },
+    ollama: { name: 'ollama', image: 'ollama/ollama:latest', ports: '11434:11434/http', volumes: '/root/.ollama', persistent: true, env: {} },
+    rabbitmq: { name: 'rabbitmq', image: 'rabbitmq:4-management-alpine', ports: '5672:5672/tcp, 15672:15672/http', volumes: '/var/lib/rabbitmq', persistent: true, env: { RABBITMQ_DEFAULT_USER: 'admin', RABBITMQ_DEFAULT_PASS: 'aspire-unraid' } },
+    seq: { name: 'seq', image: 'datalust/seq:latest', ports: '5341:80/http', volumes: '/data', persistent: true, env: { ACCEPT_EULA: 'Y' } },
     nginx: { name: 'nginx', image: 'nginx:alpine', ports: '8080:80/http', volumes: '/usr/share/nginx/html', persistent: false, env: {} },
     adminer: { name: 'adminer', image: 'adminer:latest', ports: '8088:8080/http', volumes: '', persistent: false, env: {} },
     openwebui: { name: 'open-webui', image: 'ghcr.io/open-webui/open-webui:main', ports: '3000:8080/http', volumes: '/app/backend/data', persistent: true, env: {} },
@@ -1948,7 +2014,7 @@
                   <div>数据目录 (<code>APP_DATA_DIR</code>): <code>${escapeHtml(p.data_dir || '')}</code><span class="aspire-muted project-data-size" style="display:none;"></span></div>
                   <div>${isDockerImg ? 'Docker 镜像' : (isDockerfile ? 'Dockerfile' : '入口项目')}: <code>${escapeHtml(entryFile)}</code>${isDockerHub && portsSummary ? ` · 端口: <code>${escapeHtml(portsSummary)}</code>` : ''}${isDockerHub && volsCount > 0 ? ` · 挂载卷: <b>${volsCount}</b>` : ''}${p.custom_command ? ` · 自定义命令: <code>${escapeHtml(p.custom_command)}</code>` : ''}${p.health_check_path ? ` · 健康检查: <code>${escapeHtml(p.health_check_path)}</code>` : ''}</div>
                   <div>${gitInfo} <span class="git-update-badge"></span> ${p.sdk_version ? '· SDK: ' + escapeHtml(p.sdk_version) : ''} ${envCount > 0 ? `· 环境变量: <b>${envCount}</b>` : ''} ${refNames.length > 0 ? `· 依赖: <code>${escapeHtml(refNames.join(', '))}</code>` : ''}</div>
-                  ${urlLinks ? `<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;"><span>局域网访问:</span> ${urlLinks}</div>` : ''}
+                  ${urlLinks ? `<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;"><span>局域网访问:</span> ${urlLinks} <button type="button" class="aspire-btn aspire-btn-sm btn-proxy-snippet" data-upstream="${escapeHtml(p.hub_urls[0])}" title="生成 Nginx / Caddy 反向代理配置">反代配置</button></div>` : ''}
                 </div>
               </div>
               <div class="aspire-project-actions-col">
@@ -2040,7 +2106,7 @@
                   }
                   <div>${gitInfo} <span class="git-update-badge"></span> ${p.sdk_version ? '· SDK: ' + escapeHtml(p.sdk_version) : ''} ${envCount > 0 ? `· 环境变量: <b>${envCount}</b>` : ''}</div>
                   ${composeSvcBadges ? `<div style="margin-top:5px;display:flex;gap:5px;flex-wrap:wrap;align-items:center;"><span>容器服务:</span> ${composeSvcBadges}</div>` : ''}
-                  ${composeUrls ? `<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;"><span>局域网访问:</span> ${composeUrls}</div>` : ''}
+                  ${composeUrls ? `<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;"><span>局域网访问:</span> ${composeUrls} <button type="button" class="aspire-btn aspire-btn-sm btn-proxy-snippet" data-upstream="${escapeHtml(p.compose_urls[0])}" title="生成 Nginx / Caddy 反向代理配置">反代配置</button></div>` : ''}
                 </div>
               </div>
               <div class="aspire-project-actions-col">
@@ -2133,6 +2199,7 @@
         );
 
         bind('.btn-env', () => openEnvModal(proj));
+        bind('.btn-proxy-snippet', (_, btn) => openProxySnippetModal(proj.name, btn.dataset.upstream || proj.dashboard_url || ''));
         bind('.btn-pin', async () => {
           const nextPin = !proj.pinned;
           try {

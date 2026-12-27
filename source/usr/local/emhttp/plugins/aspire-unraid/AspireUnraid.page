@@ -235,6 +235,13 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
               <span class="aspire-muted">快捷预设：</span>
               <button type="button" class="aspire-btn aspire-btn-sm btn-docker-preset" data-preset="redis">Redis 7</button>
               <button type="button" class="aspire-btn aspire-btn-sm btn-docker-preset" data-preset="postgres">PostgreSQL 17</button>
+              <button type="button" class="aspire-btn aspire-btn-sm btn-docker-preset" data-preset="mysql">MySQL 8</button>
+              <button type="button" class="aspire-btn aspire-btn-sm btn-docker-preset" data-preset="mongodb">MongoDB 8</button>
+              <button type="button" class="aspire-btn aspire-btn-sm btn-docker-preset" data-preset="minio">MinIO S3</button>
+              <button type="button" class="aspire-btn aspire-btn-sm btn-docker-preset" data-preset="qdrant">Qdrant 向量库</button>
+              <button type="button" class="aspire-btn aspire-btn-sm btn-docker-preset" data-preset="ollama">Ollama</button>
+              <button type="button" class="aspire-btn aspire-btn-sm btn-docker-preset" data-preset="rabbitmq">RabbitMQ</button>
+              <button type="button" class="aspire-btn aspire-btn-sm btn-docker-preset" data-preset="seq">Seq 日志</button>
               <button type="button" class="aspire-btn aspire-btn-sm btn-docker-preset" data-preset="nginx">Nginx</button>
               <button type="button" class="aspire-btn aspire-btn-sm btn-docker-preset" data-preset="adminer">Adminer</button>
               <button type="button" class="aspire-btn aspire-btn-sm btn-docker-preset" data-preset="openwebui">OpenWebUI</button>
@@ -247,6 +254,8 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
               <span class="aspire-muted">模板预设：</span>
               <button type="button" class="aspire-btn aspire-btn-sm btn-compose-preset" data-preset="web-redis">Web + Redis</button>
               <button type="button" class="aspire-btn aspire-btn-sm btn-compose-preset" data-preset="web-pg">Web + PostgreSQL</button>
+              <button type="button" class="aspire-btn aspire-btn-sm btn-compose-preset" data-preset="ollama-webui">Ollama + OpenWebUI</button>
+              <button type="button" class="aspire-btn aspire-btn-sm btn-compose-preset" data-preset="minio-redis">MinIO + Redis</button>
               <button type="button" class="aspire-btn aspire-btn-sm btn-compose-preset" data-preset="nginx-static">Nginx 静态站</button>
             </div>
             <textarea id="new-compose-yaml" name="compose_yaml" class="aspire-textarea" rows="8" placeholder="services:&#10;  app:&#10;    image: nginx:alpine&#10;    ports:&#10;      - &quot;8080:80&quot;&#10;    volumes:&#10;      - ${APP_DATA_DIR}/html:/usr/share/nginx/html"></textarea>
@@ -1233,6 +1242,32 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
             <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-git-stash-pop" style="display:none;">恢复暂存 (stash pop)</button>
           </div>
           <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-refresh-git-status">刷新状态</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- REVERSE PROXY SNIPPET MODAL (Nginx / Caddy) -->
+  <div id="aspire-proxy-snippet-modal" class="aspire-modal" style="display:none;">
+    <div class="aspire-modal-content" style="width:min(740px,96vw);">
+      <div class="aspire-modal-header">
+        <h4 id="proxy-snippet-title">反向代理配置片段 (Nginx / Caddy)</h4>
+        <button type="button" class="aspire-btn aspire-btn-sm" id="btn-close-proxy-snippet">关闭</button>
+      </div>
+      <div style="padding:14px 16px;display:flex;flex-direction:column;gap:10px;">
+        <div class="aspire-field-row">
+          <div class="aspire-field">
+            <label>反代域名 (Domain)</label>
+            <input type="text" id="proxy-snippet-domain" value="app.example.com" placeholder="app.example.com">
+          </div>
+          <div class="aspire-field">
+            <label>上游局域网地址 (Upstream)</label>
+            <input type="text" id="proxy-snippet-upstream" readonly>
+          </div>
+        </div>
+        <pre id="proxy-snippet-body" class="aspire-log-pre" style="max-height:360px;"></pre>
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button type="button" class="aspire-btn aspire-btn-primary" id="btn-copy-proxy-snippet">复制配置片段</button>
         </div>
       </div>
     </div>
