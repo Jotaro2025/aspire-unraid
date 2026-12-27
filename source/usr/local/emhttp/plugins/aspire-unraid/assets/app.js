@@ -4099,7 +4099,32 @@ server {
     loadProjects();
   });
 
-  // Initial load + periodic status refresh
+  // Initial load + configurable visibility-aware periodic status refresh
+  let mainRefreshTimer = null;
+  const autoRefreshSel = document.getElementById('auto-refresh-interval');
+  function applyAutoRefreshInterval(ms) {
+    if (mainRefreshTimer) {
+      clearInterval(mainRefreshTimer);
+      mainRefreshTimer = null;
+    }
+    if (ms > 0) {
+      mainRefreshTimer = setInterval(() => {
+        if (document.hidden) return;
+        loadHubStatus();
+        loadProjects();
+      }, ms);
+    }
+  }
+  const savedInterval = parseInt(localStorage.getItem('aspire_auto_refresh_ms') ?? '15000', 10);
+  const effInterval = [0, 15000, 30000, 60000].includes(savedInterval) ? savedInterval : 15000;
+  if (autoRefreshSel) {
+    autoRefreshSel.value = String(effInterval);
+    autoRefreshSel.addEventListener('change', () => {
+      const v = parseInt(autoRefreshSel.value, 10) || 0;
+      localStorage.setItem('aspire_auto_refresh_ms', String(v));
+      applyAutoRefreshInterval(v);
+    });
+  }
   loadConfig().then(() => {
     loadToolchain();
     loadGitConfig();
@@ -4108,8 +4133,5 @@ server {
     loadHubStatus();
     loadProjects();
   });
-  setInterval(() => {
-    loadHubStatus();
-    loadProjects();
-  }, 15000);
+  applyAutoRefreshInterval(effInterval);
 })();

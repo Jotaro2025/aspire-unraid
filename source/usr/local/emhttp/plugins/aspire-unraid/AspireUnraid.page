@@ -30,6 +30,12 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
       <span id="header-disk-badge" class="aspire-badge stopped">存储检测中...</span>
       <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-shortcuts-help" title="查看键盘快捷键 (按 ?)">?</button>
       <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-activity-log" title="查看本次会话最近 40 条操作与系统提示">操作记录</button>
+      <select id="auto-refresh-interval" title="自动刷新状态间隔（后台标签页自动暂停）" style="padding:5px 8px;border-radius:5px;border:1px solid rgba(128,128,128,0.38);background:rgba(128,128,128,0.1);color:inherit;font-size:12px;">
+        <option value="15000">自动刷新: 15s</option>
+        <option value="30000">自动刷新: 30s</option>
+        <option value="60000">自动刷新: 60s</option>
+        <option value="0">自动刷新: 关</option>
+      </select>
       <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-refresh-all" title="刷新全部状态（快捷键 R）">刷新状态</button>
     </div>
   </div>

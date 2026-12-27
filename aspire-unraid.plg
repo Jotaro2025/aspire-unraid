@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.27.41">
+<!ENTITY version     "2026.12.27.42">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "8d0b63a35ea6cdacc3f68eb94c7313cd">
+<!ENTITY pkgMD5      "c5b43f29afec2bd4625be295963dff71">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,8 @@
         icon="code">
 
 <CHANGES>
+###2026.12.27.42
+- Added configurable auto-refresh interval selector (15s / 30s / 60s / Off, persisted in localStorage) with automatic pause when the browser tab is hidden.
 ###2026.12.27.41
 - Added click-to-copy on all project card path/image/port `<code>` chips for effortless clipboard copying.
 ###2026.12.27.40
