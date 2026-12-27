@@ -1272,6 +1272,49 @@ server {
       }
     });
   }
+  const runWatchdogBtn = document.getElementById('btn-run-watchdog');
+  if (runWatchdogBtn) {
+    runWatchdogBtn.addEventListener('click', (e) => {
+      withBusy(e.currentTarget, '巡检中...', async () => {
+        try {
+          const res = await apiCall('run_watchdog', { check_only: false });
+          openLogModal('定时巡检执行结果 (health_watchdog.sh)', res.log);
+          loadHubStatus();
+          loadProjects();
+        } catch (err) {
+          showAlert('执行巡检失败: ' + err.message, 'error');
+        }
+      });
+    });
+  }
+  const watchdogLogsBtn = document.getElementById('btn-watchdog-logs');
+  if (watchdogLogsBtn) {
+    watchdogLogsBtn.addEventListener('click', async () => {
+      try {
+        const res = await apiCall('watchdog_logs', { lines: 150 });
+        openLogModal('巡检自愈历史日志 (watchdog.log)', res.log, async (n = 150) => {
+          const r = await apiCall('watchdog_logs', { lines: n });
+          return r.log;
+        });
+      } catch (err) {
+        showAlert('读取巡检日志失败: ' + err.message, 'error');
+      }
+    });
+  }
+
+  // Clickable KPI Strip Quick Navigation
+  document.getElementById('kpi-card-hub')?.addEventListener('click', () => {
+    document.querySelector('.aspire-tab[data-tab="projects"]')?.click();
+  });
+  document.getElementById('kpi-card-projects')?.addEventListener('click', () => {
+    document.getElementById('btn-port-map')?.click();
+  });
+  document.getElementById('kpi-card-toolchain')?.addEventListener('click', () => {
+    document.querySelector('.aspire-tab[data-tab="toolchain"]')?.click();
+  });
+  document.getElementById('kpi-card-storage')?.addEventListener('click', () => {
+    document.getElementById('btn-run-diagnostics')?.click();
+  });
 
   // Project Notes Modal
   let editingNotesProject = null;

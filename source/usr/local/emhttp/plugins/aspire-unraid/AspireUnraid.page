@@ -41,19 +41,19 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
 
   <!-- Compact Overview KPI Strip -->
   <div class="aspire-kpi-strip">
-    <div class="aspire-kpi-item">
+    <div class="aspire-kpi-item" id="kpi-card-hub" style="cursor:pointer;" title="点击跳转到统一 Hub">
       <span class="aspire-kpi-label">统一 Aspire Hub</span>
       <strong id="kpi-hub" class="aspire-kpi-value">检测中...</strong>
     </div>
-    <div class="aspire-kpi-item">
+    <div class="aspire-kpi-item" id="kpi-card-projects" style="cursor:pointer;" title="点击打开宿主机端口总览">
       <span class="aspire-kpi-label">托管项目</span>
       <strong id="kpi-projects" class="aspire-kpi-value">--</strong>
     </div>
-    <div class="aspire-kpi-item">
+    <div class="aspire-kpi-item" id="kpi-card-toolchain" style="cursor:pointer;" title="点击打开环境与 .NET 版本管理">
       <span class="aspire-kpi-label">工具链</span>
       <strong id="kpi-toolchain" class="aspire-kpi-value">--</strong>
     </div>
-    <div class="aspire-kpi-item">
+    <div class="aspire-kpi-item" id="kpi-card-storage" style="cursor:pointer;" title="点击运行一键环境诊断 (Doctor)">
       <span class="aspire-kpi-label">持久化存储</span>
       <strong id="kpi-storage" class="aspire-kpi-value">--</strong>
     </div>
@@ -695,6 +695,8 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
           <div class="aspire-token-row">
             <input type="text" id="cfg-watchdog-cmd" value="/usr/local/emhttp/plugins/aspire-unraid/scripts/health_watchdog.sh" readonly>
             <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-copy-watchdog">复制路径</button>
+            <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-run-watchdog">立即巡检</button>
+            <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-watchdog-logs">巡检日志</button>
           </div>
           <small class="aspire-hint">可在 Unraid User Scripts 中按 <code>*/5 * * * *</code> 定时执行；加 <code>--check-only</code> 参数可改为仅告警不自动拉起。</small>
         </div>

@@ -651,6 +651,24 @@ function aspire_handle_extra_action(string $action, array $input, array $cfg, st
             json_response(['ok' => true, 'timestamp' => date('c'), 'php_version' => PHP_VERSION, 'host' => $host, 'checks' => $checks]);
         }
 
+        case 'run_watchdog': {
+            $checkOnly = (!empty($input['check_only']) && $input['check_only'] !== 'false');
+            $args = $checkOnly ? ['--check-only'] : [];
+            $res = aspire_run_script('health_watchdog.sh', $args);
+            $log = trim((string)($res['raw'] ?? '')) ?: trim((string)($res['stderr'] ?? '')) ?: '(巡检完成，无异常输出)';
+            json_response(['ok' => true, 'log' => $log]);
+        }
+
+        case 'watchdog_logs': {
+            $logFile = rtrim($cfg['APPDATA_DIR'], '/') . '/logs/watchdog.log';
+            $lines = min(400, max(20, (int)($input['lines'] ?? 150)));
+            if (!is_file($logFile)) {
+                json_response(['ok' => true, 'log' => '(尚无巡检日志，点击「立即巡检」或配置定时任务后生成)']);
+            }
+            $out = (string)@shell_exec('tail -n ' . (int)$lines . ' ' . escapeshellarg($logFile) . ' 2>/dev/null');
+            json_response(['ok' => true, 'log' => $out ?: '(巡检日志为空)']);
+        }
+
         default:
             return false;
     }

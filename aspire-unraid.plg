@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.27.8">
+<!ENTITY version     "2026.12.27.9">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "77c670ab80c7b7c64c8bc6577746be4f">
+<!ENTITY pkgMD5      "50c6a026b1e789abf747c0ac7cdcf09b">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,10 @@
         icon="code">
 
 <CHANGES>
+###2026.12.27.9
+- Upgraded health_watchdog.sh to monitor and auto-heal both Unified Hub and auto_start standalone/Compose projects, with rotating watchdog.log and Unraid notifications.
+- Added one-click "Run Watchdog Now" and "Watchdog Logs" controls in Settings tab.
+- Made top KPI strip cards interactive quick-nav triggers (Hub tab, Port Map, Toolchain tab, and Doctor Diagnostics).
 ###2026.12.27.8
 - Expanded Docker image presets (MySQL 8, MongoDB 8, MinIO S3, Qdrant, Ollama, RabbitMQ, Seq) and Docker Compose starter presets (Ollama + OpenWebUI, MinIO + Redis).
 - Added one-click Reverse Proxy Config Snippet generator (Caddyfile &amp; Nginx with WebSocket/SSE/SignalR support) for running Hub and Compose HTTP services.
