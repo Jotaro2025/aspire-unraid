@@ -1792,23 +1792,22 @@
 
   // Managed Docker Containers Overview Modal
   let cachedManagedContainers = [];
-  async function loadManagedContainers() {
+  function renderManagedContainers() {
     const body = document.getElementById('containers-overview-body');
-    const pruneBtn = document.getElementById('btn-prune-exited-containers');
-    body.innerHTML = '<div class="aspire-empty">正在查询受管 Docker 容器...</div>';
-    try {
-      const res = await apiCall('managed_containers');
-      const list = res.containers || [];
-      cachedManagedContainers = list;
-      const exited = list.filter((c) => c.state !== 'running');
-      if (pruneBtn) pruneBtn.style.display = exited.length > 0 ? 'inline-flex' : 'none';
-      if (list.length === 0) {
-        body.innerHTML = '<div class="aspire-empty">当前没有运行中或已停止的插件托管容器。</div>';
-        return;
-      }
-      body.innerHTML = list
-        .map(
-          (c) => `
+    const q = (document.getElementById('containers-modal-search')?.value || '').trim().toLowerCase();
+    const onlyRun = !!document.getElementById('chk-containers-running-only')?.checked;
+    const list = cachedManagedContainers.filter((c) => {
+      if (onlyRun && c.state !== 'running') return false;
+      if (!q) return true;
+      return `${c.name || ''} ${c.image || ''} ${c.status || ''} ${c.ports || ''}`.toLowerCase().includes(q);
+    });
+    if (list.length === 0) {
+      body.innerHTML = `<div class="aspire-empty">${cachedManagedContainers.length ? '未找到匹配的受管容器。' : '当前没有运行中或已停止的插件托管容器。'}</div>`;
+      return;
+    }
+    body.innerHTML = list
+      .map(
+        (c) => `
           <div class="aspire-sdk-item">
             <div style="min-width:0;">
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
@@ -1825,39 +1824,53 @@
             </div>
           </div>
         `
-        )
-        .join('');
-      body.querySelectorAll('.btn-mc-inspect').forEach((b) => {
-        b.addEventListener('click', async () => {
-          try {
-            const r = await apiCall('container_inspect', { container: b.dataset.name });
-            openLogModal(`容器详情 — ${b.dataset.name}`, r.detail || '');
-          } catch (e) { showAlert(e.message, 'error'); }
-        });
+      )
+      .join('');
+    body.querySelectorAll('.btn-mc-inspect').forEach((b) => {
+      b.addEventListener('click', async () => {
+        try {
+          const r = await apiCall('container_inspect', { container: b.dataset.name });
+          openLogModal(`容器详情 — ${b.dataset.name}`, r.detail || '');
+        } catch (e) { showAlert(e.message, 'error'); }
       });
-      body.querySelectorAll('.btn-mc-restart').forEach((b) => {
-        b.addEventListener('click', () => withBusy(b, '重启中', async () => {
-          try {
-            await apiCall('managed_container_action', { container: b.dataset.name, command: 'restart' });
-            showAlert(`已重启容器 ${b.dataset.name}`, 'success');
-            loadManagedContainers();
-          } catch (e) { showAlert(e.message, 'error'); }
-        }));
+    });
+    body.querySelectorAll('.btn-mc-restart').forEach((b) => {
+      b.addEventListener('click', () => withBusy(b, '重启中', async () => {
+        try {
+          await apiCall('managed_container_action', { container: b.dataset.name, command: 'restart' });
+          showAlert(`已重启容器 ${b.dataset.name}`, 'success');
+          loadManagedContainers();
+        } catch (e) { showAlert(e.message, 'error'); }
+      }));
+    });
+    body.querySelectorAll('.btn-mc-remove').forEach((b) => {
+      b.addEventListener('click', async () => {
+        if (!(await showConfirmModal('删除已退出容器', `确认删除已停止的容器 ${b.dataset.name} 吗？（持久化数据卷不受影响）`, '确认删除'))) return;
+        try {
+          await apiCall('managed_container_action', { container: b.dataset.name, command: 'remove' });
+          showAlert(`已移除容器 ${b.dataset.name}`, 'success');
+          loadManagedContainers();
+        } catch (e) { showAlert(e.message, 'error'); }
       });
-      body.querySelectorAll('.btn-mc-remove').forEach((b) => {
-        b.addEventListener('click', async () => {
-          if (!(await showConfirmModal('删除已退出容器', `确认删除已停止的容器 ${b.dataset.name} 吗？（持久化数据卷不受影响）`, '确认删除'))) return;
-          try {
-            await apiCall('managed_container_action', { container: b.dataset.name, command: 'remove' });
-            showAlert(`已移除容器 ${b.dataset.name}`, 'success');
-            loadManagedContainers();
-          } catch (e) { showAlert(e.message, 'error'); }
-        });
-      });
+    });
+  }
+  async function loadManagedContainers() {
+    const body = document.getElementById('containers-overview-body');
+    const pruneBtn = document.getElementById('btn-prune-exited-containers');
+    body.innerHTML = '<div class="aspire-empty">正在查询受管 Docker 容器...</div>';
+    try {
+      const res = await apiCall('managed_containers');
+      const list = res.containers || [];
+      cachedManagedContainers = list;
+      const exited = list.filter((c) => c.state !== 'running');
+      if (pruneBtn) pruneBtn.style.display = exited.length > 0 ? 'inline-flex' : 'none';
+      renderManagedContainers();
     } catch (e) {
       body.innerHTML = `<div class="aspire-empty">查询失败: ${escapeHtml(e.message)}</div>`;
     }
   }
+  document.getElementById('containers-modal-search')?.addEventListener('input', renderManagedContainers);
+  document.getElementById('chk-containers-running-only')?.addEventListener('change', renderManagedContainers);
   document.getElementById('btn-containers-overview').addEventListener('click', () => {
     document.getElementById('aspire-containers-modal').style.display = 'flex';
     loadManagedContainers();

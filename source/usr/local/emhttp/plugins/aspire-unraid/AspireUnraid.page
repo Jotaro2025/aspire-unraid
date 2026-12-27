@@ -1447,6 +1447,12 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
         </div>
       </div>
       <div style="padding:14px 16px;overflow:auto;max-height:70vh;">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;">
+          <input type="text" id="containers-modal-search" class="aspire-search-input" style="flex:1;min-width:180px;" placeholder="筛选容器名 / 镜像 / 端口...">
+          <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;cursor:pointer;">
+            <input type="checkbox" id="chk-containers-running-only"> 仅看运行中
+          </label>
+        </div>
         <div id="containers-overview-body" class="aspire-sdk-list"></div>
       </div>
     </div>
