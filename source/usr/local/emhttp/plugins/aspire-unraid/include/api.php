@@ -1559,21 +1559,54 @@ switch ($action) {
         if ($target === null) {
             json_response(['ok' => false, 'error' => 'Project not found.'], 404);
         }
+        $dir = rtrim((string)($target['path'] ?? ''), '/');
+        $resolveAppsettings = static function (array $proj, string $rootDir): string {
+            $candidates = [];
+            if (!empty($proj['csproj'])) $candidates[] = dirname($proj['csproj']) . '/appsettings.json';
+            if (!empty($proj['apphost'])) $candidates[] = dirname($proj['apphost']) . '/appsettings.json';
+            if ($rootDir !== '') $candidates[] = $rootDir . '/appsettings.json';
+            foreach ($candidates as $cand) {
+                if (strpos($cand, '/mnt/') === 0 && is_file($cand)) return $cand;
+            }
+            return ($rootDir !== '' && strpos($rootDir, '/mnt/') === 0 && is_dir($rootDir)) ? ($rootDir . '/appsettings.json') : '';
+        };
+        $availKinds = [];
+        if ($dir !== '' && strpos($dir, '/mnt/') === 0 && is_dir($dir)) {
+            $availKinds[] = ['kind' => 'dotenv', 'label' => '.env'];
+            $appJson = $resolveAppsettings($target, $dir);
+            if ($appJson !== '' && (is_file($appJson) || str_starts_with((string)($target['project_type'] ?? ''), 'dotnet-') || str_starts_with((string)($target['project_type'] ?? ''), 'aspire-'))) {
+                $availKinds[] = ['kind' => 'appsettings', 'label' => 'appsettings.json'];
+            }
+        }
+        if (!empty($target['dockerfile']) && is_file($target['dockerfile'])) {
+            $availKinds[] = ['kind' => 'dockerfile', 'label' => 'Dockerfile'];
+        }
+        if (!empty($target['compose_file']) && is_file($target['compose_file'])) {
+            $availKinds[] = ['kind' => 'compose', 'label' => 'docker-compose.yml'];
+        }
+
         if ($kind === 'dotenv') {
-            $dir = rtrim((string)($target['path'] ?? ''), '/');
             if ($dir === '' || strpos($dir, '/mnt/') !== 0 || !is_dir($dir)) {
                 json_response(['ok' => false, 'error' => '项目目录无效。'], 400);
             }
             $filePath = $dir . '/.env';
             $content = is_file($filePath) ? (string)@file_get_contents($filePath, false, null, 0, 131072) : "# .env for {$target['name']}\n";
-            json_response(['ok' => true, 'path' => $filePath, 'content' => $content]);
+            json_response(['ok' => true, 'path' => $filePath, 'content' => $content, 'available_kinds' => $availKinds]);
+        }
+        if ($kind === 'appsettings') {
+            $filePath = $resolveAppsettings($target, $dir);
+            if ($filePath === '' || strpos($filePath, '/mnt/') !== 0) {
+                json_response(['ok' => false, 'error' => '未找到有效的 appsettings.json 路径。'], 404);
+            }
+            $content = is_file($filePath) ? (string)@file_get_contents($filePath, false, null, 0, 131072) : "{\n  \"Logging\": {\n    \"LogLevel\": {\n      \"Default\": \"Information\"\n    }\n  }\n}\n";
+            json_response(['ok' => true, 'path' => $filePath, 'content' => $content, 'available_kinds' => $availKinds]);
         }
         $filePath = ($kind === 'compose') ? (string)($target['compose_file'] ?? '') : (string)($target['dockerfile'] ?? '');
         if ($filePath === '' || strpos($filePath, '/mnt/') !== 0 || !is_file($filePath)) {
             json_response(['ok' => false, 'error' => '未找到对应的配置文件。'], 404);
         }
         $content = (string)@file_get_contents($filePath, false, null, 0, 131072);
-        json_response(['ok' => true, 'path' => $filePath, 'content' => $content]);
+        json_response(['ok' => true, 'path' => $filePath, 'content' => $content, 'available_kinds' => $availKinds]);
     }
 
     case 'save_project_file': {
@@ -1602,6 +1635,32 @@ switch ($action) {
                 json_response(['ok' => false, 'error' => "保存失败: {$filePath}"], 500);
             }
             @chmod($filePath, 0600);
+            json_response(['ok' => true, 'path' => $filePath]);
+        }
+        if ($kind === 'appsettings') {
+            $decoded = json_decode($content, true);
+            if ($decoded === null && json_last_error() !== JSON_ERROR_NONE) {
+                json_response(['ok' => false, 'error' => 'JSON 语法错误: ' . json_last_error_msg()], 400);
+            }
+            $dir = rtrim((string)($target['path'] ?? ''), '/');
+            $candidates = [];
+            if (!empty($target['csproj'])) $candidates[] = dirname($target['csproj']) . '/appsettings.json';
+            if (!empty($target['apphost'])) $candidates[] = dirname($target['apphost']) . '/appsettings.json';
+            if ($dir !== '') $candidates[] = $dir . '/appsettings.json';
+            $filePath = '';
+            foreach ($candidates as $cand) {
+                if (strpos($cand, '/mnt/') === 0 && is_file($cand)) { $filePath = $cand; break; }
+            }
+            if ($filePath === '' && $dir !== '' && strpos($dir, '/mnt/') === 0 && is_dir($dir)) {
+                $filePath = $dir . '/appsettings.json';
+            }
+            if ($filePath === '') {
+                json_response(['ok' => false, 'error' => '目标 appsettings.json 路径非法。'], 400);
+            }
+            $normalized = str_replace("\r\n", "\n", $content);
+            if (file_put_contents($filePath, rtrim($normalized) . "\n", LOCK_EX) === false) {
+                json_response(['ok' => false, 'error' => "保存失败: {$filePath}"], 500);
+            }
             json_response(['ok' => true, 'path' => $filePath]);
         }
         $filePath = ($kind === 'compose') ? (string)($target['compose_file'] ?? '') : (string)($target['dockerfile'] ?? '');

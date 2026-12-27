@@ -979,18 +979,46 @@
   async function openFileEditorModal(proj, kind) {
     try {
       const res = await apiCall('inspect_project_file', { id: proj.id, kind });
-      editingFileCtx = { id: proj.id, name: proj.name, kind };
-      const label = kind === 'compose' ? 'docker-compose.yml' : (kind === 'dotenv' ? '.env' : 'Dockerfile');
+      editingFileCtx = { id: proj.id, name: proj.name, kind, proj };
+      const labelMap = { compose: 'docker-compose.yml', dotenv: '.env', appsettings: 'appsettings.json', dockerfile: 'Dockerfile' };
+      const label = labelMap[kind] || 'Dockerfile';
       document.getElementById('file-editor-title').textContent = `编辑 ${label} — ${proj.name}`;
       document.getElementById('file-editor-path').textContent = res.path || '';
       document.getElementById('file-editor-content').value = res.content || '';
       const valBtn = document.getElementById('btn-validate-compose-file');
       if (valBtn) valBtn.style.display = kind === 'compose' ? 'inline-flex' : 'none';
+      const fmtJsonBtn = document.getElementById('btn-format-json-file');
+      if (fmtJsonBtn) fmtJsonBtn.style.display = kind === 'appsettings' ? 'inline-flex' : 'none';
+      const kindSel = document.getElementById('file-editor-kind-select');
+      if (kindSel) {
+        const kinds = Array.isArray(res.available_kinds) ? res.available_kinds : [];
+        if (kinds.length > 1) {
+          kindSel.innerHTML = kinds.map((k) => `<option value="${escapeHtml(k.kind)}"${k.kind === kind ? ' selected' : ''}>${escapeHtml(k.label)}</option>`).join('');
+          kindSel.style.display = 'inline-block';
+        } else {
+          kindSel.style.display = 'none';
+        }
+      }
       document.getElementById('aspire-file-editor-modal').style.display = 'flex';
     } catch (e) {
       showAlert('读取配置文件失败: ' + e.message, 'error');
     }
   }
+  document.getElementById('file-editor-kind-select')?.addEventListener('change', (e) => {
+    if (!editingFileCtx || !editingFileCtx.proj) return;
+    openFileEditorModal(editingFileCtx.proj, e.target.value);
+  });
+  document.getElementById('btn-format-json-file')?.addEventListener('click', () => {
+    const ta = document.getElementById('file-editor-content');
+    if (!ta) return;
+    try {
+      const parsed = JSON.parse(ta.value);
+      ta.value = JSON.stringify(parsed, null, 2) + '\n';
+      showAlert('JSON 语法有效并已格式化', 'success');
+    } catch (err) {
+      showAlert('JSON 语法错误: ' + err.message, 'error');
+    }
+  });
   function closeFileEditorModal() {
     document.getElementById('aspire-file-editor-modal').style.display = 'none';
     editingFileCtx = null;
