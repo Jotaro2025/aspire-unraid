@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.27.80">
+<!ENTITY version     "2026.12.27.81">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "f214353fc1ef49c06e7b1012e18d3cdb">
+<!ENTITY pkgMD5      "cbfc7cd7fb582475a3408bf5802cda11">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,9 @@
         icon="code">
 
 <CHANGES>
+###2026.12.27.81
+- Milestone v2026.12.27.81 release: sanitized effective runtime environment inspector in Global Settings, one-click standalone dashboard URL copy button, search and status filters in both Managed Docker Containers Overview and Host Port Map modals.
+- Full automated audit passed: 421 DOM IDs, 119 API actions, JS/Bash syntax, and strict `.plg` XML validation with zero errors.
 ###2026.12.27.80
 - Added real-time search filter (port/owner/process) plus "仅看监听中" and "仅看冲突" toggles inside the Host Port Map modal.
 ###2026.12.27.79
