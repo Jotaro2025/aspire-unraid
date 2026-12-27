@@ -2189,6 +2189,22 @@ server {
       if (pruneBtn) pruneBtn.style.display = res.docker.running ? 'inline-flex' : 'none';
       document.getElementById('tc-dotnet-root').textContent = 'DOTNET_ROOT: ' + (res.paths.dotnet_root || '');
 
+      const readyStrip = document.getElementById('tc-readiness-strip');
+      if (readyStrip) {
+        const steps = [
+          { ok: !!res.dotnetup.installed, label: '1. dotnetup' },
+          { ok: !!res.dotnet.has_sdk10, label: '2. .NET 10+ SDK' },
+          { ok: !!res.aspire.installed, label: '3. Aspire 17 CLI' },
+          { ok: !!res.docker.running, label: '4. Docker 服务' },
+          { ok: !!res.git.installed, label: '5. Git' },
+        ];
+        const doneCnt = steps.filter((s) => s.ok).length;
+        readyStrip.innerHTML =
+          `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><strong style="font-size:13px;">环境就绪度 (${doneCnt}/${steps.length})：</strong>` +
+          steps.map((s) => `<span class="aspire-badge ${s.ok ? 'running' : 'stopped'}">${s.ok ? '✓ ' : '○ '}${s.label}</span>`).join('') +
+          `</div><span class="aspire-muted">${doneCnt === steps.length ? '全部核心组件已就绪，可直接部署 Aspire 与 Docker 项目！' : '推荐按 1 → 2 → 3 顺序完成安装。'}</span>`;
+      }
+
       const diskBadge = document.getElementById('header-disk-badge');
       const kpiStorage = document.getElementById('kpi-storage');
       const kpiToolchain = document.getElementById('kpi-toolchain');
@@ -2657,9 +2673,18 @@ server {
 
     // Render Category 1: Unified Hub small projects
     if (hubList.length === 0) {
-      hubContainer.innerHTML = q
-        ? '<div class="aspire-empty">未匹配到符合筛选条件的 Hub 小项目。</div>'
-        : '<div class="aspire-empty">暂无接入 Hub 的小项目。可在「新建 / Git 克隆」中新建 .NET / Docker 镜像项目，或克隆含 Dockerfile 的仓库自动加入。</div>';
+      hubContainer.innerHTML = (q || activeTagFilter || activeProjectFilter !== 'all')
+        ? `<div class="aspire-empty"><div>未匹配到符合当前筛选条件的 Hub 项目。</div><div style="margin-top:10px;"><button type="button" class="aspire-btn aspire-btn-sm btn-empty-reset-filter">重置筛选条件</button></div></div>`
+        : `<div class="aspire-empty"><div>暂无接入 Hub 的独立小项目或容器。</div><div style="margin-top:10px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;"><button type="button" class="aspire-btn aspire-btn-primary aspire-btn-sm btn-empty-go-create">新建 / 克隆项目</button><button type="button" class="aspire-btn aspire-btn-secondary aspire-btn-sm btn-empty-scan">扫描已有目录</button></div></div>`;
+      hubContainer.querySelector('.btn-empty-reset-filter')?.addEventListener('click', () => {
+        if (searchInput) searchInput.value = '';
+        activeTagFilter = '';
+        activeProjectFilter = 'all';
+        document.querySelectorAll('#projects-filter-pills button').forEach((b) => b.classList.toggle('active', b.dataset.filter === 'all'));
+        renderProjects(cachedProjects);
+      });
+      hubContainer.querySelector('.btn-empty-go-create')?.addEventListener('click', () => document.querySelector('.aspire-tab[data-tab="create"]')?.click());
+      hubContainer.querySelector('.btn-empty-scan')?.addEventListener('click', () => document.getElementById('btn-scan-projects-dir')?.click());
     } else {
       hubContainer.innerHTML = hubList
         .map((p) => {
@@ -2768,9 +2793,10 @@ server {
 
     // Render Category 2: Standalone self-contained AppHost solutions & Docker Compose stacks
     if (standaloneList.length === 0) {
-      standaloneContainer.innerHTML = q
-        ? '<div class="aspire-empty">未匹配到符合筛选条件的独立聚合项目。</div>'
-        : '<div class="aspire-empty">暂无独立聚合项目。可在「新建 / Git 克隆」中创建 Aspire 解决方案，或克隆自带 AppHost / <code>docker-compose.yml</code> 的仓库。</div>';
+      standaloneContainer.innerHTML = (q || activeTagFilter || activeProjectFilter !== 'all')
+        ? '<div class="aspire-empty">未匹配到符合当前筛选条件的独立聚合项目。</div>'
+        : `<div class="aspire-empty"><div>暂无独立聚合项目（自带 AppHost 的 Aspire 解决方案或 Docker Compose 栈）。</div><div style="margin-top:10px;"><button type="button" class="aspire-btn aspire-btn-secondary aspire-btn-sm btn-empty-go-create">前往新建 / 粘贴 Compose YAML</button></div></div>`;
+      standaloneContainer.querySelector('.btn-empty-go-create')?.addEventListener('click', () => document.querySelector('.aspire-tab[data-tab="create"]')?.click());
     } else {
       standaloneContainer.innerHTML = standaloneList
         .map((p) => {
