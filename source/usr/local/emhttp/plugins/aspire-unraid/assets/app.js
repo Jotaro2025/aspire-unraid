@@ -1527,11 +1527,12 @@ server {
     document.getElementById('btn-run-diagnostics')?.click();
   });
 
-  // Project Notes & Tags Modal
+  // Project Rename, Notes & Tags Modal
   let editingNotesProject = null;
   function openNotesModal(proj) {
     editingNotesProject = proj;
-    document.getElementById('notes-modal-title').textContent = `备注与标签 — ${proj.name}`;
+    document.getElementById('notes-modal-title').textContent = `属性 / 备注与标签 — ${proj.name}`;
+    document.getElementById('notes-modal-name').value = proj.name || '';
     document.getElementById('notes-modal-text').value = proj.notes || '';
     document.getElementById('notes-modal-tags').value = Array.isArray(proj.tags) ? proj.tags.join(', ') : '';
     document.getElementById('aspire-notes-modal').style.display = 'flex';
@@ -1555,13 +1556,15 @@ server {
     e.preventDefault();
     if (!editingNotesProject) return;
     const proj = editingNotesProject;
+    const name = document.getElementById('notes-modal-name').value.trim();
     const notes = document.getElementById('notes-modal-text').value.trim();
     const tags = document.getElementById('notes-modal-tags').value.trim();
     try {
-      await apiCall('update_project', { id: proj.id, notes, tags });
+      await apiCall('update_project', { id: proj.id, name, notes, tags });
       closeNotesModal();
-      showAlert(`已更新「${proj.name}」的备注与标签`, 'success');
+      showAlert(`已更新「${name || proj.name}」的名称、备注与标签`, 'success');
       loadProjects();
+      loadHubStatus();
     } catch (err) {
       showAlert('保存失败: ' + err.message, 'error');
     }

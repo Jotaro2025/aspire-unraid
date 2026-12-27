@@ -1198,6 +1198,10 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
       </div>
       <form id="form-project-notes" class="aspire-form" style="padding:16px;">
         <div class="aspire-field">
+          <label>项目显示名称（仅字母、数字、<code>.</code>、<code>_</code>、<code>-</code>，重命名保留原数据目录）</label>
+          <input type="text" id="notes-modal-name" required>
+        </div>
+        <div class="aspire-field">
           <label>自定义分组标签（逗号分隔，最多 6 个）</label>
           <input type="text" id="notes-modal-tags" placeholder="例如：AI, 数据库, 实验">
           <div class="aspire-preset-row">

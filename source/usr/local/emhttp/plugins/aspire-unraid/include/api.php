@@ -1331,6 +1331,16 @@ switch ($action) {
         $found = false;
         foreach ($projects as &$p) {
             if ($p['id'] === $id) {
+                if (isset($input['name'])) {
+                    $newName = trim((string)$input['name']);
+                    if ($newName !== '' && preg_match('/^[a-zA-Z0-9._-]+$/', $newName) && $newName !== ($p['name'] ?? '')) {
+                        // Lock existing data_dir before renaming so persistent data stays attached
+                        if (empty($p['data_dir'])) {
+                            $p['data_dir'] = aspire_project_data_dir($p, $cfg);
+                        }
+                        $p['name'] = $newName;
+                    }
+                }
                 if (isset($input['dashboard_port'])) {
                     $p['dashboard_port'] = max(1024, (int)$input['dashboard_port']);
                 }
