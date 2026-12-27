@@ -228,6 +228,16 @@
     });
   });
 
+  const logWrapChk = document.getElementById('chk-log-wrap');
+  if (logWrapChk) {
+    logWrapChk.addEventListener('change', () => {
+      const pre = document.getElementById('modal-log-body');
+      if (!pre) return;
+      pre.style.whiteSpace = logWrapChk.checked ? 'pre-wrap' : 'pre';
+      pre.style.wordBreak = logWrapChk.checked ? 'break-all' : 'normal';
+    });
+  }
+
   document.getElementById('chk-auto-refresh-log').addEventListener('change', (e) => {
     if (logAutoRefreshTimer) {
       clearInterval(logAutoRefreshTimer);
