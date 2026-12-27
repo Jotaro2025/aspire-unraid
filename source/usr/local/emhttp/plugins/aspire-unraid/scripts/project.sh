@@ -775,6 +775,7 @@ cmd_status() {
     local pid_file="${RUN_DIR}/${project_id}.pid"
     local running="false"
     local pid=0
+    local uptime=""
     local git_branch=""
     local git_commit=""
     local git_dirty=0
@@ -785,6 +786,7 @@ cmd_status() {
         if [ -n "${p}" ] && kill -0 "${p}" 2>/dev/null; then
             running="true"
             pid="${p}"
+            uptime="$(ps -o etime= -p "${p}" 2>/dev/null | xargs || true)"
         else
             rm -f "${pid_file}"
         fi
@@ -796,7 +798,7 @@ cmd_status() {
         git_dirty="$(git -C "${target_dir}" status --porcelain 2>/dev/null | wc -l | tr -d ' ' || echo 0)"
     fi
 
-    echo "{\"ok\":true,\"running\":${running},\"pid\":${pid},\"branch\":\"$(json_escape "${git_branch}")\",\"commit\":\"$(json_escape "${git_commit}")\",\"dirty\":${git_dirty:-0}}"
+    echo "{\"ok\":true,\"running\":${running},\"pid\":${pid},\"uptime\":\"$(json_escape "${uptime}")\",\"branch\":\"$(json_escape "${git_branch}")\",\"commit\":\"$(json_escape "${git_commit}")\",\"dirty\":${git_dirty:-0}}"
 }
 
 cmd_logs() {

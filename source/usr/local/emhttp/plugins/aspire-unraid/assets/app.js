@@ -2452,7 +2452,7 @@ server {
         btnStart.style.display = 'inline-flex';
         btnStop.style.display = 'none';
       }
-      meta.textContent = `已接入 ${res.project_count} 个项目 · 固定端口 ${res.dashboard_port} · 目录 ${res.hub_dir}` + (res.running ? ` · PID ${res.pid}` : '');
+      meta.textContent = `已接入 ${res.project_count} 个项目 · 固定端口 ${res.dashboard_port} · 目录 ${res.hub_dir}` + (res.running ? ` · PID ${res.pid}${res.uptime ? ' · 运行时长 ' + res.uptime : ''}` : '');
     } catch (e) {
       document.getElementById('hub-meta').textContent = '获取 Hub 状态失败: ' + e.message;
     }
@@ -2803,6 +2803,10 @@ server {
       } else if (activeProjectFilter === 'running') {
         const isRun = (p.mode || 'standalone') === 'hub' ? p.hub_state === 'Running' : !!p.running;
         if (!isRun) return false;
+      } else if (activeProjectFilter === 'stopped') {
+        const isRun = (p.mode || 'standalone') === 'hub' ? p.hub_state === 'Running' : !!p.running;
+        const isUnhealthy = (p.hub_health || '').toLowerCase() === 'unhealthy';
+        if (isRun && !isUnhealthy) return false;
       }
       if (!q) return true;
       const portTokens = [
@@ -3013,7 +3017,7 @@ server {
                   <span class="aspire-badge ${badgeClass}">${badgeText}</span>
                   ${(p.tags || []).map((t) => `<span class="aspire-badge tag">#${escapeHtml(t)}</span>`).join('')}
                   <span class="aspire-muted project-docker-stat" style="${p.docker_stat ? '' : 'display:none;'}">${p.docker_stat ? '资源: ' + escapeHtml(p.docker_stat) : ''}</span>
-                  ${!isCompose && p.running ? `<span class="aspire-muted">PID: ${p.pid}</span>` : ''}
+                  ${!isCompose && p.running ? `<span class="aspire-muted">PID: ${p.pid}${p.uptime ? ' · 运行 ' + escapeHtml(p.uptime) : ''}</span>` : ''}
                 </div>
                 <div class="aspire-project-details">
                   <div>源码目录: <code>${escapeHtml(p.path)}</code></div>

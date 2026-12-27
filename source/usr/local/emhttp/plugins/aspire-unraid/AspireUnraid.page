@@ -125,6 +125,7 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
             <button type="button" class="aspire-btn aspire-btn-sm" data-filter="dotnet">.NET</button>
             <button type="button" class="aspire-btn aspire-btn-sm" data-filter="docker">Docker</button>
             <button type="button" class="aspire-btn aspire-btn-sm" data-filter="running">运行中</button>
+            <button type="button" class="aspire-btn aspire-btn-sm" data-filter="stopped">已停/异常</button>
           </div>
           <input type="text" id="projects-search" class="aspire-search-input" placeholder="筛选名称 / 端口 / 标签 / 备注 (按 / 聚焦)">
           <select id="projects-sort" class="aspire-select-compact">

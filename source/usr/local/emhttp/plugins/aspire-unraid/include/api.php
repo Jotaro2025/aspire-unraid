@@ -551,6 +551,7 @@ switch ($action) {
             'running' => $running,
             'reload_pending' => $reloadPending,
             'pid' => $st['pid'] ?? 0,
+            'uptime' => $st['uptime'] ?? '',
             'hub_dir' => $st['hub_dir'] ?? (rtrim($cfg['APPDATA_DIR'], '/') . '/hub'),
             'apphost_exists' => !empty($st['apphost_exists']),
             'project_count' => $hubCount,
@@ -760,6 +761,7 @@ switch ($action) {
                 $dashboardReady = $running ? aspire_probe_port($port) : false;
                 $p['running'] = $running;
                 $p['pid'] = $status['pid'] ?? 0;
+                $p['uptime'] = $status['uptime'] ?? '';
             }
 
             $p['git_branch'] = $status['branch'] ?? ($p['git_branch'] ?? '');

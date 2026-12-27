@@ -30,6 +30,7 @@ HUB_APPHOST="${HUB_DIR}/apphost.cs"
 cmd_status() {
     local running="false"
     local pid=0
+    local uptime=""
     local apphost_exists="false"
 
     if [ -f "${HUB_APPHOST}" ]; then
@@ -42,12 +43,13 @@ cmd_status() {
         if [ -n "${p}" ] && kill -0 "${p}" 2>/dev/null; then
             running="true"
             pid="${p}"
+            uptime="$(ps -o etime= -p "${p}" 2>/dev/null | xargs || true)"
         else
             rm -f "${HUB_PID_FILE}"
         fi
     fi
 
-    echo "{\"ok\":true,\"running\":${running},\"pid\":${pid},\"hub_dir\":\"$(json_escape "${HUB_DIR}")\",\"apphost_exists\":${apphost_exists}}"
+    echo "{\"ok\":true,\"running\":${running},\"pid\":${pid},\"uptime\":\"$(json_escape "${uptime}")\",\"hub_dir\":\"$(json_escape "${HUB_DIR}")\",\"apphost_exists\":${apphost_exists}}"
 }
 
 cmd_start() {

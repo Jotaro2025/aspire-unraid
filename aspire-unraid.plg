@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.27.58">
+<!ENTITY version     "2026.12.27.59">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "91d4245cde0571be13d97dfb9d826327">
+<!ENTITY pkgMD5      "5605a331eae51d039e053712392030c7">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,8 @@
         icon="code">
 
 <CHANGES>
+###2026.12.27.59
+- Added live process uptime reporting (`ps -o etime=`) to Unified Hub and standalone project status checks, displayed live uptime in Hub metadata, and added a "已停/异常" (`stopped`) filter pill to quickly isolate stopped or unhealthy services.
 ###2026.12.27.58
 - Added global Command Palette (`Ctrl+K` / `Cmd+K` and header `⌘K` button) with instant fuzzy filtering and keyboard navigation across all tabs, Hub/Aspire tools, and live managed projects.
 ###2026.12.27.57
