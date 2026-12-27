@@ -7,7 +7,17 @@
   let clonePathManuallyEdited = false;
   let alertTimer = null;
   let cachedProjects = [];
-  const activityHistory = [];
+  const activityHistory = (() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem('aspire_activity_history') || '[]');
+      return Array.isArray(saved) ? saved.slice(0, 60) : [];
+    } catch { return []; }
+  })();
+  function updateActivityBtnBadge() {
+    const b = document.getElementById('btn-activity-log');
+    if (b) b.textContent = activityHistory.length > 0 ? `操作记录 (${activityHistory.length})` : '操作记录';
+  }
+  updateActivityBtnBadge();
   let currentLogRefreshFn = null;
   let logAutoRefreshTimer = null;
   let asyncTaskPollTimer = null;
@@ -119,7 +129,9 @@
   function showAlert(msg, type = 'info') {
     const ts = new Date().toLocaleTimeString('zh-CN', { hour12: false });
     activityHistory.unshift(`[${ts}] [${type.toUpperCase()}] ${msg}`);
-    if (activityHistory.length > 40) activityHistory.length = 40;
+    if (activityHistory.length > 60) activityHistory.length = 60;
+    try { sessionStorage.setItem('aspire_activity_history', JSON.stringify(activityHistory)); } catch {}
+    updateActivityBtnBadge();
     const el = document.getElementById('aspire-alert');
     const txt = document.getElementById('aspire-alert-text');
     el.className = 'aspire-alert ' + type;
@@ -4775,6 +4787,7 @@ http:
       { cat: '工具', label: '一键启动全部自启独立项目', keywords: 'autostart standalone start batch', run: clickId('btn-start-autostart-standalone') },
       { cat: '工具', label: '刷新全部运行与工具链状态', keywords: 'refresh reload status', run: clickId('btn-refresh-all') },
       { cat: '工具', label: '查看本次会话操作记录', keywords: 'activity log history', run: clickId('btn-activity-log') },
+      { cat: '工具', label: '清空本次会话操作记录', keywords: 'clear activity log history', run: () => { activityHistory.length = 0; try { sessionStorage.removeItem('aspire_activity_history'); } catch {} updateActivityBtnBadge(); showAlert('已清空会话操作记录', 'info'); } },
     ];
     (cachedProjects || []).forEach((p) => {
       items.push({

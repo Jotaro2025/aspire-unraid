@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.28.21">
+<!ENTITY version     "2026.12.28.22">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "65b5fb5e483ede7e3e742774ed4cbbec">
+<!ENTITY pkgMD5      "f8a2cf59c48906b2f5ccabc629c74131">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,8 @@
         icon="code">
 
 <CHANGES>
+###2026.12.28.22
+- Persisted up to 60 session Activity Log entries across page reloads via `sessionStorage`, added live count badge on the header "操作记录" button, and added "清空本次会话操作记录" to the Command Palette.
 ###2026.12.28.21
 - Added one-click "校验 YAML 语法" shortcut directly inside Docker Compose project card menus (`docker compose config` validation without opening the file editor).
 ###2026.12.28.20
