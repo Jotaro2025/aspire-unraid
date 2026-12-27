@@ -295,6 +295,16 @@
   border-left: 3px solid #fbbf24;
   background: rgba(251, 191, 36, 0.035);
 }
+#aspire-app.aspire-compact .aspire-project-item {
+  padding: 9px 12px;
+  gap: 8px;
+}
+#aspire-app.aspire-compact .aspire-project-title {
+  margin-bottom: 2px;
+}
+#aspire-app.aspire-compact .aspire-project-details > div:not(:last-child) {
+  display: none;
+}
 
 .aspire-project-meta { flex: 1; min-width: 300px; }
 .aspire-project-title {

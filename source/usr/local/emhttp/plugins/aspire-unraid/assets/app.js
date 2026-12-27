@@ -2166,10 +2166,34 @@ server {
     document.getElementById('new-docker-preset-env').value = '';
   });
 
-  // Live search, type filter pills & dynamic custom tag filter
+  // Live search, type filter pills, sorting, compact view & dynamic custom tag filter
   let activeProjectFilter = 'all';
   let activeTagFilter = '';
+  let activeSortMode = localStorage.getItem('aspire_sort_mode') || 'default';
+  let compactView = localStorage.getItem('aspire_compact_view') === '1';
   const searchInput = document.getElementById('projects-search');
+  const sortSelect = document.getElementById('projects-sort');
+  const compactBtn = document.getElementById('btn-toggle-compact');
+  function applyCompactView() {
+    if (appEl) appEl.classList.toggle('aspire-compact', compactView);
+    if (compactBtn) compactBtn.textContent = compactView ? '详细视图' : '紧凑视图';
+  }
+  applyCompactView();
+  if (sortSelect) {
+    sortSelect.value = activeSortMode;
+    sortSelect.addEventListener('change', () => {
+      activeSortMode = sortSelect.value || 'default';
+      localStorage.setItem('aspire_sort_mode', activeSortMode);
+      renderProjects(cachedProjects);
+    });
+  }
+  if (compactBtn) {
+    compactBtn.addEventListener('click', () => {
+      compactView = !compactView;
+      localStorage.setItem('aspire_compact_view', compactView ? '1' : '0');
+      applyCompactView();
+    });
+  }
   if (searchInput) {
     searchInput.addEventListener('input', () => renderProjects(cachedProjects));
   }
@@ -2282,9 +2306,25 @@ server {
     const kpiProj = document.getElementById('kpi-projects');
     if (kpiProj) kpiProj.textContent = `一类 ${allHub.length} · 二类 ${allStandalone.length}`;
 
-    const sortByPin = (arr) => arr.slice().sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
-    const hubList = sortByPin(list.filter((p) => (p.mode || 'standalone') === 'hub'));
-    const standaloneList = sortByPin(list.filter((p) => (p.mode || 'standalone') !== 'hub'));
+    const sortProjects = (arr) =>
+      arr.slice().sort((a, b) => {
+        const pinDiff = (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0);
+        if (pinDiff !== 0) return pinDiff;
+        if (activeSortMode === 'name') {
+          return String(a.name || '').localeCompare(String(b.name || ''));
+        }
+        if (activeSortMode === 'running') {
+          const ar = (a.mode || 'standalone') === 'hub' ? (a.hub_state === 'Running' ? 1 : 0) : (a.running ? 1 : 0);
+          const br = (b.mode || 'standalone') === 'hub' ? (b.hub_state === 'Running' ? 1 : 0) : (b.running ? 1 : 0);
+          return br - ar || String(a.name || '').localeCompare(String(b.name || ''));
+        }
+        if (activeSortMode === 'newest') {
+          return String(b.created_at || '').localeCompare(String(a.created_at || ''));
+        }
+        return 0;
+      });
+    const hubList = sortProjects(list.filter((p) => (p.mode || 'standalone') === 'hub'));
+    const standaloneList = sortProjects(list.filter((p) => (p.mode || 'standalone') !== 'hub'));
     const runningStandalone = standaloneList.filter((p) => p.running).length;
 
     document.getElementById('hub-projects-summary').textContent = `共 ${hubList.length} 个小项目`;

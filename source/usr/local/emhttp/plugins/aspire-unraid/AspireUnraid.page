@@ -108,6 +108,13 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
             <button type="button" class="aspire-btn aspire-btn-sm" data-filter="running">运行中</button>
           </div>
           <input type="text" id="projects-search" class="aspire-search-input" placeholder="筛选项目名 / 镜像 / 备注 / 分支...">
+          <select id="projects-sort" style="padding:5px 8px;border-radius:5px;border:1px solid rgba(128,128,128,0.35);background:rgba(128,128,128,0.08);color:inherit;font-size:12px;">
+            <option value="default">排序: 置顶优先</option>
+            <option value="name">排序: 名称 A-Z</option>
+            <option value="running">排序: 运行中优先</option>
+            <option value="newest">排序: 最近创建</option>
+          </select>
+          <button type="button" class="aspire-btn aspire-btn-secondary aspire-btn-sm" id="btn-toggle-compact" title="切换紧凑/详细卡片视图">紧凑视图</button>
           <button type="button" class="aspire-btn aspire-btn-secondary aspire-btn-sm" id="btn-check-all-git" title="批量检查全部 Git 项目是否有远端新提交">检查全部 Git 更新</button>
           <button type="button" class="aspire-btn aspire-btn-primary aspire-btn-sm" id="btn-pull-all-outdated" style="display:none;">一键更新全部过期仓库</button>
         </div>

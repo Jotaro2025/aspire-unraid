@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.27.18">
+<!ENTITY version     "2026.12.27.19">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "c3bfe64672c54a11e4854e2d107b60b8">
+<!ENTITY pkgMD5      "89fa5d63d572af01f0ddb5f8cff4f2e3">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,8 @@
         icon="code">
 
 <CHANGES>
+###2026.12.27.19
+- Added Compact / Detailed card view toggle and project sorting selector (Pinned first / Name A-Z / Running first / Newest) persisted in browser localStorage.
 ###2026.12.27.18
 - Added direct `.env` file online editor and non-disruptive `docker compose pull` pre-pull button for Docker Compose stacks.
 ###2026.12.27.17
