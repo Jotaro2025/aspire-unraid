@@ -1550,10 +1550,11 @@ cmd_branches() {
         echo '{"ok":false,"error":"Not a Git repository."}'
         exit 1
     fi
-    local current branches
+    local current branches tags
     current="$(git -C "${target_dir}" rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
     branches="$(git -C "${target_dir}" branch --format='%(refname:short)' 2>/dev/null || true)"
-    echo "{\"ok\":true,\"current\":\"$(json_escape "${current}")\",\"branches\":\"$(json_escape "${branches}")\"}"
+    tags="$(git -C "${target_dir}" tag --sort=-creatordate 2>/dev/null | head -n 15 || true)"
+    echo "{\"ok\":true,\"current\":\"$(json_escape "${current}")\",\"branches\":\"$(json_escape "${branches}")\",\"tags\":\"$(json_escape "${tags}")\"}"
 }
 
 cmd_checkout() {

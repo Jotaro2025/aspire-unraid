@@ -513,9 +513,15 @@
       document.getElementById('branch-modal-current').textContent = `当前分支：${res.current || '(未知)'}`;
       const sel = document.getElementById('branch-modal-select');
       const branches = (res.branches || '').split('\n').map((s) => s.trim()).filter(Boolean);
-      sel.innerHTML = branches.length
-        ? branches.map((b) => `<option value="${escapeHtml(b)}" ${b === res.current ? 'selected' : ''}>${escapeHtml(b)}</option>`).join('')
-        : '<option value="">(无本地分支)</option>';
+      const tags = (res.tags || '').split('\n').map((s) => s.trim()).filter(Boolean);
+      let optsHtml = '';
+      if (branches.length) {
+        optsHtml += '<optgroup label="本地分支">' + branches.map((b) => `<option value="${escapeHtml(b)}" ${b === res.current ? 'selected' : ''}>${escapeHtml(b)}</option>`).join('') + '</optgroup>';
+      }
+      if (tags.length) {
+        optsHtml += '<optgroup label="最近标签 (Tags)">' + tags.map((t) => `<option value="${escapeHtml(t)}">🏷 ${escapeHtml(t)}</option>`).join('') + '</optgroup>';
+      }
+      sel.innerHTML = optsHtml || '<option value="">(无本地分支或标签)</option>';
       document.getElementById('branch-modal-input').value = '';
       document.getElementById('aspire-branch-modal').style.display = 'flex';
     } catch (e) {
