@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.27.61">
+<!ENTITY version     "2026.12.27.62">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "2c9bd1ca92d0c86bd3863390ff36caef">
+<!ENTITY pkgMD5      "ace0ffc6821233a05bef48385c148f0e">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,8 @@
         icon="code">
 
 <CHANGES>
+###2026.12.27.62
+- Removed in-plugin update checking and one-click updater (`check_plugin_update` / `update_plugin_now`) to follow standard Unraid Plugins Manager conventions.
 ###2026.12.27.61
 - Fixed in-app one-click plugin update (`update_plugin_now`) failing with "Not reinstalling same version": now downloads the fresh `.plg` manifest (with CDN cache-busting and proxy support) to `/tmp/plugins/aspire-unraid.plg` before invoking Unraid `plugin update`.
 ###2026.12.27.60

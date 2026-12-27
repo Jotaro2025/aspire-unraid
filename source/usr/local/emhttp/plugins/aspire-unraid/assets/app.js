@@ -4111,56 +4111,6 @@ server {
     });
   }
 
-  const checkUpdateBtn = document.getElementById('btn-check-update');
-  const doUpdateBtn = document.getElementById('btn-do-update');
-  if (checkUpdateBtn) {
-    checkUpdateBtn.addEventListener('click', (e) => {
-      withBusy(e.currentTarget, '检查中...', async () => {
-        const statusEl = document.getElementById('about-update-status');
-        try {
-          const res = await apiCall('check_plugin_update');
-          statusEl.style.display = 'block';
-          if (res.has_update) {
-            statusEl.innerHTML = `<span style="color:#22c55e;font-weight:600;">发现新版本 v${escapeHtml(res.latest_version)}</span>（当前 v${escapeHtml(res.current_version)}），可直接点击「立即在线更新」或前往 Unraid Plugins 更新。`;
-            if (doUpdateBtn) {
-              doUpdateBtn.textContent = `立即更新到 v${res.latest_version}`;
-              doUpdateBtn.style.display = 'inline-flex';
-            }
-            showAlert(`发现新版本 v${res.latest_version}！`, 'success');
-          } else {
-            statusEl.textContent = `当前已是最新版本 (v${res.current_version} / 远端 v${res.latest_version})。`;
-            if (doUpdateBtn) doUpdateBtn.style.display = 'none';
-            showAlert(`当前已是最新版本 (v${res.current_version})`, 'success');
-          }
-          if (res.changes) {
-            openLogModal(`aspire-unraid 更新日志 (最新 v${res.latest_version})`, res.changes);
-          }
-        } catch (err) {
-          statusEl.style.display = 'block';
-          statusEl.textContent = '检查更新失败: ' + err.message;
-          showAlert('检查更新失败: ' + err.message, 'error');
-        }
-      });
-    });
-  }
-  if (doUpdateBtn) {
-    doUpdateBtn.addEventListener('click', async (e) => {
-      if (!(await showConfirmModal('在线更新插件', '将调用 Unraid 官方 plugin 工具原地更新 aspire-unraid 插件，持久化数据与运行中的项目配置不会丢失。确认更新吗？', '立即更新'))) return;
-      await withBusy(e.currentTarget, '更新中...', async () => {
-        try {
-          showAlert('正在通过 Unraid 官方 plugin 工具下载并更新插件...', 'info');
-          const res = await apiCall('update_plugin_now');
-          showAlert(`插件已更新至 v${res.version}，2 秒后自动刷新页面...`, 'success');
-          if (res.log) openLogModal('插件在线更新日志', res.log);
-          setTimeout(() => window.location.reload(), 2000);
-        } catch (err) {
-          showAlert('插件更新失败: ' + err.message, 'error');
-          if (err.log) openLogModal('插件更新错误日志', err.log);
-        }
-      });
-    });
-  }
-
   // Global Command Palette (Ctrl+K)
   let cmdPaletteItems = [];
   let cmdPaletteIndex = 0;
@@ -4187,7 +4137,6 @@ server {
       { cat: '工具', label: '持久化目录磁盘空间分布分析', keywords: 'storage disk space du', run: () => openStorageBreakdownModal() },
       { cat: '工具', label: '运行一键环境诊断 (Doctor)', keywords: 'doctor diagnostics health', run: clickId('btn-run-diagnostics') },
       { cat: '工具', label: '搜索 Aspire 17 官方 API 文档', keywords: 'docs api search', run: clickId('btn-aspire-docs') },
-      { cat: '工具', label: '检查插件在线更新', keywords: 'update check version', run: () => { switchTab('about')(); clickId('btn-check-update')(); } },
       { cat: '工具', label: '刷新全部运行与工具链状态', keywords: 'refresh reload status', run: clickId('btn-refresh-all') },
       { cat: '工具', label: '查看本次会话操作记录', keywords: 'activity log history', run: clickId('btn-activity-log') },
     ];
