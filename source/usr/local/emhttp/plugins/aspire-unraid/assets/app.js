@@ -2787,6 +2787,27 @@ server {
   }
 
   function renderProjects(allList) {
+    // Update live counts on filter pills
+    const pillLabels = { all: '全部', dotnet: '.NET', docker: 'Docker', git: 'Git', pinned: '已置顶', running: '运行中', stopped: '已停/异常' };
+    const pillCounts = { all: allList.length, dotnet: 0, docker: 0, git: 0, pinned: 0, running: 0, stopped: 0 };
+    allList.forEach((p) => {
+      const pt = p.project_type || '';
+      if (pt.startsWith('dotnet-') || pt.startsWith('aspire-')) pillCounts.dotnet++;
+      if (['docker-dockerfile', 'docker-image', 'docker-compose'].includes(pt)) pillCounts.docker++;
+      if (p.git_branch || p.repo_url) pillCounts.git++;
+      if (p.pinned) pillCounts.pinned++;
+      const isRun = (p.mode || 'standalone') === 'hub' ? p.hub_state === 'Running' : !!p.running;
+      const isUnhealthy = (p.hub_health || '').toLowerCase() === 'unhealthy';
+      if (isRun) pillCounts.running++;
+      if (!isRun || isUnhealthy) pillCounts.stopped++;
+    });
+    document.querySelectorAll('#projects-filter-pills button[data-filter]').forEach((btn) => {
+      const f = btn.dataset.filter;
+      if (pillLabels[f]) {
+        btn.textContent = `${pillLabels[f]} (${pillCounts[f] || 0})`;
+      }
+    });
+
     // Render dynamic custom tag filter bar
     const tagBar = document.getElementById('projects-tag-bar');
     if (tagBar) {
@@ -2820,6 +2841,10 @@ server {
       } else if (activeProjectFilter === 'dotnet') {
         const pt = p.project_type || '';
         if (!pt.startsWith('dotnet-') && !pt.startsWith('aspire-')) return false;
+      } else if (activeProjectFilter === 'git') {
+        if (!p.git_branch && !p.repo_url) return false;
+      } else if (activeProjectFilter === 'pinned') {
+        if (!p.pinned) return false;
       } else if (activeProjectFilter === 'running') {
         const isRun = (p.mode || 'standalone') === 'hub' ? p.hub_state === 'Running' : !!p.running;
         if (!isRun) return false;
