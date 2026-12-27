@@ -252,7 +252,13 @@ switch ($action) {
             if ($pHttp !== '') $envPrefix .= 'HTTP_PROXY=' . escapeshellarg($pHttp) . ' http_proxy=' . escapeshellarg($pHttp) . ' ';
             if ($pHttps !== '') $envPrefix .= 'HTTPS_PROXY=' . escapeshellarg($pHttps) . ' https_proxy=' . escapeshellarg($pHttps) . ' ';
         }
-        $cmd = $envPrefix . escapeshellcmd($pluginBin) . ' update ' . escapeshellarg(ASPIRE_PLUGIN_NAME . '.plg') . ' 2>&1';
+        $plgBootFile = '/boot/config/plugins/' . ASPIRE_PLUGIN_NAME . '.plg';
+        if (is_file($plgBootFile)) {
+            $cmd = $envPrefix . escapeshellcmd($pluginBin) . ' update ' . escapeshellarg(ASPIRE_PLUGIN_NAME . '.plg') . ' 2>&1';
+        } else {
+            // If originally installed via upgradepkg (.txz) without a .plg on flash, use `plugin install <url>` to register & upgrade
+            $cmd = $envPrefix . escapeshellcmd($pluginBin) . ' install ' . escapeshellarg(ASPIRE_PLUGIN_PLG_URL) . ' 2>&1';
+        }
         $out = [];
         $code = 0;
         exec($cmd, $out, $code);

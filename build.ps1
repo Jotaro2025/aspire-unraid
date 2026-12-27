@@ -21,6 +21,10 @@ New-Item -ItemType Directory -Force -Path $ArchiveDir | Out-Null
 
 Copy-Item -Path (Join-Path $RootDir "source\*") -Destination $StageDir -Recurse -Force
 
+# Stamp installed package version file for upgradepkg-only installs without .plg
+$VerFile = Join-Path $StageDir "usr\local\emhttp\plugins\$PluginName\VERSION"
+[System.IO.File]::WriteAllText($VerFile, "$Version`n", (New-Object System.Text.UTF8Encoding($false)))
+
 # Convert shell scripts and Unraid event hooks to Unix LF endings
 Get-ChildItem -Path $StageDir -Recurse -File | Where-Object {
     $_.Extension -in @(".sh", ".page", ".php") -or $_.Directory.Name -eq "event"

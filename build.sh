@@ -16,6 +16,7 @@ rm -rf "${STAGE_DIR}"
 mkdir -p "${STAGE_DIR}" "${ARCHIVE_DIR}"
 
 cp -a "${ROOT_DIR}/source/." "${STAGE_DIR}/"
+printf '%s\n' "${VERSION}" > "${STAGE_DIR}/usr/local/emhttp/plugins/${PLUGIN_NAME}/VERSION"
 
 # Ensure Unix LF line endings and executable permissions for scripts & event hooks
 find "${STAGE_DIR}" -type f \( -name '*.sh' -o -path '*/event/*' \) -exec sed -i 's/\r$//' {} +

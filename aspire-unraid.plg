@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.27.3">
+<!ENTITY version     "2026.12.27.4">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "0c1f4984be32f1dbae67c80b99cb726d">
+<!ENTITY pkgMD5      "b08bb9ef3d2530b91c2a0a419db7638e">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,9 @@
         icon="code">
 
 <CHANGES>
+###2026.12.27.4
+- Fixed in-place plugin update when installed via upgradepkg (.txz) without /boot/config/plugins/aspire-unraid.plg (automatically falls back to `plugin install` to register the .plg on flash).
+- Added VERSION stamp in .txz so installed version displays accurately even without a .plg file.
 ###2026.12.27.3
 - Added host Port Allocation &amp; Listening Map modal (Hub, OTLP/Resource, Docker mappings, Compose, standalone dashboards with conflict &amp; live listening indicators).
 - Added Git Commit History &amp; one-click Rollback/Checkout modal (last 20 commits with copy hash &amp; detached HEAD checkout).

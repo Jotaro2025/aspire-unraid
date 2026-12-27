@@ -22,6 +22,13 @@ function aspire_get_plugin_version(): string {
             return $m[1];
         }
     }
+    $verFile = '/usr/local/emhttp/plugins/' . ASPIRE_PLUGIN_NAME . '/VERSION';
+    if (is_file($verFile)) {
+        $v = trim((string)@file_get_contents($verFile));
+        if ($v !== '') {
+            return $v;
+        }
+    }
     return '2026.12.27';
 }
 
