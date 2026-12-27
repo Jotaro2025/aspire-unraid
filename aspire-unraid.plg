@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.27.49">
+<!ENTITY version     "2026.12.27.50">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "eda38a3ccbb78134cd7d4493a25860c1">
+<!ENTITY pkgMD5      "f38adb85f2ab42c9adcf2b028bb6c4e5">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,9 @@
         icon="code">
 
 <CHANGES>
+###2026.12.27.50
+- Milestone v2026.12.27.50 release: click-to-copy path chips, configurable visibility-aware auto-refresh, Git release tags checkout, Hub Dashboard URL copy, single-project redacted JSON export, Aspire 17 PG 18.6 + Redis 8.10 Compose presets, clipboard Git URL paste, log viewer line-wrap toggle, and `/mnt` dir picker in Global Settings.
+- Full automated DOM/API/JS/Bash consistency audit passed with zero errors.
 ###2026.12.27.49
 - Wired the `/mnt` Directory Path Picker directly to `APPDATA_DIR` and `PROJECTS_DIR` inputs in Global Settings.
 ###2026.12.27.48
