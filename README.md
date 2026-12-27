@@ -5,11 +5,11 @@
 ## 核心能力
 
 1. **两类清晰分区的 Aspire 与 Docker 项目托管**
-   - **一类 · 统一 Hub 聚合托管（独立小项目与 Docker 容器集合）**：自动维护单一常驻 Aspire 17 `apphost.cs` + `apphost.run.json`（支持 `apphost.custom.cs` 自定义 C# 扩展片段不被覆盖），通过 `AddDotnetProject` / `AddExecutable`（支持自定义启动命令与参数，兼容 `uv`/`uvicorn`/`pnpm`/`bun`）/ `AddDockerfile` / `AddContainer` 将多个项目聚合在**同一个固定端口 + 同一个固定密钥**的 Aspire 仪表盘中；支持跨服务依赖（`WithReference` + `WaitFor`）与删除依赖提醒、HTTP 健康检查（`WithHttpHealthCheck`）、自动解析 `EXPOSE` / `ASPNETCORE_HTTP_PORTS` / `VOLUME` / `.env.example`、自定义 Docker 运行参数（GPU / Intel 核显 / `--shm-size` / `--network` / `--restart` / 内存与 CPU 限额）、注入 Unraid Docker 标签与图标（`net.unraid.docker.icon`）、异步实时 CPU/内存占用展示、一键切换原生/Dockerfile 运行模式与 `WithExplicitStart()`（按需启动）、在线预览 `apphost.cs` 与编辑 `Dockerfile`。
-   - **二类 · 独立聚合项目（自带 AppHost / Docker Compose）**：针对本身包含 `*AppHost*.csproj` / `apphost.cs` 的完整 Aspire 解决方案，以及 `docker-compose.yml` / `compose.yaml` 多容器项目（支持直接粘贴 YAML 创建、内置预设模板、在线编辑保存、自动 `.env` 初始化与同步、逐服务状态徽章点击查看单服务日志或单独重启、一键拉取镜像重建、局域网端口直达与阵列自启开关）。
-2. **极简新建 + Visual Studio 风格 Git 克隆 + 后台异步任务与备份恢复**
+   - **一类 · 统一 Hub 聚合托管（独立小项目与 Docker 容器集合）**：自动维护单一常驻 Aspire 17 `apphost.cs` + `apphost.run.json`（支持 `apphost.custom.cs` 自定义 C# 扩展片段不被覆盖），通过 `AddDotnetProject` / `AddExecutable`（支持自定义启动命令与参数，兼容 `uv`/`uvicorn`/`pnpm`/`bun`）/ `AddDockerfile` / `AddContainer` 将多个项目聚合在**同一个固定端口 + 同一个固定密钥**的 Aspire 仪表盘中；支持跨服务依赖（`WithReference` + `WaitFor`）、**SVG 依赖拓扑图**、**宿主机端口分配与监听总览**、保存前端口冲突检测、一键克隆实例、项目置顶收藏与用途备注、HTTP 健康检查（`WithHttpHealthCheck`）、一键生成多阶段 `Dockerfile`、自动解析 `EXPOSE` / `ASPNETCORE_HTTP_PORTS` / `VOLUME` / `.env.example`、自定义 Docker 运行参数（GPU / Intel 核显 / `--shm-size` / `--network` / `--restart` / 内存与 CPU 限额）、注入 Unraid Docker 标签与图标（`net.unraid.docker.icon`）、镜像元数据检视、异步实时 CPU/内存占用展示、一键切换原生/Dockerfile 运行模式与 `WithExplicitStart()`（按需启动）。
+   - **二类 · 独立聚合项目（自带 AppHost / Docker Compose）**：针对本身包含 `*AppHost*.csproj` / `apphost.cs` 的完整 Aspire 解决方案，以及 `docker-compose.yml` / `compose.yaml` 多容器项目（支持直接粘贴 YAML 创建、内置预设模板、在线编辑与 `docker compose config` YAML 语法校验、自动 `.env` 初始化与 `.env.example` 一键导入、逐服务状态徽章点击查看单服务日志或单独重启、一键拉取镜像重建、局域网端口直达与批量停止）。
+2. **极简新建 + Visual Studio 风格 Git 克隆 + 后台异步任务与版本回滚**
    - 新建/克隆默认仅展示核心必填项，其余选项收纳在折叠的「高级选项」中；支持免 Unraid XML 模板快捷托管现成 Docker 镜像（支持 Unraid 本地已有镜像下拉选择 + Redis/PostgreSQL/Nginx/Adminer/OpenWebUI 快捷预设 + 自动 `docker image inspect` 探测端口与卷）。
-   - Git 克隆自动按仓库名拼接路径，支持 GitHub CLI (`gh`) 设备码 OAuth 登录并下拉选择私人仓库；克隆后自动探测项目类型并自动归类；支持 `/mnt/...` 图形化目录路径选择器、一键扫描 `PROJECTS_DIR` 批量导入未登记目录、远端 Git 新提交检测、环境变量批量粘贴 `.env` 解析、重型构建/SDK 安装后台异步执行 + 实时日志流、日志自动轮转与一键清理，以及全局配置与项目清单 JSON 导出（支持脱敏导出）/导入恢复。
+   - Git 克隆自动按仓库名拼接路径，支持 GitHub CLI (`gh`) 设备码 OAuth 登录并下拉选择私人仓库；支持 `/mnt/...` 图形化目录路径选择器、一键扫描 `PROJECTS_DIR` 批量导入未登记目录、批量远端 Git 新提交检测、**Git 提交历史查看与一键回滚**、环境变量批量粘贴/`.env` 导出与防肩窥掩码、重型构建/SDK 安装后台异步执行 + 实时日志流与关键字搜索过滤、日志自动轮转与一键清理、**一键环境诊断 (Doctor)**、以及全局配置与项目清单 JSON 导出（支持脱敏导出）/导入恢复。
 3. **`.NET` 多版本管理（`dotnetup`）+ `Aspire CLI` + `NuGet.Config` + `Git` + `Docker` 空间清理**
    - WebGUI 后台异步一键安装 `dotnetup`、按通道或版本安装/卸载 `.NET SDK`（含 `.NET 10+` 前置检查）、安装 `Aspire CLI`、在线编辑隔离 `NuGet.Config`（内置官方/华为云/腾讯云镜像源预设）、检测宿主机 `libicu`、Docker / Compose 状态与空间占用，并提供一键安全清理 Docker 悬空镜像/BuildKit 缓存、插件日志与 NuGet 缓存。
    - 独立 **「Git 设置与 SSH 密钥」** 标签页：图形化配置 `user.name`、`user.email`、`pull.rebase`、`http/https proxy`、`http.sslVerify`、`safe.directory=*`、隔离 HTTPS 凭据以及插件专用 `ed25519` SSH 密钥（不污染宿主机 `/root/.gitconfig` 与 `/root/.ssh`）。
@@ -43,6 +43,7 @@ aspire-unraid/
     ├── scripts/
     │   ├── env.sh                                     # 统一环境变量加载（隔离存储、SSH 与日志轮转）
     │   ├── async_task.sh                              # 后台异步任务执行与实时日志轮询
+    │   ├── health_watchdog.sh                         # Unraid User Scripts / Cron 定时巡检自愈脚本
     │   ├── toolchain.sh                               # dotnetup / Aspire CLI / Git / 磁盘与缓存清理
     │   ├── hub.sh                                     # 统一 Aspire Hub 生命周期管理
     │   ├── project.sh                                 # 项目创建/克隆/检测/构建/Compose/Git 更新检测

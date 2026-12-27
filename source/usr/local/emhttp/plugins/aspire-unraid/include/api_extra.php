@@ -498,6 +498,105 @@ function aspire_handle_extra_action(string $action, array $input, array $cfg, st
             json_response(['ok' => true, 'project' => $clone, 'reload_pending' => aspire_is_hub_reload_pending($cfg)]);
         }
 
+        case 'validate_compose_yaml': {
+            $id = (string)($input['id'] ?? '');
+            $content = (string)($input['content'] ?? '');
+            $projects = aspire_load_projects();
+            $target = null;
+            foreach ($projects as $p) {
+                if ($p['id'] === $id) { $target = $p; break; }
+            }
+            if ($target === null || empty($target['path']) || !is_dir($target['path'])) {
+                json_response(['ok' => false, 'error' => 'Project directory not found.'], 404);
+            }
+            $tmpFile = '/var/run/' . ASPIRE_PLUGIN_NAME . '/validate_' . bin2hex(random_bytes(4)) . '.yml';
+            @mkdir(dirname($tmpFile), 0755, true);
+            file_put_contents($tmpFile, str_replace("\r\n", "\n", $content));
+            $res = aspire_run_script('project.sh', ['compose-validate', $target['path'], $tmpFile]);
+            @unlink($tmpFile);
+            json_response($res, !empty($res['ok']) ? 200 : 400);
+        }
+
+        case 'generate_dockerfile': {
+            $id = (string)($input['id'] ?? '');
+            $projects = aspire_load_projects();
+            $targetIdx = -1;
+            foreach ($projects as $idx => $p) {
+                if ($p['id'] === $id) { $targetIdx = $idx; break; }
+            }
+            if ($targetIdx < 0) {
+                json_response(['ok' => false, 'error' => 'Project not found.'], 404);
+            }
+            $p = $projects[$targetIdx];
+            $dir = rtrim((string)($p['path'] ?? ''), '/');
+            if ($dir === '' || strpos($dir, '/mnt/') !== 0 || !is_dir($dir)) {
+                json_response(['ok' => false, 'error' => '项目源码目录无效。'], 400);
+            }
+            $dfPath = $dir . '/Dockerfile';
+            if (is_file($dfPath)) {
+                json_response(['ok' => false, 'error' => '项目目录已存在 Dockerfile，可直接点击编辑或切换运行方式。'], 400);
+            }
+            $pt = (string)($p['project_type'] ?? '');
+            $tpl = '';
+            if (strpos($pt, 'dotnet-') === 0) {
+                $csprojName = !empty($p['csproj']) ? basename((string)$p['csproj']) : '*.csproj';
+                $dllName = preg_replace('/\.csproj$/i', '', $csprojName) . '.dll';
+                if ($csprojName === '*.csproj') $dllName = 'App.dll';
+                $tpl = "FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build\nWORKDIR /src\nCOPY . .\nRUN dotnet publish -c Release -o /app/publish\n\nFROM mcr.microsoft.com/dotnet/aspnet:10.0\nWORKDIR /app\nCOPY --from=build /app/publish .\nENV ASPNETCORE_URLS=http://+:8080\nEXPOSE 8080\nENTRYPOINT [\"dotnet\", \"{$dllName}\"]\n";
+            } elseif ($pt === 'node') {
+                $tpl = "FROM node:22-alpine\nWORKDIR /app\nCOPY package*.json ./\nRUN npm ci --omit=dev || npm install\nCOPY . .\nEXPOSE 3000\nCMD [\"npm\", \"start\"]\n";
+            } elseif ($pt === 'python') {
+                $entry = is_file($dir . '/app.py') ? 'app.py' : 'main.py';
+                $tpl = "FROM python:3.12-slim\nWORKDIR /app\nCOPY requirements.txt* ./\nRUN if [ -f requirements.txt ]; then pip install --no-cache-dir -r requirements.txt; fi\nCOPY . .\nEXPOSE 8000\nCMD [\"python\", \"{$entry}\"]\n";
+            } elseif ($pt === 'go') {
+                $tpl = "FROM golang:1.23-alpine AS build\nWORKDIR /src\nCOPY go.mod go.sum* ./\nRUN go mod download\nCOPY . .\nRUN CGO_ENABLED=0 go build -o /app/server .\n\nFROM alpine:3.20\nWORKDIR /app\nCOPY --from=build /app/server .\nEXPOSE 8080\nCMD [\"/app/server\"]\n";
+            } else {
+                $tpl = "FROM alpine:3.20\nWORKDIR /app\nCOPY . .\nEXPOSE 8080\nCMD [\"sh\"]\n";
+            }
+            if (file_put_contents($dfPath, $tpl, LOCK_EX) === false) {
+                json_response(['ok' => false, 'error' => "写入 {$dfPath} 失败"], 500);
+            }
+            $projects[$targetIdx]['dockerfile'] = $dfPath;
+            aspire_save_projects($projects);
+            json_response(['ok' => true, 'path' => $dfPath, 'content' => $tpl]);
+        }
+
+        case 'run_diagnostics': {
+            $checks = [];
+            $addCheck = function (string $name, string $level, string $detail) use (&$checks) {
+                $checks[] = ['name' => $name, 'level' => $level, 'detail' => $detail];
+            };
+
+            $tc = aspire_run_script('toolchain.sh', ['status']);
+            $hubSt = aspire_run_script('hub.sh', ['status']);
+            $plgExists = is_file('/boot/config/plugins/' . ASPIRE_PLUGIN_NAME . '.plg');
+            $addCheck('插件版本与 .plg 注册', $plgExists ? 'ok' : 'warn', '当前 v' . aspire_get_plugin_version() . ($plgExists ? ' · .plg 已注册到 U 盘' : ' · 未检测到 /boot/config/plugins/aspire-unraid.plg（在线更新将自动注册）'));
+            $addCheck('Unraid 阵列与存储目录', !empty($tc['host']['appdata_writable']) ? 'ok' : 'error', ($cfg['APPDATA_DIR'] ?? '') . ' · 可用 ' . ($tc['host']['disk_avail'] ?? '?') . ' (' . ($tc['host']['disk_use_pct'] ?? '?') . ')');
+            $addCheck('.NET SDK & dotnetup', !empty($tc['dotnet']['has_sdk10']) ? 'ok' : 'warn', 'dotnetup: ' . (!empty($tc['dotnetup']['installed']) ? $tc['dotnetup']['version'] : '未安装') . ' · dotnet: ' . ($tc['dotnet']['version'] ?: '未安装'));
+            $addCheck('Aspire CLI', !empty($tc['aspire']['installed']) ? 'ok' : 'error', !empty($tc['aspire']['installed']) ? ($tc['aspire']['version'] ?: '已安装') : '未安装（请在工具链页安装）');
+            $addCheck('Git & libicu', !empty($tc['git']['installed']) ? 'ok' : 'warn', ($tc['git']['version'] ?: 'Git 未安装') . ' · ' . (!empty($tc['host']['has_libicu']) ? 'libicu 正常' : '缺失 libicu（已自动启用 Invariant 模式）'));
+            $addCheck('Docker & Compose', !empty($tc['docker']['running']) ? 'ok' : 'warn', !empty($tc['docker']['running']) ? ($tc['docker']['version'] . ' · Compose ' . ($tc['docker']['compose_version'] ?: '未安装')) : 'Docker 服务未运行');
+
+            $hubPort = (int)($cfg['DEFAULT_DASHBOARD_PORT_BASE'] ?: 18888);
+            $hubRunning = !empty($hubSt['running']);
+            $hubReady = $hubRunning ? aspire_probe_port($hubPort) : false;
+            $addCheck('统一 Aspire Hub', $hubRunning ? ($hubReady ? 'ok' : 'warn') : 'ok', $hubRunning ? ("运行中 PID {$hubSt['pid']} · 端口 :{$hubPort} " . ($hubReady ? '监听正常' : '尚未就绪')) : '当前未运行');
+
+            if (($cfg['PROXY_ENABLED'] ?? 'false') === 'true') {
+                $noProxy = (string)($cfg['NO_PROXY_LIST'] ?? '');
+                $hasLocal = (strpos($noProxy, 'localhost') !== false && strpos($noProxy, '127.0.0.1') !== false);
+                $addCheck('全局网络代理配置', $hasLocal ? 'ok' : 'error', ($cfg['HTTPS_PROXY_URL'] ?: $cfg['HTTP_PROXY_URL'] ?: '(空)') . ($hasLocal ? ' · NO_PROXY 包含本地回环' : ' · 警告：NO_PROXY 缺少 localhost/127.0.0.1，可能阻断 Aspire 内部通信！'));
+            } else {
+                $addCheck('全局网络代理配置', 'ok', '未启用（直连）');
+            }
+
+            $logsSz = $tc['host']['logs_size'] ?? '?';
+            $nugetSz = $tc['host']['nuget_size'] ?? '?';
+            $addCheck('日志与 NuGet 缓存空间', 'ok', "日志目录: {$logsSz} · NuGet 缓存: {$nugetSz}");
+
+            json_response(['ok' => true, 'timestamp' => date('c'), 'php_version' => PHP_VERSION, 'host' => $host, 'checks' => $checks]);
+        }
+
         default:
             return false;
     }

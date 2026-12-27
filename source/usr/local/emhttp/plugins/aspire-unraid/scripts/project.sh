@@ -1092,6 +1092,26 @@ cmd_git_check_updates() {
     echo "{\"ok\":true,\"ahead\":${ahead:-0},\"behind\":${behind:-0},\"upstream\":\"$(json_escape "${upstream}")\"}"
 }
 
+cmd_compose_validate() {
+    local target_dir="${1:-}"
+    local compose_file="${2:-}"
+    if [ ! -f "${compose_file}" ]; then
+        echo '{"ok":false,"error":"Compose 文件不存在。"}'
+        exit 1
+    fi
+    if ! command -v docker >/dev/null 2>&1; then
+        echo '{"ok":false,"error":"未检测到 docker 命令。"}'
+        exit 1
+    fi
+    local out
+    if out="$(cd "${target_dir}" && run_compose -f "${compose_file}" config --quiet 2>&1)"; then
+        echo '{"ok":true,"valid":true,"message":"YAML 语法与 Compose 规范校验通过"}'
+    else
+        echo "{\"ok\":false,\"valid\":false,\"error\":\"Compose YAML 校验失败\",\"log\":\"$(json_escape "${out}")\"}"
+        exit 1
+    fi
+}
+
 cmd_git_log() {
     local target_dir="${1:-}"
     local limit="${2:-20}"
@@ -1235,6 +1255,7 @@ case "${ACTION}" in
     compose-logs)            cmd_compose_logs "$@" ;;
     compose-service-logs)    cmd_compose_service_logs "$@" ;;
     compose-service-restart) cmd_compose_service_restart "$@" ;;
+    compose-validate)        cmd_compose_validate "$@" ;;
     git-check-updates)       cmd_git_check_updates "$@" ;;
     git-log)                 cmd_git_log "$@" ;;
     image-meta)              cmd_image_meta "$@" ;;

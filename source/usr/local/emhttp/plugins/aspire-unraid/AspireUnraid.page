@@ -26,9 +26,10 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
         基于 <code>dotnetup</code> + <code>Aspire CLI</code> + <code>Git</code> + <code>Docker</code> 的科研级 Unraid 插件 · 持久化目录遵循 Unraid <code>/mnt/user/appdata</code> 规范
       </p>
     </div>
-    <div class="aspire-header-actions" style="display:flex;align-items:center;gap:10px;">
+    <div class="aspire-header-actions" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
       <span id="header-disk-badge" class="aspire-badge stopped">存储检测中...</span>
-      <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-refresh-all">刷新状态</button>
+      <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-activity-log" title="查看本次会话最近操作与提示记录">操作记录</button>
+      <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-refresh-all" title="刷新全部状态 (快捷键 r)">刷新状态</button>
     </div>
   </div>
 
@@ -709,6 +710,7 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
           <h3>关于插件 (<code>aspire-unraid</code>)</h3>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <span class="aspire-badge hub">v<?= htmlspecialchars($pluginVer, ENT_QUOTES) ?></span>
+            <button type="button" class="aspire-btn aspire-btn-secondary aspire-btn-sm" id="btn-run-diagnostics">一键环境诊断</button>
             <button type="button" class="aspire-btn aspire-btn-secondary aspire-btn-sm" id="btn-check-update">检查更新</button>
             <button type="button" class="aspire-btn aspire-btn-success aspire-btn-sm" id="btn-do-update" style="display:none;">立即在线更新</button>
           </div>
@@ -1016,7 +1018,8 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
       <div style="padding:14px 16px;display:flex;flex-direction:column;gap:10px;">
         <div id="file-editor-path" class="aspire-muted" style="font-family:monospace;"></div>
         <textarea id="file-editor-content" class="aspire-textarea" rows="18" spellcheck="false" style="min-height:320px;"></textarea>
-        <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-validate-compose-file" style="display:none;">校验 YAML 语法</button>
           <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-cancel-file-editor">取消</button>
           <button type="button" class="aspire-btn aspire-btn-primary" id="btn-save-file-editor">保存文件</button>
         </div>

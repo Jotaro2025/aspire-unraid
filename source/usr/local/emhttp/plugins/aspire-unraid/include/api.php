@@ -773,6 +773,7 @@ switch ($action) {
             $p['custom_args'] = (string)($p['custom_args'] ?? '');
             $p['custom_workdir'] = (string)($p['custom_workdir'] ?? '');
             $p['notes'] = (string)($p['notes'] ?? '');
+            $p['pinned'] = !empty($p['pinned']);
             $p['hub_references'] = isset($p['hub_references']) && is_array($p['hub_references']) ? array_values($p['hub_references']) : [];
             $p['hub_wait_for'] = !array_key_exists('hub_wait_for', $p) || !empty($p['hub_wait_for']);
             $p['docker_stat'] = null;
@@ -1375,6 +1376,9 @@ switch ($action) {
                 }
                 if (array_key_exists('notes', $input)) {
                     $p['notes'] = mb_substr(trim((string)$input['notes']), 0, 200, 'UTF-8');
+                }
+                if (isset($input['pinned'])) {
+                    $p['pinned'] = ($input['pinned'] === true || $input['pinned'] === 'true' || $input['pinned'] === '1');
                 }
                 if (isset($input['hub_references_json'])) {
                     $refList = json_decode((string)$input['hub_references_json'], true);

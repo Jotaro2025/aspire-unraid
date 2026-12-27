@@ -7,6 +7,7 @@
   let clonePathManuallyEdited = false;
   let alertTimer = null;
   let cachedProjects = [];
+  const activityHistory = [];
   let currentLogRefreshFn = null;
   let logAutoRefreshTimer = null;
   let asyncTaskPollTimer = null;
@@ -102,6 +103,9 @@
   }
 
   function showAlert(msg, type = 'info') {
+    const ts = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+    activityHistory.unshift(`[${ts}] [${type.toUpperCase()}] ${msg}`);
+    if (activityHistory.length > 40) activityHistory.length = 40;
     const el = document.getElementById('aspire-alert');
     const txt = document.getElementById('aspire-alert-text');
     el.className = 'aspire-alert ' + type;
@@ -296,8 +300,28 @@
     document.getElementById('aspire-modal').style.display = 'none';
   });
 
-  // Global UX: Close any open modal on Escape key or clicking the dark backdrop
+  // Global UX: Escape closes modals; '/' focuses search; 'r' refreshes
   document.addEventListener('keydown', (e) => {
+    const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    const isTyping = tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable);
+    if (!isTyping && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (e.key === '/') {
+        const s = document.getElementById('projects-search');
+        if (s && s.offsetParent !== null) {
+          e.preventDefault();
+          s.focus();
+          s.select();
+        }
+        return;
+      }
+      if (e.key === 'r' || e.key === 'R') {
+        const anyOpen = Array.from(document.querySelectorAll('.aspire-modal')).some((m) => m.style.display !== 'none');
+        if (!anyOpen) {
+          document.getElementById('btn-refresh-all')?.click();
+          return;
+        }
+      }
+    }
     if (e.key !== 'Escape') return;
     document.querySelectorAll('.aspire-modal').forEach((m) => {
       if (m.style.display !== 'none') {
@@ -793,6 +817,8 @@
       document.getElementById('file-editor-title').textContent = `编辑 ${kind === 'compose' ? 'docker-compose.yml' : 'Dockerfile'} — ${proj.name}`;
       document.getElementById('file-editor-path').textContent = res.path || '';
       document.getElementById('file-editor-content').value = res.content || '';
+      const valBtn = document.getElementById('btn-validate-compose-file');
+      if (valBtn) valBtn.style.display = kind === 'compose' ? 'inline-flex' : 'none';
       document.getElementById('aspire-file-editor-modal').style.display = 'flex';
     } catch (e) {
       showAlert('读取配置文件失败: ' + e.message, 'error');
@@ -804,6 +830,22 @@
   }
   document.getElementById('btn-close-file-editor').addEventListener('click', closeFileEditorModal);
   document.getElementById('btn-cancel-file-editor').addEventListener('click', closeFileEditorModal);
+  const valComposeBtn = document.getElementById('btn-validate-compose-file');
+  if (valComposeBtn) {
+    valComposeBtn.addEventListener('click', (e) => {
+      if (!editingFileCtx || editingFileCtx.kind !== 'compose') return;
+      withBusy(e.currentTarget, '校验中...', async () => {
+        try {
+          const content = document.getElementById('file-editor-content').value;
+          const res = await apiCall('validate_compose_yaml', { id: editingFileCtx.id, content });
+          showAlert(res.message || 'YAML 语法校验通过！', 'success');
+        } catch (err) {
+          showAlert('Compose YAML 校验失败: ' + err.message, 'error');
+          if (err.log) openLogModal('Docker Compose YAML 校验错误', err.log);
+        }
+      });
+    });
+  }
   document.getElementById('btn-save-file-editor').addEventListener('click', async () => {
     if (!editingFileCtx) return;
     const { id, name, kind } = editingFileCtx;
@@ -1550,6 +1592,8 @@
       document.getElementById('file-editor-title').textContent = '编辑自定义 C# 片段 (apphost.custom.cs)';
       document.getElementById('file-editor-path').textContent = '将在每次同步 apphost.cs 时自动内联到 builder.Build().Run(); 之前（不会被覆盖）';
       document.getElementById('file-editor-content').value = res.apphost_custom_cs || '';
+      const valBtn = document.getElementById('btn-validate-compose-file');
+      if (valBtn) valBtn.style.display = 'none';
       document.getElementById('aspire-file-editor-modal').style.display = 'flex';
     } catch (e) {
       showAlert('读取自定义片段失败: ' + e.message, 'error');
@@ -1744,8 +1788,9 @@
     const kpiProj = document.getElementById('kpi-projects');
     if (kpiProj) kpiProj.textContent = `一类 ${allHub.length} · 二类 ${allStandalone.length}`;
 
-    const hubList = list.filter((p) => (p.mode || 'standalone') === 'hub');
-    const standaloneList = list.filter((p) => (p.mode || 'standalone') !== 'hub');
+    const sortByPin = (arr) => arr.slice().sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
+    const hubList = sortByPin(list.filter((p) => (p.mode || 'standalone') === 'hub'));
+    const standaloneList = sortByPin(list.filter((p) => (p.mode || 'standalone') !== 'hub'));
     const runningStandalone = standaloneList.filter((p) => p.running).length;
 
     document.getElementById('hub-projects-summary').textContent = `共 ${hubList.length} 个小项目`;
@@ -1793,6 +1838,7 @@
             <div class="aspire-project-item" data-id="${escapeHtml(p.id)}">
               <div class="aspire-project-meta">
                 <div class="aspire-project-title">
+                  <button type="button" class="aspire-btn aspire-btn-sm btn-pin" title="${p.pinned ? '取消置顶' : '置顶该项目'}" style="padding:1px 6px;min-width:auto;color:${p.pinned ? '#fbbf24' : 'inherit'};">${p.pinned ? '★' : '☆'}</button>
                   <strong>${escapeHtml(p.name)}</strong>
                   ${p.project_type_label ? `<span class="aspire-badge ${isDockerHub ? 'docker' : 'stopped'}">${escapeHtml(p.project_type_label)}</span>` : ''}
                   <span class="aspire-badge ${stateBadgeClass}">${escapeHtml(stateLabel)}</span>
@@ -1830,6 +1876,7 @@
                   ${isDockerHub && p.hub_resource_name ? `<button type="button" class="aspire-btn aspire-btn-sm btn-docker-shell" title="复制 docker exec 进入容器命令">终端命令</button>` : ''}
                   ${allHub.length > 1 ? `<button type="button" class="aspire-btn aspire-btn-sm btn-hub-refs">依赖${refNames.length > 0 ? ` (${refNames.length})` : ''}</button>` : ''}
                   ${isDockerfile && p.dockerfile ? `<button type="button" class="aspire-btn aspire-btn-sm btn-inspect-file" data-kind="dockerfile">Dockerfile</button>` : ''}
+                  ${!isDockerHub && !p.dockerfile && p.path ? `<button type="button" class="aspire-btn aspire-btn-sm btn-gen-dockerfile" title="自动生成多阶段构建 Dockerfile">生成 Dockerfile</button>` : ''}
                   ${canSwitchToDocker ? `<button type="button" class="aspire-btn aspire-btn-sm btn-switch-rt" data-rt="docker">改用 Dockerfile</button>` : ''}
                   ${canSwitchToNative ? `<button type="button" class="aspire-btn aspire-btn-sm btn-switch-rt" data-rt="native">改用原生</button>` : ''}
                   ${canSwitchToCompose ? `<button type="button" class="aspire-btn aspire-btn-sm btn-switch-rt" data-rt="compose">改用 Compose</button>` : ''}
@@ -1880,6 +1927,7 @@
             <div class="aspire-project-item" data-id="${escapeHtml(p.id)}">
               <div class="aspire-project-meta">
                 <div class="aspire-project-title">
+                  <button type="button" class="aspire-btn aspire-btn-sm btn-pin" title="${p.pinned ? '取消置顶' : '置顶该项目'}" style="padding:1px 6px;min-width:auto;color:${p.pinned ? '#fbbf24' : 'inherit'};">${p.pinned ? '★' : '☆'}</button>
                   <strong>${escapeHtml(p.name)}</strong>
                   ${p.project_type_label ? `<span class="aspire-badge ${isCompose ? 'docker' : 'stopped'}">${escapeHtml(p.project_type_label)}</span>` : ''}
                   <span class="aspire-badge ${badgeClass}">${badgeText}</span>
@@ -1989,6 +2037,28 @@
         );
 
         bind('.btn-env', () => openEnvModal(proj));
+        bind('.btn-pin', async () => {
+          const nextPin = !proj.pinned;
+          try {
+            await apiCall('update_project', { id, pinned: nextPin });
+            showAlert(`已${nextPin ? '置顶' : '取消置顶'}「${proj.name}」`, 'success');
+            loadProjects();
+          } catch (e) {
+            showAlert('更新置顶状态失败: ' + e.message, 'error');
+          }
+        });
+        bind('.btn-gen-dockerfile', (_, btn) =>
+          withBusy(btn, '生成中...', async () => {
+            try {
+              const res = await apiCall('generate_dockerfile', { id });
+              showAlert(`已为「${proj.name}」生成 Dockerfile（可立即编辑或点「改用 Dockerfile」容器化运行）`, 'success');
+              await loadProjects();
+              openFileEditorModal(Object.assign({}, proj, { dockerfile: res.path }), 'dockerfile');
+            } catch (e) {
+              showAlert('生成 Dockerfile 失败: ' + e.message, 'error');
+            }
+          })
+        );
         bind('.btn-notes', () => openNotesModal(proj));
         bind('.btn-branch', () => openBranchModal(proj));
         bind('.btn-git-log', () => openGitLogModal(proj));
@@ -2861,6 +2931,34 @@
         } catch (err) {
           showAlert('插件更新失败: ' + err.message, 'error');
           if (err.log) openLogModal('插件更新错误日志', err.log);
+        }
+      });
+    });
+  }
+
+  const actLogBtn = document.getElementById('btn-activity-log');
+  if (actLogBtn) {
+    actLogBtn.addEventListener('click', () => {
+      openLogModal('本次会话操作与提示记录（最近 40 条）', activityHistory.length ? activityHistory.join('\n') : '(暂无操作记录)');
+    });
+  }
+
+  const diagBtn = document.getElementById('btn-run-diagnostics');
+  if (diagBtn) {
+    diagBtn.addEventListener('click', (e) => {
+      withBusy(e.currentTarget, '诊断中...', async () => {
+        try {
+          const res = await apiCall('run_diagnostics');
+          const icon = { ok: '[✓ OK]', warn: '[⚠ WARN]', error: '[✗ ERR]' };
+          const lines = [
+            `Aspire & .NET Unraid 插件环境诊断报告`,
+            `时间: ${res.timestamp} · 主机: ${res.host} · PHP ${res.php_version}`,
+            '------------------------------------------------------------',
+            ...(res.checks || []).map((c) => `${icon[c.level] || '[?]'} ${c.name}: ${c.detail}`),
+          ];
+          openLogModal('一键环境诊断报告 (Doctor)', lines.join('\n'));
+        } catch (err) {
+          showAlert('执行环境诊断失败: ' + err.message, 'error');
         }
       });
     });
