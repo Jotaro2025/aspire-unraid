@@ -3158,6 +3158,8 @@ server {
                       ${p.path && (p.project_type || '').startsWith('dotnet-') ? `<button type="button" class="aspire-btn aspire-btn-sm btn-clean-build">清理 bin/obj 缓存</button>` : ''}
                       <button type="button" class="aspire-btn aspire-btn-sm btn-duplicate">克隆实例配置</button>
                       <button type="button" class="aspire-btn aspire-btn-sm btn-data-backup">数据目录备份</button>
+                      ${p.path && ((p.project_type || '').startsWith('dotnet-') || (p.project_type || '').startsWith('aspire-')) ? `<button type="button" class="aspire-btn aspire-btn-sm btn-edit-appsettings">编辑 appsettings.json</button>` : ''}
+                      <button type="button" class="aspire-btn aspire-btn-sm btn-copy-cli-cmd">复制终端调试命令</button>
                       <button type="button" class="aspire-btn aspire-btn-sm btn-export-proj-json">导出配置 (JSON)</button>
                       <button type="button" class="aspire-btn aspire-btn-sm btn-notes">属性 / 标签 / 备注</button>
                       <button type="button" class="aspire-btn aspire-btn-sm aspire-btn-danger btn-delete">移除项目</button>
@@ -3252,6 +3254,8 @@ server {
                       ${p.path ? `<button type="button" class="aspire-btn aspire-btn-sm btn-redetect">重新探测目录</button>` : ''}
                       ${p.path && !isCompose ? `<button type="button" class="aspire-btn aspire-btn-sm btn-clean-build">清理 bin/obj 缓存</button>` : ''}
                       <button type="button" class="aspire-btn aspire-btn-sm btn-data-backup">数据目录备份</button>
+                      ${p.path && ((p.project_type || '').startsWith('dotnet-') || (p.project_type || '').startsWith('aspire-')) ? `<button type="button" class="aspire-btn aspire-btn-sm btn-edit-appsettings">编辑 appsettings.json</button>` : ''}
+                      <button type="button" class="aspire-btn aspire-btn-sm btn-copy-cli-cmd">复制终端调试命令</button>
                       <button type="button" class="aspire-btn aspire-btn-sm btn-export-proj-json">导出配置 (JSON)</button>
                       <button type="button" class="aspire-btn aspire-btn-sm btn-notes">属性 / 标签 / 备注</button>
                       <button type="button" class="aspire-btn aspire-btn-sm aspire-btn-danger btn-delete">移除项目</button>
@@ -3328,6 +3332,28 @@ server {
         );
 
         bind('.btn-env', () => openEnvModal(proj));
+        bind('.btn-edit-appsettings', () => openFileEditorModal(proj, 'appsettings'));
+        bind('.btn-copy-cli-cmd', async () => {
+          const envLoad = 'source /usr/local/emhttp/plugins/aspire-unraid/scripts/env.sh';
+          let cmd = '';
+          if ((proj.project_type || '') === 'docker-compose') {
+            const cf = proj.compose_file ? ` -f "${proj.compose_file}"` : '';
+            cmd = `cd "${proj.path || ''}" && docker compose${cf} ps && docker compose${cf} logs -f --tail=100`;
+          } else if ((proj.mode || 'standalone') === 'hub') {
+            const rName = proj.hub_resource || proj.name || '';
+            cmd = proj.path
+              ? `cd "${proj.path}" && ${envLoad} && aspire logs "${rName}" --tail 100 --follow`
+              : `${envLoad} && aspire logs "${rName}" --tail 100 --follow`;
+          } else {
+            cmd = `cd "${proj.path || ''}" && ${envLoad} && aspire run`;
+          }
+          try {
+            await copyText(cmd);
+            showAlert('已复制 Unraid SSH 终端调试命令', 'success');
+          } catch {
+            openLogModal(`终端调试命令 — ${proj.name}`, cmd);
+          }
+        });
         bind('.btn-data-backup', () => openBackupModal(proj));
         bind('.btn-export-proj-json', () => {
           const clean = Object.assign({}, proj);

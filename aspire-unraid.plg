@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.27.74">
+<!ENTITY version     "2026.12.27.75">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "a0b87e4439f9d24753c9295204305030">
+<!ENTITY pkgMD5      "bc0c71177eee2db2c73c75cd295d2c0d">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,8 @@
         icon="code">
 
 <CHANGES>
+###2026.12.27.75
+- Added one-click "复制终端调试命令" (`aspire logs` / `aspire run` / `docker compose logs`) and direct "编辑 appsettings.json" entry in project card "More" menus.
 ###2026.12.27.74
 - Added one-click "测试 GitHub SSH" (`test_ssh_connection` / `git_config.sh test-ssh`) in the Git and SSH Credentials tab to verify plugin-isolated `ed25519` key authentication against `git@github.com`.
 ###2026.12.27.73
