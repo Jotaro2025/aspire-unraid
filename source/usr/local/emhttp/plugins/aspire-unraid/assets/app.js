@@ -2039,7 +2039,7 @@ server {
             .map((rid) => allHub.find((x) => x.id === rid)?.name)
             .filter(Boolean);
           return `
-            <div class="aspire-project-item" data-id="${escapeHtml(p.id)}">
+            <div class="aspire-project-item${p.pinned ? ' pinned' : ''}" data-id="${escapeHtml(p.id)}">
               <div class="aspire-project-meta">
                 <div class="aspire-project-title">
                   <button type="button" class="aspire-btn aspire-btn-sm btn-pin" title="${p.pinned ? '取消置顶' : '置顶该项目'}" style="padding:1px 6px;min-width:auto;color:${p.pinned ? '#fbbf24' : 'inherit'};">${p.pinned ? '★' : '☆'}</button>
@@ -2128,7 +2128,7 @@ server {
                 .join(' ')
             : '';
           return `
-            <div class="aspire-project-item" data-id="${escapeHtml(p.id)}">
+            <div class="aspire-project-item${p.pinned ? ' pinned' : ''}" data-id="${escapeHtml(p.id)}">
               <div class="aspire-project-meta">
                 <div class="aspire-project-title">
                   <button type="button" class="aspire-btn aspire-btn-sm btn-pin" title="${p.pinned ? '取消置顶' : '置顶该项目'}" style="padding:1px 6px;min-width:auto;color:${p.pinned ? '#fbbf24' : 'inherit'};">${p.pinned ? '★' : '☆'}</button>

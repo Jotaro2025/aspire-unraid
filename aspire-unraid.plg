@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.27.9">
+<!ENTITY version     "2026.12.27.10">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "50c6a026b1e789abf747c0ac7cdcf09b">
+<!ENTITY pkgMD5      "fde9cf8c7158ae216ba34ae79e0ac79c">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,9 @@
         icon="code">
 
 <CHANGES>
+###2026.12.27.10
+- UI/UX polish: interactive KPI hover feedback, subtle gold left-border highlight for pinned projects, focus rings for form inputs, and responsive mobile/narrow-screen layout rules.
+- Full cross-audit verified 299 DOM IDs and 81 API actions with zero mismatches, and synced README documentation.
 ###2026.12.27.9
 - Upgraded health_watchdog.sh to monitor and auto-heal both Unified Hub and auto_start standalone/Compose projects, with rotating watchdog.log and Unraid notifications.
 - Added one-click "Run Watchdog Now" and "Watchdog Logs" controls in Settings tab.

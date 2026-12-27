@@ -68,6 +68,12 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+}
+.aspire-kpi-item:hover {
+  border-color: rgba(255, 140, 47, 0.55);
+  background: rgba(255, 140, 47, 0.06);
+  transform: translateY(-1px);
 }
 .aspire-kpi-label {
   font-size: 11.5px;
@@ -285,6 +291,10 @@
 .aspire-project-item:hover {
   border-color: rgba(255, 140, 47, 0.45);
 }
+.aspire-project-item.pinned {
+  border-left: 3px solid #fbbf24;
+  background: rgba(251, 191, 36, 0.035);
+}
 
 .aspire-project-meta { flex: 1; min-width: 300px; }
 .aspire-project-title {
@@ -441,4 +451,30 @@
   line-height: 1.5;
   white-space: pre-wrap;
   word-break: break-all;
+}
+
+#aspire-app input:focus,
+#aspire-app select:focus,
+#aspire-app textarea:focus {
+  outline: none;
+  border-color: #ff8c2f;
+  box-shadow: 0 0 0 2px rgba(255, 140, 47, 0.2);
+}
+
+@media (max-width: 760px) {
+  .aspire-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .aspire-grid-2,
+  .aspire-field-row {
+    grid-template-columns: 1fr;
+  }
+  .aspire-project-actions-col {
+    align-items: flex-start;
+  }
+  .aspire-search-input {
+    width: 100%;
+  }
 }
