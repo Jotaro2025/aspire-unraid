@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.28.8">
+<!ENTITY version     "2026.12.28.9">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "2318dfa04cdb049d3d0b597bde68ade6">
+<!ENTITY pkgMD5      "b9e18b4c0fb6f8786b39b8b71854e6ef">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,8 @@
         icon="code">
 
 <CHANGES>
+###2026.12.28.9
+- Added direct "拉取远端 (git pull)" button inside the Git Worktree Status modal for seamless inspect, stash, and pull workflow.
 ###2026.12.28.8
 - Added Aspire 17 C# quick-append snippet bar (`AddContainer`, `AddParameter`, Docker Compose Environment, `AddExecutable`) when editing Unified Hub `apphost.custom.cs`.
 ###2026.12.28.7

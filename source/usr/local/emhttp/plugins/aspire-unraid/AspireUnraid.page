@@ -1410,7 +1410,10 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
             <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-git-stash-push">暂存本地改动 (git stash)</button>
             <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-git-stash-pop" style="display:none;">恢复暂存 (stash pop)</button>
           </div>
-          <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-refresh-git-status">刷新状态</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-refresh-git-status">刷新状态</button>
+            <button type="button" class="aspire-btn aspire-btn-primary" id="btn-git-status-pull">拉取远端 (git pull)</button>
+          </div>
         </div>
       </div>
     </div>

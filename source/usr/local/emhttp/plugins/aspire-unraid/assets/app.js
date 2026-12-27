@@ -1506,6 +1506,19 @@
     activeGitStatusProj = null;
   });
   document.getElementById('btn-refresh-git-status').addEventListener('click', loadGitStatusModal);
+  document.getElementById('btn-git-status-pull')?.addEventListener('click', async (e) => {
+    if (!activeGitStatusProj) return;
+    await withBusy(e.currentTarget, '拉取中...', async () => {
+      try {
+        const res = await apiCall('pull_project', { id: activeGitStatusProj.id });
+        showAlert(`「${activeGitStatusProj.name}」拉取完成 (${res.commit || 'ok'})`, 'success');
+        loadGitStatusModal();
+        loadProjects();
+      } catch (err) {
+        showAlert('git pull 失败: ' + err.message, 'error');
+      }
+    });
+  });
   document.getElementById('btn-git-stash-push').addEventListener('click', async (e) => {
     if (!activeGitStatusProj) return;
     await withBusy(e.currentTarget, '暂存中...', async () => {
