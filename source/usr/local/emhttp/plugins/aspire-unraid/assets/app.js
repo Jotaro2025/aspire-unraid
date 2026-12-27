@@ -2490,8 +2490,12 @@ server {
       yaml: `services:\n  web:\n    image: nginx:alpine\n    ports:\n      - "8080:80"\n    volumes:\n      - \${APP_DATA_DIR}/html:/usr/share/nginx/html\n    depends_on:\n      - redis\n    restart: unless-stopped\n\n  redis:\n    image: redis:7-alpine\n    volumes:\n      - \${APP_DATA_DIR}/redis:/data\n    restart: unless-stopped`,
     },
     'web-pg': {
-      name: 'pg-adminer-stack',
-      yaml: `services:\n  postgres:\n    image: postgres:17-alpine\n    environment:\n      POSTGRES_USER: postgres\n      POSTGRES_PASSWORD: aspire-unraid\n    ports:\n      - "5432:5432"\n    volumes:\n      - \${APP_DATA_DIR}/pgdata:/var/lib/postgresql/data\n    restart: unless-stopped\n\n  adminer:\n    image: adminer:latest\n    ports:\n      - "8088:8080"\n    depends_on:\n      - postgres\n    restart: unless-stopped`,
+      name: 'pg18-pgadmin-stack',
+      yaml: `services:\n  postgres:\n    image: postgres:18.6\n    environment:\n      POSTGRES_USER: postgres\n      POSTGRES_PASSWORD: aspire-unraid\n    ports:\n      - "5432:5432"\n    volumes:\n      - \${APP_DATA_DIR}/pgdata:/var/lib/postgresql/data\n    restart: unless-stopped\n\n  pgadmin:\n    image: dpage/pgadmin4:9.19\n    environment:\n      PGADMIN_DEFAULT_EMAIL: admin@local.dev\n      PGADMIN_DEFAULT_PASSWORD: aspire-unraid\n    ports:\n      - "5050:80"\n    volumes:\n      - \${APP_DATA_DIR}/pgadmin:/var/lib/pgadmin\n    depends_on:\n      - postgres\n    restart: unless-stopped`,
+    },
+    'redis-insight': {
+      name: 'redis8-insight-stack',
+      yaml: `services:\n  redis:\n    image: redis:8.10\n    ports:\n      - "6379:6379"\n    volumes:\n      - \${APP_DATA_DIR}/redis:/data\n    restart: unless-stopped\n\n  redisinsight:\n    image: redis/redisinsight:3.8\n    ports:\n      - "5540:5540"\n    volumes:\n      - \${APP_DATA_DIR}/redisinsight:/data\n    depends_on:\n      - redis\n    restart: unless-stopped`,
     },
     'nginx-static': {
       name: 'nginx-site',

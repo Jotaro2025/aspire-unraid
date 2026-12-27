@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "aspire-unraid">
 <!ENTITY author      "Jotaro2025">
-<!ENTITY version     "2026.12.27.45">
+<!ENTITY version     "2026.12.27.46">
 <!ENTITY launch      "Settings/AspireUnraid">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/Jotaro2025/aspire-unraid/main">
 <!ENTITY pluginURL   "&gitURL;/&name;.plg">
 <!ENTITY pkgName     "&name;-&version;-x86_64-1.txz">
 <!ENTITY pkgURL      "&gitURL;/archive/&pkgName;">
-<!ENTITY pkgMD5      "84650798369fdec9663537f376578de9">
+<!ENTITY pkgMD5      "99a6141ee7f2a87c615c67656c4c9535">
 <!ENTITY bootDir     "/boot/config/plugins/&name;">
 <!ENTITY emhttpDir   "/usr/local/emhttp/plugins/&name;">
 ]>
@@ -22,6 +22,8 @@
         icon="code">
 
 <CHANGES>
+###2026.12.27.46
+- Upgraded Compose starter presets to Aspire 17.0 official container versions: PostgreSQL 18.6 + pgAdmin 9.19 and Redis 8.10 + RedisInsight 3.8.
 ###2026.12.27.45
 - Added one-click single-project redacted JSON export inside the card More menu (directly importable via Settings → Import Backup on any Unraid host).
 ###2026.12.27.44
