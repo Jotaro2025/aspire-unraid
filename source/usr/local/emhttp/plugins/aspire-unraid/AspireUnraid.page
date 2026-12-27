@@ -1157,7 +1157,8 @@ $jsVer  = @filemtime('/usr/local/emhttp/plugins/aspire-unraid/assets/app.js') ?:
           <button type="button" class="aspire-btn aspire-btn-sm btn-cs-snippet" data-snip="exec">+ AddExecutable</button>
         </div>
         <textarea id="file-editor-content" class="aspire-textarea" rows="18" spellcheck="false" style="min-height:320px;"></textarea>
-        <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
+        <div style="display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span id="file-editor-stats" class="aspire-muted" style="font-size:11.5px;margin-right:auto;"></span>
           <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-validate-compose-file" style="display:none;">校验 YAML 语法</button>
           <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-format-json-file" style="display:none;">格式化并校验 JSON</button>
           <button type="button" class="aspire-btn aspire-btn-secondary" id="btn-cancel-file-editor">取消</button>

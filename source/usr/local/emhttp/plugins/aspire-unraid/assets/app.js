@@ -1010,6 +1010,7 @@
       document.getElementById('file-editor-title').textContent = `编辑 ${label} — ${proj.name}`;
       document.getElementById('file-editor-path').textContent = res.path || '';
       document.getElementById('file-editor-content').value = res.content || '';
+      updateFileEditorStats();
       const valBtn = document.getElementById('btn-validate-compose-file');
       if (valBtn) valBtn.style.display = kind === 'compose' ? 'inline-flex' : 'none';
       const fmtJsonBtn = document.getElementById('btn-format-json-file');
@@ -1033,6 +1034,22 @@
       showAlert('读取配置文件失败: ' + e.message, 'error');
     }
   }
+  function updateFileEditorStats() {
+    const ta = document.getElementById('file-editor-content');
+    const st = document.getElementById('file-editor-stats');
+    if (!ta || !st) return;
+    const val = ta.value || '';
+    const lines = val === '' ? 0 : val.split('\n').length;
+    st.textContent = `共 ${lines} 行 · ${val.length} 字符 · 支持 Ctrl+S 快捷保存`;
+  }
+  document.getElementById('file-editor-content')?.addEventListener('input', updateFileEditorStats);
+  document.getElementById('file-editor-content')?.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      document.getElementById('btn-save-file-editor')?.click();
+    }
+  });
+
   document.getElementById('file-editor-kind-select')?.addEventListener('change', (e) => {
     if (!editingFileCtx || !editingFileCtx.proj) return;
     openFileEditorModal(editingFileCtx.proj, e.target.value);
@@ -1825,6 +1842,7 @@
       document.getElementById('file-editor-title').textContent = '编辑 Hub aspire.config.json';
       document.getElementById('file-editor-path').textContent = res.path || '';
       document.getElementById('file-editor-content').value = res.content || '';
+      updateFileEditorStats();
       const valBtn = document.getElementById('btn-validate-compose-file');
       if (valBtn) valBtn.style.display = 'none';
       const fmtBtn = document.getElementById('btn-format-json-file');
@@ -2981,6 +2999,7 @@ http:
       document.getElementById('file-editor-title').textContent = '编辑自定义 C# 片段 (apphost.custom.cs)';
       document.getElementById('file-editor-path').textContent = '将在每次同步 apphost.cs 时自动内联到 builder.Build().Run(); 之前（不会被覆盖）';
       document.getElementById('file-editor-content').value = res.apphost_custom_cs || '';
+      updateFileEditorStats();
       const valBtn = document.getElementById('btn-validate-compose-file');
       if (valBtn) valBtn.style.display = 'none';
       const fmtBtn = document.getElementById('btn-format-json-file');
