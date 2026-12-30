@@ -56,6 +56,11 @@ function aspire_default_config(): array {
         'HTTP_PROXY_URL'              => '',
         'HTTPS_PROXY_URL'             => '',
         'NO_PROXY_LIST'               => 'localhost,127.0.0.1,::1,192.168.0.0/16,10.0.0.0/8,172.16.0.0/12,.local',
+        'WATCHDOG_CRON_ENABLED'       => 'false',
+        'WATCHDOG_CRON_SCHEDULE'      => '*/5 * * * *',
+        'AUTO_BACKUP_ENABLED'         => 'false',
+        'AUTO_BACKUP_SCHEDULE'        => '0 3 * * *',
+        'AUTO_BACKUP_KEEP'            => '5',
     ];
 }
 
@@ -95,6 +100,146 @@ function aspire_save_config(array $cfg): bool {
         $lines[] = $k . '="' . $val . '"';
     }
     return file_put_contents(ASPIRE_CFG_FILE, implode("\n", $lines) . "\n", LOCK_EX) !== false;
+}
+
+function aspire_get_csrf_token(): string {
+    if (isset($GLOBALS['var']) && is_array($GLOBALS['var']) && !empty($GLOBALS['var']['csrf_token'])) {
+        return (string)$GLOBALS['var']['csrf_token'];
+    }
+    static $cached = null;
+    if ($cached !== null) {
+        return $cached;
+    }
+    $cached = '';
+    $varIni = '/var/local/emhttp/var.ini';
+    if (is_file($varIni)) {
+        $vars = @parse_ini_file($varIni);
+        if (is_array($vars) && !empty($vars['csrf_token'])) {
+            $cached = (string)$vars['csrf_token'];
+        }
+    }
+    return $cached;
+}
+
+function aspire_validate_csrf_token(string $provided, ?string $expected = null): bool {
+    if ($provided === '') {
+        return false;
+    }
+    $token = $expected !== null ? $expected : aspire_get_csrf_token();
+    if ($token === '') {
+        return false;
+    }
+    return hash_equals($token, $provided);
+}
+
+function aspire_normalize_path(string $path): string {
+    $path = str_replace('\\', '/', trim($path));
+    return (string)preg_replace('#/+#', '/', $path);
+}
+
+/**
+ * Validate that $filePath stays inside $rootDir (both under /mnt/), rejecting
+ * traversal segments, absolute escapes, NUL bytes and symlink escapes.
+ */
+function aspire_validate_file_under_root(string $filePath, string $rootDir): ?string {
+    $filePath = trim($filePath);
+    $rootDir = trim($rootDir);
+    if ($filePath === '' || strpos($filePath, "\0") !== false) {
+        return '文件路径为空或非法。';
+    }
+    if (strpos($filePath, '/mnt/') !== 0) {
+        return '文件路径必须位于 /mnt/ 下。';
+    }
+    if (preg_match('#(^|/)\.\.(/|$)#', aspire_normalize_path($filePath))) {
+        return '文件路径不允许包含 ".."。';
+    }
+    if ($rootDir === '' || strpos($rootDir, '/mnt/') !== 0) {
+        return '项目根目录非法。';
+    }
+    $rootNorm = rtrim(aspire_normalize_path($rootDir), '/');
+    $pathNorm = aspire_normalize_path($filePath);
+    $realRoot = realpath($rootDir);
+    $realPath = realpath($filePath);
+    if ($realRoot !== false && $realPath !== false) {
+        $realRoot = rtrim(aspire_normalize_path($realRoot), '/');
+        $realPath = aspire_normalize_path($realPath);
+        if ($realPath !== $realRoot && strpos($realPath, $realRoot . '/') !== 0) {
+            return '目标文件不在项目目录范围内。';
+        }
+        return null;
+    }
+    if ($pathNorm !== $rootNorm && strpos($pathNorm, $rootNorm . '/') !== 0) {
+        return '目标文件不在项目目录范围内。';
+    }
+    return null;
+}
+
+function aspire_backup_file_safe(string $backupDir, string $fname): bool {
+    if ($fname === '' || basename($fname) !== $fname) {
+        return false;
+    }
+    if (!preg_match('/^[a-zA-Z0-9._-]+\.tar\.gz$/', $fname)) {
+        return false;
+    }
+    $realDir = realpath($backupDir);
+    $realFile = realpath($backupDir . '/' . $fname);
+    if ($realDir === false || $realFile === false) {
+        return false;
+    }
+    $realDir = rtrim(aspire_normalize_path($realDir), '/');
+    $realFile = aspire_normalize_path($realFile);
+    return strpos($realFile, $realDir . '/') === 0;
+}
+
+function aspire_cron_schedule_valid(string $expr): bool {
+    $expr = trim($expr);
+    if ($expr === '' || strlen($expr) > 120) {
+        return false;
+    }
+    if (count(preg_split('/\s+/', $expr) ?: []) !== 5) {
+        return false;
+    }
+    return (bool)preg_match('/^[0-9*\/,\- ]+$/', $expr);
+}
+
+/**
+ * Synchronize the Unraid plugin cron file (/boot/config/plugins/aspire-unraid/aspire-unraid.cron)
+ * and ask Unraid to reload cron entries. Removes the file when both jobs are disabled.
+ */
+function aspire_sync_cron_files(array $cfg): bool {
+    $cronFile = ASPIRE_BOOT_DIR . '/' . ASPIRE_PLUGIN_NAME . '.cron';
+    $lines = [];
+    if (($cfg['WATCHDOG_CRON_ENABLED'] ?? 'false') === 'true') {
+        $sched = trim((string)($cfg['WATCHDOG_CRON_SCHEDULE'] ?? '*/5 * * * *'));
+        if (!aspire_cron_schedule_valid($sched)) {
+            $sched = '*/5 * * * *';
+        }
+        $lines[] = $sched . ' /bin/bash /usr/local/emhttp/plugins/aspire-unraid/scripts/health_watchdog.sh >/dev/null 2>&1';
+    }
+    if (($cfg['AUTO_BACKUP_ENABLED'] ?? 'false') === 'true') {
+        $sched = trim((string)($cfg['AUTO_BACKUP_SCHEDULE'] ?? '0 3 * * *'));
+        if (!aspire_cron_schedule_valid($sched)) {
+            $sched = '0 3 * * *';
+        }
+        $lines[] = $sched . ' /bin/bash /usr/local/emhttp/plugins/aspire-unraid/scripts/project.sh backup-all >/dev/null 2>&1';
+    }
+    if (!is_dir(ASPIRE_BOOT_DIR)) {
+        @mkdir(ASPIRE_BOOT_DIR, 0755, true);
+    }
+    if (count($lines) === 0) {
+        if (is_file($cronFile)) {
+            @unlink($cronFile);
+        }
+    } else {
+        $content = "# Managed by aspire-unraid plugin settings; do not edit manually.\n" . implode("\n", $lines) . "\n";
+        if (file_put_contents($cronFile, $content, LOCK_EX) === false) {
+            return false;
+        }
+    }
+    if (is_executable('/usr/local/sbin/update_cron')) {
+        @exec('/usr/local/sbin/update_cron >/dev/null 2>&1 &');
+    }
+    return true;
 }
 
 function aspire_validate_unraid_path(string $path): ?string {

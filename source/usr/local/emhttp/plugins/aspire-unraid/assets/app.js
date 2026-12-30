@@ -1,3 +1,9 @@
+/**
+ * Aspire Unraid Plugin - Core Frontend Controller
+ * Legacy single-file controller (tabs, projects, Hub, toolchain, modals).
+ * Newer self-contained features live in assets/js/*.js (i18n, a11y, resource
+ * history, doctor badge) and consume the window.AspireApp facade exposed below.
+ */
 (function () {
   const API_URL = '/plugins/aspire-unraid/include/api.php';
   const appEl = document.getElementById('aspire-app');
@@ -7,6 +13,8 @@
   let clonePathManuallyEdited = false;
   let alertTimer = null;
   let cachedProjects = [];
+  const selectedProjectIds = new Set();
+  let visibleProjectIds = [];
   const activityHistory = (() => {
     try {
       const saved = JSON.parse(sessionStorage.getItem('aspire_activity_history') || '[]');
@@ -2146,7 +2154,7 @@
             </div>
             <div style="display:flex;gap:6px;">
               <button type="button" class="aspire-btn aspire-btn-sm aspire-btn-secondary btn-restore-backup" data-file="${escapeHtml(b.file)}">恢复</button>
-              <a href="${API_URL}?action=download_project_backup&file=${encodeURIComponent(b.file)}" class="aspire-btn aspire-btn-sm aspire-btn-success">下载</a>
+              <a href="${API_URL}?action=download_project_backup&file=${encodeURIComponent(b.file)}&csrf_token=${encodeURIComponent(csrfToken)}" class="aspire-btn aspire-btn-sm aspire-btn-success">下载</a>
               <button type="button" class="aspire-btn aspire-btn-sm aspire-btn-danger btn-del-backup" data-file="${escapeHtml(b.file)}">删除</button>
             </div>
           </div>
@@ -2289,7 +2297,7 @@ http:
   const copyWatchdogBtn = document.getElementById('btn-copy-watchdog');
   if (copyWatchdogBtn) {
     copyWatchdogBtn.addEventListener('click', async () => {
-      const val = document.getElementById('cfg-watchdog-cmd').value.trim();
+      const val = '/usr/local/emhttp/plugins/aspire-unraid/scripts/health_watchdog.sh';
       try {
         await copyText(val);
         showAlert('巡检脚本路径已复制到剪贴板', 'success');
@@ -2342,8 +2350,8 @@ http:
     if (!(await showConfirmModal('恢复推荐默认设置', '将仪表盘端口基数 (18888)、绑定地址 (0.0.0.0)、遥测关闭、NO_PROXY 等参数恢复为推荐默认值（不会修改持久化目录路径与固定密钥）。确认恢复吗？', '恢复默认'))) return;
     const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
     const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = v; };
-    setVal('cfg-port', '18888');
-    setVal('cfg-bind', '0.0.0.0');
+    setVal('cfg-port-base', '18888');
+    setVal('cfg-bind-host', '0.0.0.0');
     setVal('cfg-auth-mode', 'BrowserToken');
     setVal('cfg-no-proxy', 'localhost,127.0.0.1,::1,192.168.0.0/16,10.0.0.0/8,172.16.0.0/12,.local');
     setChk('cfg-unsecured', true);
@@ -2809,6 +2817,11 @@ http:
     document.getElementById('cfg-http-proxy').value = currentConfig.HTTP_PROXY_URL || '';
     document.getElementById('cfg-https-proxy').value = currentConfig.HTTPS_PROXY_URL || '';
     document.getElementById('cfg-no-proxy').value = currentConfig.NO_PROXY_LIST || 'localhost,127.0.0.1,::1,192.168.0.0/16,10.0.0.0/8,172.16.0.0/12,.local';
+    document.getElementById('cfg-watchdog-cron').checked = currentConfig.WATCHDOG_CRON_ENABLED === 'true';
+    document.getElementById('cfg-watchdog-schedule').value = currentConfig.WATCHDOG_CRON_SCHEDULE || '*/5 * * * *';
+    document.getElementById('cfg-auto-backup').checked = currentConfig.AUTO_BACKUP_ENABLED === 'true';
+    document.getElementById('cfg-auto-backup-schedule').value = currentConfig.AUTO_BACKUP_SCHEDULE || '0 3 * * *';
+    document.getElementById('cfg-auto-backup-keep').value = currentConfig.AUTO_BACKUP_KEEP || '5';
     document.getElementById('new-parent-dir').value = currentConfig.PROJECTS_DIR || '';
   }
 
@@ -3303,7 +3316,43 @@ http:
     }
   }
 
+  function updateBatchBar() {
+    const bar = document.getElementById('batch-action-bar');
+    const cnt = document.getElementById('batch-selected-count');
+    if (cnt) cnt.textContent = String(selectedProjectIds.size);
+    if (bar) bar.style.display = selectedProjectIds.size > 0 ? 'flex' : 'none';
+  }
+
+  async function batchProjectAction(command) {
+    const ids = Array.from(selectedProjectIds);
+    if (ids.length === 0) return;
+    const label = command === 'start' ? '批量启动' : '批量停止';
+    if (!(await showConfirmModal(label, `确认对已选择的 ${ids.length} 个项目执行「${label}」吗？`, `确认${label}`))) return;
+    try {
+      showAlert(`正在${label} ${ids.length} 个项目...`, 'info');
+      const res = await apiCall('batch_project_action', { ids: ids.join(','), command });
+      const failed = (res.results || []).filter((r) => !r.ok);
+      if (failed.length === 0) {
+        showAlert(`${label}完成：${res.succeeded}/${res.total} 个成功`, 'success');
+        selectedProjectIds.clear();
+      } else {
+        showAlert(`${label}完成：成功 ${res.succeeded}/${res.total}，失败：${failed.map((f) => f.name).join('、')}`, 'error');
+        failed.forEach((f) => selectedProjectIds.delete(f.id));
+      }
+      updateBatchBar();
+      loadProjects();
+      loadHubStatus();
+    } catch (e) {
+      showAlert(`${label}失败: ` + e.message, 'error');
+    }
+  }
+
   function renderProjects(allList) {
+    // Drop selections for projects that no longer exist
+    const validIds = new Set(allList.map((p) => p.id));
+    for (const sid of Array.from(selectedProjectIds)) {
+      if (!validIds.has(sid)) selectedProjectIds.delete(sid);
+    }
     // Update live counts on filter pills
     const pillLabels = { all: '全部', dotnet: '.NET', docker: 'Docker', git: 'Git', pinned: '已置顶', running: '运行中', stopped: '已停/异常' };
     const pillCounts = { all: allList.length, dotnet: 0, docker: 0, git: 0, pinned: 0, running: 0, stopped: 0 };
@@ -3385,6 +3434,8 @@ http:
         String(v || '').toLowerCase().includes(q)
       );
     });
+
+    visibleProjectIds = list.map((p) => p.id);
 
     const allHub = allList.filter((p) => (p.mode || 'standalone') === 'hub');
     const allStandalone = allList.filter((p) => (p.mode || 'standalone') !== 'hub');
@@ -3480,6 +3531,7 @@ http:
             <div class="aspire-project-item${p.pinned ? ' pinned' : ''}" data-id="${escapeHtml(p.id)}">
               <div class="aspire-project-meta">
                 <div class="aspire-project-title">
+                  <input type="checkbox" class="chk-select-project" title="选择用于批量启动/停止" aria-label="选择项目 ${escapeHtml(p.name)}" style="margin-right:2px;" ${selectedProjectIds.has(p.id) ? 'checked' : ''}>
                   <button type="button" class="aspire-btn aspire-btn-sm btn-pin" title="${p.pinned ? '取消置顶' : '置顶该项目'}" style="padding:1px 6px;min-width:auto;color:${p.pinned ? '#fbbf24' : 'inherit'};">${p.pinned ? '★' : '☆'}</button>
                   <strong>${escapeHtml(p.name)}</strong>
                   ${p.project_type_label ? `<span class="aspire-badge ${isDockerHub ? 'docker' : 'stopped'}">${escapeHtml(p.project_type_label)}</span>` : ''}
@@ -3584,6 +3636,7 @@ http:
             <div class="aspire-project-item${p.pinned ? ' pinned' : ''}" data-id="${escapeHtml(p.id)}">
               <div class="aspire-project-meta">
                 <div class="aspire-project-title">
+                  <input type="checkbox" class="chk-select-project" title="选择用于批量启动/停止" aria-label="选择项目 ${escapeHtml(p.name)}" style="margin-right:2px;" ${selectedProjectIds.has(p.id) ? 'checked' : ''}>
                   <button type="button" class="aspire-btn aspire-btn-sm btn-pin" title="${p.pinned ? '取消置顶' : '置顶该项目'}" style="padding:1px 6px;min-width:auto;color:${p.pinned ? '#fbbf24' : 'inherit'};">${p.pinned ? '★' : '☆'}</button>
                   <strong>${escapeHtml(p.name)}</strong>
                   ${p.project_type_label ? `<span class="aspire-badge ${isCompose ? 'docker' : 'stopped'}">${escapeHtml(p.project_type_label)}</span>` : ''}
@@ -3662,6 +3715,15 @@ http:
             fn(ev, el);
           });
         };
+
+        const selectChk = item.querySelector('.chk-select-project');
+        if (selectChk) {
+          selectChk.addEventListener('change', () => {
+            if (selectChk.checked) selectedProjectIds.add(id);
+            else selectedProjectIds.delete(id);
+            updateBatchBar();
+          });
+        }
 
         const runResCmd = (cmd, label, btn) =>
           withBusy(btn, label + '中...', async () => {
@@ -4081,7 +4143,19 @@ http:
         bind('.btn-delete', () => openDeleteModal(proj));
       });
     });
+    updateBatchBar();
   }
+
+  document.getElementById('btn-batch-start')?.addEventListener('click', () => batchProjectAction('start'));
+  document.getElementById('btn-batch-stop')?.addEventListener('click', () => batchProjectAction('stop'));
+  document.getElementById('btn-batch-clear')?.addEventListener('click', () => {
+    selectedProjectIds.clear();
+    renderProjects(cachedProjects);
+  });
+  document.getElementById('btn-batch-select-visible')?.addEventListener('click', () => {
+    visibleProjectIds.forEach((id) => selectedProjectIds.add(id));
+    renderProjects(cachedProjects);
+  });
 
   // Form: Git Clone (VS-style)
   document.getElementById('form-clone').addEventListener('submit', async (e) => {
@@ -4667,6 +4741,11 @@ http:
       HTTP_PROXY_URL: document.getElementById('cfg-http-proxy').value.trim(),
       HTTPS_PROXY_URL: document.getElementById('cfg-https-proxy').value.trim(),
       NO_PROXY_LIST: document.getElementById('cfg-no-proxy').value.trim(),
+      WATCHDOG_CRON_ENABLED: document.getElementById('cfg-watchdog-cron').checked,
+      WATCHDOG_CRON_SCHEDULE: document.getElementById('cfg-watchdog-schedule').value.trim(),
+      AUTO_BACKUP_ENABLED: document.getElementById('cfg-auto-backup').checked,
+      AUTO_BACKUP_SCHEDULE: document.getElementById('cfg-auto-backup-schedule').value.trim(),
+      AUTO_BACKUP_KEEP: document.getElementById('cfg-auto-backup-keep').value.trim(),
     };
     try {
       await apiCall('save_config', payload);
@@ -4678,6 +4757,21 @@ http:
     } catch (err) {
       showAlert('保存失败: ' + err.message, 'error');
     }
+  });
+
+  document.getElementById('btn-backup-all-now')?.addEventListener('click', (e) => {
+    withBusy(e.currentTarget, '备份中...', async () => {
+      try {
+        showAlert('正在为全部项目创建 APP_DATA_DIR 自动快照...', 'info');
+        const res = await apiCall('backup_all_projects');
+        const summary = `完成：成功 ${res.backed_up || 0} 个，跳过 ${res.skipped || 0} 个，失败 ${res.failed || 0} 个，清理旧快照 ${res.pruned || 0} 个（每项目保留 ${res.keep || '?'} 份）。`;
+        showAlert(summary, (res.failed || 0) > 0 ? 'error' : 'success');
+        openLogModal('全部项目自动备份结果', summary + '\n\n' + (res.log || ''));
+      } catch (err) {
+        showAlert('批量备份失败: ' + err.message, 'error');
+        if (err.log) openLogModal('批量备份错误', err.log);
+      }
+    });
   });
 
   document.getElementById('btn-export-backup').addEventListener('click', async () => {
@@ -4788,6 +4882,10 @@ http:
       { cat: '工具', label: '刷新全部运行与工具链状态', keywords: 'refresh reload status', run: clickId('btn-refresh-all') },
       { cat: '工具', label: '查看本次会话操作记录', keywords: 'activity log history', run: clickId('btn-activity-log') },
       { cat: '工具', label: '清空本次会话操作记录', keywords: 'clear activity log history', run: () => { activityHistory.length = 0; try { sessionStorage.removeItem('aspire_activity_history'); } catch {} updateActivityBtnBadge(); showAlert('已清空会话操作记录', 'info'); } },
+      { cat: '工具', label: '查看宿主机资源使用趋势 (CPU/内存/磁盘)', keywords: 'resource history cpu memory disk sparkline trend', run: clickId('btn-resource-history') },
+      { cat: '工具', label: '立即自动备份全部项目数据目录', keywords: 'backup all auto snapshot', run: () => { switchTab('settings')(); clickId('btn-backup-all-now')(); } },
+      { cat: '工具', label: '切换界面语言 中文 / English', keywords: 'language i18n english chinese', run: clickId('btn-lang-toggle') },
+      { cat: '工具', label: '查看环境诊断状态 (Doctor 顶栏徽章)', keywords: 'doctor diagnostics badge status', run: clickId('header-doctor-badge') },
     ];
     (cachedProjects || []).forEach((p) => {
       items.push({
@@ -5018,6 +5116,22 @@ http:
       applyAutoRefreshInterval(v);
     });
   }
+  // Expose a small public surface for modular feature files (assets/js/*.js)
+  window.AspireApp = {
+    apiCall,
+    showAlert,
+    escapeHtml,
+    copyText,
+    openLogModal,
+    loadProjects,
+    loadConfig,
+    loadHubStatus,
+    loadToolchain,
+    getProjects: () => cachedProjects,
+    getConfig: () => currentConfig,
+    getCsrfToken: () => csrfToken,
+  };
+
   loadConfig().then(() => {
     loadToolchain();
     loadGitConfig();

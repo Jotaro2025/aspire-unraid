@@ -27,6 +27,13 @@ if (empty($input)) {
 }
 
 $action = $input['action'] ?? ($_GET['action'] ?? '');
+
+// Server-side CSRF validation against Unraid's session csrf_token (var.ini / $var)
+$csrfProvided = (string)($input['csrf_token'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? ($_GET['csrf_token'] ?? '')));
+if (!aspire_validate_csrf_token($csrfProvided)) {
+    json_response(['ok' => false, 'error' => 'CSRF 校验失败，请刷新页面后重试。'], 403);
+}
+
 $cfg = aspire_load_config();
 $host = aspire_get_unraid_host();
 
@@ -231,10 +238,18 @@ switch ($action) {
         $newCfg['HTTP_PROXY_URL'] = trim((string)($input['HTTP_PROXY_URL'] ?? $cfg['HTTP_PROXY_URL']));
         $newCfg['HTTPS_PROXY_URL'] = trim((string)($input['HTTPS_PROXY_URL'] ?? $cfg['HTTPS_PROXY_URL']));
         $newCfg['NO_PROXY_LIST'] = trim((string)($input['NO_PROXY_LIST'] ?? $cfg['NO_PROXY_LIST'])) ?: 'localhost,127.0.0.1,::1,192.168.0.0/16,10.0.0.0/8,172.16.0.0/12,.local';
+        $newCfg['WATCHDOG_CRON_ENABLED'] = (!empty($input['WATCHDOG_CRON_ENABLED']) && $input['WATCHDOG_CRON_ENABLED'] !== 'false') ? 'true' : 'false';
+        $wdSched = trim((string)($input['WATCHDOG_CRON_SCHEDULE'] ?? $cfg['WATCHDOG_CRON_SCHEDULE'] ?? '*/5 * * * *'));
+        $newCfg['WATCHDOG_CRON_SCHEDULE'] = aspire_cron_schedule_valid($wdSched) ? $wdSched : '*/5 * * * *';
+        $newCfg['AUTO_BACKUP_ENABLED'] = (!empty($input['AUTO_BACKUP_ENABLED']) && $input['AUTO_BACKUP_ENABLED'] !== 'false') ? 'true' : 'false';
+        $bkSched = trim((string)($input['AUTO_BACKUP_SCHEDULE'] ?? $cfg['AUTO_BACKUP_SCHEDULE'] ?? '0 3 * * *'));
+        $newCfg['AUTO_BACKUP_SCHEDULE'] = aspire_cron_schedule_valid($bkSched) ? $bkSched : '0 3 * * *';
+        $newCfg['AUTO_BACKUP_KEEP'] = (string)max(1, min(50, (int)($input['AUTO_BACKUP_KEEP'] ?? ($cfg['AUTO_BACKUP_KEEP'] ?? 5))));
 
         if (!aspire_save_config($newCfg)) {
             json_response(['ok' => false, 'error' => 'Failed to write config file to /boot/config/plugins/aspire-unraid/.'], 500);
         }
+        aspire_sync_cron_files($newCfg);
         // Re-sync Hub apphost.run.json so updated global Aspire settings apply on next restart
         aspire_sync_hub(aspire_load_projects(), $newCfg);
         json_response(['ok' => true, 'config' => $newCfg]);
@@ -1596,6 +1611,9 @@ switch ($action) {
                 json_response(['ok' => false, 'error' => '项目目录无效。'], 400);
             }
             $filePath = $dir . '/.env';
+            if (($pathErr = aspire_validate_file_under_root($filePath, $dir)) !== null) {
+                json_response(['ok' => false, 'error' => $pathErr], 400);
+            }
             $content = is_file($filePath) ? (string)@file_get_contents($filePath, false, null, 0, 131072) : "# .env for {$target['name']}\n";
             json_response(['ok' => true, 'path' => $filePath, 'content' => $content, 'available_kinds' => $availKinds]);
         }
@@ -1604,12 +1622,20 @@ switch ($action) {
             if ($filePath === '' || strpos($filePath, '/mnt/') !== 0) {
                 json_response(['ok' => false, 'error' => '未找到有效的 appsettings.json 路径。'], 404);
             }
+            $appRoot = $dir !== '' ? $dir : rtrim((string)($cfg['PROJECTS_DIR'] ?? ''), '/');
+            if (($pathErr = aspire_validate_file_under_root($filePath, $appRoot)) !== null) {
+                json_response(['ok' => false, 'error' => $pathErr], 400);
+            }
             $content = is_file($filePath) ? (string)@file_get_contents($filePath, false, null, 0, 131072) : "{\n  \"Logging\": {\n    \"LogLevel\": {\n      \"Default\": \"Information\"\n    }\n  }\n}\n";
             json_response(['ok' => true, 'path' => $filePath, 'content' => $content, 'available_kinds' => $availKinds]);
         }
         $filePath = ($kind === 'compose') ? (string)($target['compose_file'] ?? '') : (string)($target['dockerfile'] ?? '');
         if ($filePath === '' || strpos($filePath, '/mnt/') !== 0 || !is_file($filePath)) {
             json_response(['ok' => false, 'error' => '未找到对应的配置文件。'], 404);
+        }
+        $fileRoot = $dir !== '' ? $dir : rtrim((string)($cfg['PROJECTS_DIR'] ?? ''), '/');
+        if (($pathErr = aspire_validate_file_under_root($filePath, $fileRoot)) !== null) {
+            json_response(['ok' => false, 'error' => $pathErr], 400);
         }
         $content = (string)@file_get_contents($filePath, false, null, 0, 131072);
         json_response(['ok' => true, 'path' => $filePath, 'content' => $content, 'available_kinds' => $availKinds]);
@@ -1636,6 +1662,9 @@ switch ($action) {
                 json_response(['ok' => false, 'error' => '项目目录无效。'], 400);
             }
             $filePath = $dir . '/.env';
+            if (($pathErr = aspire_validate_file_under_root($filePath, $dir)) !== null) {
+                json_response(['ok' => false, 'error' => $pathErr], 400);
+            }
             $normalized = str_replace("\r\n", "\n", $content);
             if (file_put_contents($filePath, rtrim($normalized) . "\n", LOCK_EX) === false) {
                 json_response(['ok' => false, 'error' => "保存失败: {$filePath}"], 500);
@@ -1649,19 +1678,24 @@ switch ($action) {
                 json_response(['ok' => false, 'error' => 'JSON 语法错误: ' . json_last_error_msg()], 400);
             }
             $dir = rtrim((string)($target['path'] ?? ''), '/');
+            $appRoot = $dir !== '' ? $dir : rtrim((string)($cfg['PROJECTS_DIR'] ?? ''), '/');
             $candidates = [];
             if (!empty($target['csproj'])) $candidates[] = dirname($target['csproj']) . '/appsettings.json';
             if (!empty($target['apphost'])) $candidates[] = dirname($target['apphost']) . '/appsettings.json';
             if ($dir !== '') $candidates[] = $dir . '/appsettings.json';
             $filePath = '';
             foreach ($candidates as $cand) {
-                if (strpos($cand, '/mnt/') === 0 && is_file($cand)) { $filePath = $cand; break; }
+                if (strpos($cand, '/mnt/') === 0 && is_file($cand) && aspire_validate_file_under_root($cand, $appRoot) === null) {
+                    $filePath = $cand;
+                    break;
+                }
             }
             if ($filePath === '' && $dir !== '' && strpos($dir, '/mnt/') === 0 && is_dir($dir)) {
                 $filePath = $dir . '/appsettings.json';
             }
-            if ($filePath === '') {
-                json_response(['ok' => false, 'error' => '目标 appsettings.json 路径非法。'], 400);
+            $pathErr = null;
+            if ($filePath === '' || ($pathErr = aspire_validate_file_under_root($filePath, $appRoot)) !== null) {
+                json_response(['ok' => false, 'error' => $pathErr ?: '目标 appsettings.json 路径非法。'], 400);
             }
             $normalized = str_replace("\r\n", "\n", $content);
             if (file_put_contents($filePath, rtrim($normalized) . "\n", LOCK_EX) === false) {
@@ -1672,6 +1706,13 @@ switch ($action) {
         $filePath = ($kind === 'compose') ? (string)($target['compose_file'] ?? '') : (string)($target['dockerfile'] ?? '');
         if ($filePath === '' || strpos($filePath, '/mnt/') !== 0 || !is_file($filePath)) {
             json_response(['ok' => false, 'error' => '目标配置文件不存在或路径非法。'], 400);
+        }
+        $fileRoot = rtrim((string)($target['path'] ?? ''), '/');
+        if ($fileRoot === '') {
+            $fileRoot = rtrim((string)($cfg['PROJECTS_DIR'] ?? ''), '/');
+        }
+        if (($pathErr = aspire_validate_file_under_root($filePath, $fileRoot)) !== null) {
+            json_response(['ok' => false, 'error' => $pathErr], 400);
         }
         $normalized = str_replace("\r\n", "\n", $content);
         if (file_put_contents($filePath, rtrim($normalized) . "\n", LOCK_EX) === false) {
@@ -1963,6 +2004,73 @@ switch ($action) {
             ]);
         }
         break;
+    }
+
+    case 'batch_project_action': {
+        $cmd = trim((string)($input['command'] ?? ''));
+        if (!in_array($cmd, ['start', 'stop'], true)) {
+            json_response(['ok' => false, 'error' => 'Unsupported batch command.'], 400);
+        }
+        $idsRaw = $input['ids'] ?? '';
+        if (is_array($idsRaw)) {
+            $ids = array_values(array_filter(array_map('strval', $idsRaw)));
+        } else {
+            $ids = array_values(array_filter(array_map('trim', explode(',', (string)$idsRaw))));
+        }
+        if (count($ids) === 0) {
+            json_response(['ok' => false, 'error' => '未选择任何项目。'], 400);
+        }
+        $projects = aspire_load_projects();
+        // Deterministic Hub resource names matching aspire_sync_hub()
+        $hubNames = [];
+        $usedNames = [];
+        foreach ($projects as $item) {
+            if (($item['mode'] ?? 'standalone') !== 'hub') continue;
+            $hubNames[$item['id']] = aspire_sanitize_resource_name($item['name'] ?? 'project', $usedNames);
+        }
+        $results = [];
+        $okCount = 0;
+        foreach ($ids as $pid) {
+            $target = null;
+            foreach ($projects as $p) {
+                if (($p['id'] ?? '') === $pid) { $target = $p; break; }
+            }
+            if ($target === null) {
+                $results[] = ['id' => $pid, 'name' => $pid, 'ok' => false, 'error' => 'Project not found.'];
+                continue;
+            }
+            $name = (string)($target['name'] ?? $pid);
+            $isHub = (($target['mode'] ?? 'standalone') === 'hub');
+            $ptype = (string)($target['project_type'] ?? '');
+            $res = ['ok' => false, 'error' => 'Unsupported project mode.'];
+            if ($isHub) {
+                $rName = $hubNames[$pid] ?? '';
+                if ($rName === '') {
+                    $res = ['ok' => false, 'error' => 'Hub resource name unavailable.'];
+                } else {
+                    $res = aspire_run_script('hub.sh', ['resource', $rName, $cmd]);
+                }
+            } elseif ($cmd === 'start') {
+                $dataDir = aspire_project_data_dir($target, $cfg);
+                if ($ptype === 'docker-compose') {
+                    $res = aspire_run_script('project.sh', ['compose-start', $pid, $target['path'] ?? '', $target['compose_file'] ?? '', $dataDir, 'false']);
+                } else {
+                    $token = !empty($target['fixed_token']) ? $target['fixed_token'] : $cfg['DEFAULT_DASHBOARD_TOKEN'];
+                    $port = (string)($target['dashboard_port'] ?? $cfg['DEFAULT_DASHBOARD_PORT_BASE']);
+                    $res = aspire_run_script('project.sh', ['start', $pid, $target['path'] ?? '', $target['apphost'] ?? '', $port, $token, $cfg['DASHBOARD_BIND_HOST'], $cfg['ALLOW_UNSECURED_TRANSPORT'], $dataDir]);
+                }
+            } else {
+                if ($ptype === 'docker-compose') {
+                    $res = aspire_run_script('project.sh', ['compose-stop', $pid, $target['path'] ?? '', $target['compose_file'] ?? '']);
+                } else {
+                    $res = aspire_run_script('project.sh', ['stop', $pid]);
+                }
+            }
+            $ok = !empty($res['ok']);
+            if ($ok) $okCount++;
+            $results[] = ['id' => $pid, 'name' => $name, 'ok' => $ok, 'error' => $ok ? null : (string)($res['error'] ?? '操作失败')];
+        }
+        json_response(['ok' => true, 'command' => $cmd, 'total' => count($ids), 'succeeded' => $okCount, 'results' => $results]);
     }
 
     default:

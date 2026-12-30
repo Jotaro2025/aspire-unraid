@@ -1449,6 +1449,64 @@ cmd_backup_data() {
     fi
 }
 
+cmd_backup_all() {
+    ensure_directories
+    local backup_dir="${APPDATA_DIR}/backups"
+    local log_file="${LOGS_DIR}/backup.log"
+    rotate_log_if_large "${log_file}" 2097152
+    mkdir -p "${backup_dir}" 2>/dev/null || true
+    local keep="${AUTO_BACKUP_KEEP:-5}"
+    if ! [[ "${keep}" =~ ^[0-9]+$ ]] || [ "${keep}" -lt 1 ]; then keep=5; fi
+
+    local backed_up=0 pruned=0 skipped=0 failed=0
+    local entries=""
+    if [ -f "${PROJECTS_DB}" ] && command -v php >/dev/null 2>&1; then
+        entries="$(php -r '
+            require_once "/usr/local/emhttp/plugins/aspire-unraid/include/config.php";
+            $cfg = aspire_load_config();
+            foreach (aspire_load_projects() as $p) {
+                $safe = preg_replace("/[^a-zA-Z0-9._-]+/", "_", (string)($p["name"] ?? ($p["id"] ?? "app")));
+                $safe = trim($safe, "._-") ?: "app";
+                echo $safe . "|" . aspire_project_data_dir($p, $cfg) . "\n";
+            }
+        ' 2>/dev/null || true)"
+    fi
+    if [ -z "${entries}" ]; then
+        echo '{"ok":true,"backed_up":0,"pruned":0,"skipped":0,"failed":0,"log":"(没有可备份的项目)"}'
+        return 0
+    fi
+
+    while IFS='|' read -r safe_name data_dir; do
+        [ -z "${safe_name}" ] && continue
+        if [ -z "${data_dir}" ] || [[ "${data_dir}" != /mnt/* ]] || [ ! -d "${data_dir}" ]; then
+            skipped=$((skipped + 1))
+            echo "[$(date -Iseconds)] [backup-all] Skip ${safe_name}: data dir missing (${data_dir})" >> "${log_file}" 2>/dev/null || true
+            continue
+        fi
+        local out
+        out="$(cmd_backup_data "${safe_name}" "${data_dir}" "auto" 2>&1 || true)"
+        if printf '%s' "${out}" | grep -q '"ok":true'; then
+            backed_up=$((backed_up + 1))
+            echo "[$(date -Iseconds)] [backup-all] Backed up ${safe_name} (${data_dir})" >> "${log_file}" 2>/dev/null || true
+            # Prune oldest auto backups beyond keep count
+            local old
+            old="$(ls -1 "${backup_dir}" 2>/dev/null | grep -E "^${safe_name}-[0-9]{8}-[0-9]{6}-auto\.tar\.gz$" | sort -r | tail -n +$((keep + 1)) || true)"
+            if [ -n "${old}" ]; then
+                while IFS= read -r f; do
+                    [ -z "${f}" ] && continue
+                    rm -f "${backup_dir}/${f}" 2>/dev/null && pruned=$((pruned + 1))
+                    echo "[$(date -Iseconds)] [backup-all] Pruned old auto backup ${f}" >> "${log_file}" 2>/dev/null || true
+                done <<< "${old}"
+            fi
+        else
+            failed=$((failed + 1))
+            echo "[$(date -Iseconds)] [backup-all] Failed ${safe_name}: ${out}" >> "${log_file}" 2>/dev/null || true
+        fi
+    done <<< "${entries}"
+
+    echo "{\"ok\":true,\"backed_up\":${backed_up},\"pruned\":${pruned},\"skipped\":${skipped},\"failed\":${failed},\"keep\":${keep},\"log\":\"$(json_escape "$(tail -n 40 "${log_file}" 2>/dev/null || true)")\"}"
+}
+
 cmd_container_inspect() {
     local cname="${1:-}"
     if [ -z "${cname}" ] || [[ ! "${cname}" =~ ^[a-zA-Z0-9._-]+$ ]]; then
@@ -1632,6 +1690,7 @@ case "${ACTION}" in
     container-restart)       cmd_container_restart "$@" ;;
     backup-data)             cmd_backup_data "$@" ;;
     restore-data)            cmd_restore_data "$@" ;;
+    backup-all)              cmd_backup_all ;;
     image-meta)              cmd_image_meta "$@" ;;
     *)
         echo "{\"ok\":false,\"error\":\"Unknown project action: $(json_escape "${ACTION}")\"}"

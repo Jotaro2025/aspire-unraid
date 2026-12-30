@@ -167,8 +167,22 @@ cmd_install_dotnetup() {
         local fake_home="${TOOLCHAIN_DIR}/fake_home"
         mkdir -p "${fake_home}"
         ln -sfn "${DOTNETUP_BIN_DIR}" "${fake_home}/.dotnetup"
-        HOME="${fake_home}" XDG_DATA_HOME="${DOTNETUP_DATA_DIR}" \
-            curl -fsSL https://aka.ms/dotnetup/get-dotnetup.sh | HOME="${fake_home}" XDG_DATA_HOME="${DOTNETUP_DATA_DIR}" bash
+        # Download installer to a file first (never pipe straight into bash), record SHA256, and
+        # allow pinning via ASPIRE_DOTNETUP_SCRIPT_SHA256 for stricter supply-chain verification.
+        local installer="${TOOLCHAIN_DIR}/get-dotnetup.sh"
+        curl -fsSL https://aka.ms/dotnetup/get-dotnetup.sh -o "${installer}"
+        if [ ! -s "${installer}" ] || ! head -n 1 "${installer}" | grep -q '^#!'; then
+            echo "Downloaded dotnetup installer is empty or not a shell script; aborting."
+            exit 1
+        fi
+        local script_sha
+        script_sha="$(sha256sum "${installer}" | awk '{print $1}')"
+        echo "[$(date -Iseconds)] dotnetup installer sha256=${script_sha}"
+        if [ -n "${ASPIRE_DOTNETUP_SCRIPT_SHA256:-}" ] && [ "${ASPIRE_DOTNETUP_SCRIPT_SHA256}" != "${script_sha}" ]; then
+            echo "dotnetup installer checksum mismatch (expected ${ASPIRE_DOTNETUP_SCRIPT_SHA256}, got ${script_sha}); aborting."
+            exit 1
+        fi
+        HOME="${fake_home}" XDG_DATA_HOME="${DOTNETUP_DATA_DIR}" bash "${installer}"
 
         # Symlink binary into DOTNETUP_BIN_DIR if nested in bin/
         if [ -x "${DOTNETUP_BIN_DIR}/bin/dotnetup" ] && [ ! -e "${DOTNETUP_BIN_DIR}/dotnetup" ]; then
@@ -244,12 +258,30 @@ cmd_install_aspire() {
         local fake_home="${TOOLCHAIN_DIR}/fake_home"
         mkdir -p "${fake_home}"
         ln -sfn "${ASPIRE_HOME_DIR}" "${fake_home}/.aspire"
-        if HOME="${fake_home}" curl -sSL https://aspire.dev/install.sh | HOME="${fake_home}" bash; then
-            echo "[$(date -Iseconds)] Native Aspire CLI installed."
-        elif command -v dotnet >/dev/null 2>&1; then
+        # Download installer to a file first (never pipe straight into bash), record SHA256, and
+        # allow pinning via ASPIRE_INSTALL_SCRIPT_SHA256 for stricter supply-chain verification.
+        local installer="${TOOLCHAIN_DIR}/aspire-install.sh"
+        local installed_native="false"
+        if curl -fsSL https://aspire.dev/install.sh -o "${installer}" \
+            && [ -s "${installer}" ] && head -n 1 "${installer}" | grep -q '^#!'; then
+            local script_sha
+            script_sha="$(sha256sum "${installer}" | awk '{print $1}')"
+            echo "[$(date -Iseconds)] Aspire CLI installer sha256=${script_sha}"
+            if [ -n "${ASPIRE_INSTALL_SCRIPT_SHA256:-}" ] && [ "${ASPIRE_INSTALL_SCRIPT_SHA256}" != "${script_sha}" ]; then
+                echo "Aspire CLI installer checksum mismatch (expected ${ASPIRE_INSTALL_SCRIPT_SHA256}, got ${script_sha}); aborting."
+                exit 1
+            fi
+            if HOME="${fake_home}" bash "${installer}"; then
+                installed_native="true"
+                echo "[$(date -Iseconds)] Native Aspire CLI installed."
+            fi
+        else
+            echo "[$(date -Iseconds)] Failed to download Aspire CLI installer script."
+        fi
+        if [ "${installed_native}" != "true" ] && command -v dotnet >/dev/null 2>&1; then
             echo "[$(date -Iseconds)] Falling back to dotnet global tool install..."
             dotnet tool update -g Aspire.Cli --prerelease || dotnet tool install -g Aspire.Cli --prerelease
-        else
+        elif [ "${installed_native}" != "true" ]; then
             echo "[$(date -Iseconds)] Failed: neither native installer nor dotnet tool succeeded."
             exit 1
         fi
@@ -287,6 +319,20 @@ cmd_install_git() {
         local pkg_dest="${PACKAGES_CACHE_DIR}/${pkg_name}"
         echo "Downloading ${pkg_url}${pkg_name} -> ${pkg_dest}"
         curl -fsSL "${pkg_url}${pkg_name}" -o "${pkg_dest}"
+        # Verify archive integrity before installing, record SHA256 for auditability, and allow pinning.
+        if ! tar -tJf "${pkg_dest}" >/dev/null 2>&1; then
+            echo "Downloaded package failed archive integrity check (tar -tJf): ${pkg_name}"
+            rm -f "${pkg_dest}"
+            exit 1
+        fi
+        local pkg_sha
+        pkg_sha="$(sha256sum "${pkg_dest}" | awk '{print $1}')"
+        echo "[$(date -Iseconds)] ${pkg_name} sha256=${pkg_sha}"
+        if [ -n "${ASPIRE_GIT_PKG_SHA256:-}" ] && [ "${ASPIRE_GIT_PKG_SHA256}" != "${pkg_sha}" ]; then
+            echo "Git package checksum mismatch (expected ${ASPIRE_GIT_PKG_SHA256}, got ${pkg_sha}); aborting."
+            rm -f "${pkg_dest}"
+            exit 1
+        fi
         upgradepkg --install-new "${pkg_dest}"
     } > "${log_file}" 2>&1
 

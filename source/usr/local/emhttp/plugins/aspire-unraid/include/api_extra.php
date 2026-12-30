@@ -918,7 +918,7 @@ function aspire_handle_extra_action(string $action, array $input, array $cfg, st
             $backupDir = rtrim($cfg['APPDATA_DIR'], '/') . '/backups';
             if ($action === 'download_project_backup') {
                 $fname = basename(trim((string)($input['file'] ?? ($_GET['file'] ?? ''))));
-                if ($fname === '' || !preg_match('/^[a-zA-Z0-9._-]+\.tar\.gz$/', $fname)) {
+                if (!aspire_backup_file_safe($backupDir, $fname)) {
                     json_response(['ok' => false, 'error' => '无效的备份文件名。'], 400);
                 }
                 $full = $backupDir . '/' . $fname;
@@ -933,7 +933,7 @@ function aspire_handle_extra_action(string $action, array $input, array $cfg, st
             }
             if ($action === 'delete_project_backup') {
                 $fname = basename(trim((string)($input['file'] ?? '')));
-                if ($fname === '' || !preg_match('/^[a-zA-Z0-9._-]+\.tar\.gz$/', $fname)) {
+                if (!aspire_backup_file_safe($backupDir, $fname)) {
                     json_response(['ok' => false, 'error' => '无效的备份文件名。'], 400);
                 }
                 $full = $backupDir . '/' . $fname;
@@ -958,6 +958,9 @@ function aspire_handle_extra_action(string $action, array $input, array $cfg, st
             }
             if ($action === 'restore_project_data') {
                 $fname = basename(trim((string)($input['file'] ?? '')));
+                if (!aspire_backup_file_safe($backupDir, $fname)) {
+                    json_response(['ok' => false, 'error' => '无效的备份文件名。'], 400);
+                }
                 $dataDir = aspire_project_data_dir($target, $cfg);
                 $res = aspire_run_script('project.sh', ['restore-data', $safeName, $dataDir, $fname]);
                 json_response($res, !empty($res['ok']) ? 200 : 500);
@@ -1329,6 +1332,73 @@ function aspire_handle_extra_action(string $action, array $input, array $cfg, st
             exec($cmd, $out);
             $removed = count(array_filter(array_map('trim', $out)));
             json_response(['ok' => true, 'removed' => $removed]);
+        }
+
+        case 'resource_history': {
+            $histFile = rtrim($cfg['APPDATA_DIR'], '/') . '/logs/resource_history.json';
+            $force = (!empty($input['force']) && $input['force'] !== 'false');
+            $samples = [];
+            if (is_file($histFile)) {
+                $decoded = json_decode((string)@file_get_contents($histFile), true);
+                if (is_array($decoded)) {
+                    $samples = array_values(array_filter($decoded, 'is_array'));
+                }
+            }
+            $now = time();
+            $last = count($samples) ? (int)($samples[count($samples) - 1]['t'] ?? 0) : 0;
+            if ($force || ($now - $last) >= 60) {
+                $cores = 1;
+                if (is_readable('/proc/cpuinfo')) {
+                    $cpuinfo = (string)@file_get_contents('/proc/cpuinfo');
+                    $cores = max(1, substr_count($cpuinfo, "\nprocessor"));
+                }
+                $loads = function_exists('sys_getloadavg') ? (sys_getloadavg() ?: [0.0, 0.0, 0.0]) : [0.0, 0.0, 0.0];
+                $cpuPct = min(100.0, round(((float)$loads[0] / $cores) * 100, 1));
+                $memPct = null;
+                if (is_readable('/proc/meminfo')) {
+                    $mi = (string)@file_get_contents('/proc/meminfo');
+                    if (preg_match('/MemTotal:\s+(\d+)/', $mi, $m1) && preg_match('/MemAvailable:\s+(\d+)/', $mi, $m2) && (int)$m1[1] > 0) {
+                        $memPct = round((1 - ((int)$m2[1] / (int)$m1[1])) * 100, 1);
+                    }
+                }
+                $diskPct = null;
+                $appdata = rtrim((string)($cfg['APPDATA_DIR'] ?? ''), '/');
+                if ($appdata !== '' && is_dir($appdata) && function_exists('disk_total_space')) {
+                    $total = @disk_total_space($appdata);
+                    $free = @disk_free_space($appdata);
+                    if ($total && $free !== false && $total > 0) {
+                        $diskPct = round((1 - ($free / $total)) * 100, 1);
+                    }
+                }
+                $hubPidFile = '/var/run/' . ASPIRE_PLUGIN_NAME . '/hub.pid';
+                $hubRunning = false;
+                if (is_file($hubPidFile)) {
+                    $hp = trim((string)@file_get_contents($hubPidFile));
+                    if ($hp !== '' && ctype_digit($hp) && is_dir('/proc/' . $hp)) {
+                        $hubRunning = true;
+                    }
+                }
+                $projects = aspire_load_projects();
+                $samples[] = [
+                    't' => $now,
+                    'cpu' => $cpuPct,
+                    'mem' => $memPct,
+                    'disk' => $diskPct,
+                    'projects' => count($projects),
+                    'hub' => $hubRunning ? 1 : 0,
+                ];
+                if (count($samples) > 120) {
+                    $samples = array_slice($samples, -120);
+                }
+                @mkdir(dirname($histFile), 0755, true);
+                @file_put_contents($histFile, json_encode($samples, JSON_UNESCAPED_SLASHES), LOCK_EX);
+            }
+            json_response(['ok' => true, 'samples' => $samples, 'interval_sec' => 60, 'max_samples' => 120]);
+        }
+
+        case 'backup_all_projects': {
+            $res = aspire_run_script('project.sh', ['backup-all']);
+            json_response($res, !empty($res['ok']) ? 200 : 500);
         }
 
         default:

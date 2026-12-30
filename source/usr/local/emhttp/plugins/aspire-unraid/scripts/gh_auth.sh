@@ -65,11 +65,26 @@ cmd_install() {
             exit 1
         fi
         local url="https://github.com/cli/cli/releases/download/v${tag}/gh_${tag}_linux_amd64.tar.gz"
+        local sums_url="https://github.com/cli/cli/releases/download/v${tag}/gh_${tag}_checksums.txt"
         local tmp_dir="${TOOLCHAIN_DIR}/gh_tmp"
         rm -rf "${tmp_dir}"
         mkdir -p "${tmp_dir}" "${GH_BIN_DIR}"
         echo "Downloading ${url}..."
         curl -fsSL "${url}" -o "${tmp_dir}/gh.tar.gz"
+        echo "Downloading checksum manifest ${sums_url}..."
+        if ! curl -fsSL "${sums_url}" -o "${tmp_dir}/checksums.txt"; then
+            echo "Integrity check failed: unable to fetch checksums.txt; aborting gh installation."
+            exit 1
+        fi
+        local expected actual
+        expected="$(awk -v f="gh_${tag}_linux_amd64.tar.gz" '$2 == f || $2 == ("*" f) { print $1; exit }' "${tmp_dir}/checksums.txt" || true)"
+        actual="$(sha256sum "${tmp_dir}/gh.tar.gz" | awk '{print $1}')"
+        if [ -z "${expected}" ] || [ "${expected}" != "${actual}" ]; then
+            echo "Integrity check FAILED for gh_${tag}_linux_amd64.tar.gz (expected=${expected:-missing}, actual=${actual})"
+            rm -rf "${tmp_dir}"
+            exit 1
+        fi
+        echo "SHA256 verified: ${actual}"
         tar -xzf "${tmp_dir}/gh.tar.gz" -C "${tmp_dir}"
         cp -f "${tmp_dir}/gh_${tag}_linux_amd64/bin/gh" "${GH_BIN_DIR}/gh"
         chmod +x "${GH_BIN_DIR}/gh"

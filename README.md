@@ -19,6 +19,12 @@
 5. **严格遵循 Unraid 存储与阵列生命周期规范**
    - 轻量配置在 `/boot/config/plugins/aspire-unraid/`；重型工具链、SDK、NuGet 缓存、Hub 与项目在 `/mnt/.../appdata/aspire-unraid/`（强制校验 `/mnt/` 路径，并在顶栏实时显示磁盘可用空间与可写状态）。
    - `event/started` 与 `event/stopping_svcs` 自动处理终端环境注入、Hub/独立项目分控自启（含持久化 `logs/autostart.log` 启动日志查看器）、Unraid 系统通知推送及停阵列前优雅终止全部 Aspire 进程组。插件更新遵循 Unraid 原生规范，统一通过 Unraid **Plugins** 页面管理。
+   - **插件托管 Cron 定时任务**：在设置页勾选即可自动写入 `/boot/config/plugins/aspire-unraid/aspire-unraid.cron` 并调用 `update_cron`，支持定时健康巡检自愈与**全部项目 `APP_DATA_DIR` 自动快照备份（可配置 Cron 表达式与每项目保留份数，自动清理旧快照）**，也可随时点击「立即备份全部项目」。
+6. **安全加固、可观测性与质量保障**
+   - 所有 API 请求在服务端校验 Unraid `csrf_token`（403 拒绝伪造请求）；`gh` CLI 下载强制校验官方 SHA256，dotnetup / Aspire CLI / Git 安装包改为先落盘再执行并记录 SHA256（支持环境变量固定校验值）；项目文件编辑与备份下载/删除/恢复均执行 `/mnt/` 路径与 `realpath` 越界校验。
+   - 顶栏常驻 **Doctor 环境诊断徽章**（正常 / 警告 / 异常计数，点击查看报告）；**宿主机资源使用趋势弹窗**（CPU 负载 / 内存 / 磁盘 历史 Sparkline，每分钟自动采样，最多保留 120 点）；项目卡片支持**复选框批量启动/停止**。
+   - 界面支持**中文 / English 一键切换**（记忆在浏览器 `localStorage`）；所有弹窗具备 `role="dialog"` / `aria-modal`、Tab 焦点锁定与关闭后焦点恢复；日志查看器支持下载当前筛选结果。
+   - CI 覆盖 PHP 语法、Bash/ShellCheck、JS 语法、`.plg` XML、DOM/API 一致性脚本，以及 **`tests/php/run_tests.php` 纯函数单元测试**（`php tests/php/run_tests.php` 可直接运行，无第三方依赖）。
 
 ---
 
@@ -32,16 +38,25 @@
 
 ```text
 aspire-unraid/
-├── .github/workflows/ci.yml                           # PHP / Bash / JS 静态语法检查 CI
-├── aspire-unraid.plg                                  # Unraid 插件清单
+├── .github/workflows/ci.yml                           # PHP / Bash / JS / .plg / DOM-API 一致性与 PHP 单元测试 CI
+├── aspire-unraid.plg                                  # Unraid 插件清单（仅保留近期更新记录）
+├── CHANGELOG.md                                       # 完整版本更新历史
 ├── build.ps1 / build.sh                               # 打包 .txz 并更新 .plg MD5
+├── tests/
+│   ├── php/run_tests.php                              # 纯函数 PHP 单元测试（无依赖）
+│   └── js/check_consistency.js                        # DOM ID / API Action 一致性检查脚本
 ├── archive/                                           # 打包产物 (.txz)
 └── source/usr/local/emhttp/plugins/aspire-unraid/
     ├── AspireUnraid.page                              # Dynamix WebGUI 主页面（6 标签页）
     ├── AspireDashboard.page                           # Unraid 首页 Dashboard 状态卡片
     ├── assets/
     │   ├── style.css                                  # 适配 Unraid 明/暗主题与按钮样式
-    │   └── app.js                                     # 前端交互（filemtime 自动防缓存）
+    │   ├── app.js                                     # 前端核心交互（filemtime 自动防缓存）
+    │   └── js/
+    │       ├── i18n.js                                # 中文 / English 界面切换
+    │       ├── a11y.js                                # 弹窗 ARIA / 焦点锁定 / 焦点恢复
+    │       ├── resource.js                            # 宿主机资源使用趋势 Sparkline 弹窗
+    │       └── doctor.js                              # 顶栏 Doctor 诊断状态徽章
     ├── include/
     │   ├── config.php                                 # Unraid 配置、Hub 生成器、安全校验、通知
     │   ├── api.php                                    # AJAX JSON 主接口（适配 Unraid CSRF）

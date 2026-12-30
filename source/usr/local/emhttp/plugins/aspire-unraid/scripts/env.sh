@@ -34,6 +34,11 @@ PROXY_ENABLED="false"
 HTTP_PROXY_URL=""
 HTTPS_PROXY_URL=""
 NO_PROXY_LIST="localhost,127.0.0.1,::1,192.168.0.0/16,10.0.0.0/8,172.16.0.0/12,.local"
+WATCHDOG_CRON_ENABLED="false"
+WATCHDOG_CRON_SCHEDULE="*/5 * * * *"
+AUTO_BACKUP_ENABLED="false"
+AUTO_BACKUP_SCHEDULE="0 3 * * *"
+AUTO_BACKUP_KEEP="5"
 
 # Load user configuration from USB flash drive (key="value" format)
 if [ -f "${BOOT_CFG_FILE}" ]; then
