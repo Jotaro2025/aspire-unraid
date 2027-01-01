@@ -15,21 +15,35 @@ function json_response(array $payload, int $status = 200): void {
 }
 
 // Parse JSON body or form POST/GET
+$rawBody = (string)file_get_contents('php://input');
 $input = $_POST;
-if (empty($input)) {
-    $rawBody = file_get_contents('php://input');
-    if ($rawBody) {
-        $decoded = json_decode($rawBody, true);
-        if (is_array($decoded)) {
-            $input = $decoded;
-        }
+if (empty($input) && $rawBody !== '') {
+    $decoded = json_decode($rawBody, true);
+    if (is_array($decoded)) {
+        $input = $decoded;
     }
 }
 
 $action = $input['action'] ?? ($_GET['action'] ?? '');
 
-// Server-side CSRF validation against Unraid's session csrf_token (var.ini / $var)
-$csrfProvided = (string)($input['csrf_token'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? ($_GET['csrf_token'] ?? '')));
+// Server-side CSRF validation against Unraid's session csrf_token (var.ini / $var).
+// NOTE: Unraid's auto_prepend_file (webGui/include/local_prepend.php) validates
+// the POST csrf_token first and then unsets $_POST['csrf_token'] and
+// $_SERVER['HTTP_X_CSRF_TOKEN'] before this script runs. Recover the token from
+// the raw request body / query string so this defense-in-depth check still works.
+$csrfProvided = '';
+if (isset($input['csrf_token'])) {
+    $csrfProvided = (string)$input['csrf_token'];
+} elseif (!empty($_SERVER['HTTP_X_CSRF_TOKEN'])) {
+    $csrfProvided = (string)$_SERVER['HTTP_X_CSRF_TOKEN'];
+} elseif (isset($_GET['csrf_token'])) {
+    $csrfProvided = (string)$_GET['csrf_token'];
+} elseif ($rawBody !== '') {
+    parse_str($rawBody, $rawParsed);
+    if (isset($rawParsed['csrf_token'])) {
+        $csrfProvided = (string)$rawParsed['csrf_token'];
+    }
+}
 if (!aspire_validate_csrf_token($csrfProvided)) {
     json_response(['ok' => false, 'error' => 'CSRF 校验失败，请刷新页面后重试。'], 403);
 }

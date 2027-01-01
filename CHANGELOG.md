@@ -2,6 +2,10 @@
 
 All notable changes to `aspire-unraid` (most recent first). Full history lives here; the plugin manifest `.plg` keeps only the latest entries to stay small.
 
+## 2027.01.01
+- Fixed: server-side CSRF validation rejected every POST API call with HTTP 403 (`CSRF 校验失败，请刷新页面后重试。`) on Unraid 7.4.1 because Unraid's global `auto_prepend_file` (`webGui/include/local_prepend.php`) validates `csrf_token` and then unsets `$_POST['csrf_token']` and `$_SERVER['HTTP_X_CSRF_TOKEN']` before `include/api.php` runs. The API now recovers the token from the raw request body (`php://input` / `parse_str`) and query string as fallback while keeping its own defense-in-depth validation (GET downloads remain protected).
+- This restores all dashboard/status loading (project list, Hub status, storage detection, diagnostics, settings, toolchain) that was blocked by the 403 responses.
+
 ## 2026.12.28.25
 - Milestone v2026.12.28.25 release: automatic 10-archive retention in `build.ps1`, File Editor live line/char counter with `Ctrl+S` save, Env Editor duplicate-key validation, live running/total ratios and unhealthy alert in Projects KPI card, "恢复推荐默认" in Global Settings, quick Compose YAML validation shortcut, persistent session Activity Log with count badge, last array-boot autostart summary on Unraid Home Dashboard widget, and GitHub Actions DOM/API consistency CI check.
 - Full automated audit passed: 441 DOM IDs, 122 API actions, JS/Bash syntax, and strict `.plg` XML validation with zero errors.
